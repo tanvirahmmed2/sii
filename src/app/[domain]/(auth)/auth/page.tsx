@@ -38,11 +38,8 @@ export default function AuthPortalSelectionPage() {
             <input type="radio" name="portalRole" value="student" checked={selectedRole === 'student'} onChange={() => setSelectedRole('student')} className="mt-1"/>
             <div className="flex-1">
               <span className="text-sm font-semibold text-slate-900 dark:text-white block">
-                Student Portal
+                Student
               </span>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-                View enrolled classes, routine, daily attendance, exam results, and fees ledger.
-              </p>
             </div>
           </label>
 
@@ -52,11 +49,8 @@ export default function AuthPortalSelectionPage() {
             <input type="radio" name="portalRole" value="learner" checked={selectedRole === 'learner'} onChange={() => setSelectedRole('learner')} className="mt-1"/>
             <div className="flex-1">
               <span className="text-sm font-semibold text-slate-900 dark:text-white block">
-                Course Learner Portal
+                Learner
               </span>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-                Sign in with your Enrollment ID or email to watch enrolled course videos, files, and course chat.
-              </p>
             </div>
           </label>
 
@@ -66,17 +60,14 @@ export default function AuthPortalSelectionPage() {
             <input type="radio" name="portalRole" value="administration" checked={selectedRole === 'administration'} onChange={() => setSelectedRole('administration')} className="mt-1"/>
             <div className="flex-1">
               <span className="text-sm font-semibold text-slate-900 dark:text-white block">
-                Faculty &amp; Staff Administration
+                Administration
               </span>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-                Access teaching rosters, grading tools, registrar archives, and cashier desks.
-              </p>
             </div>
           </label>
         </div>
 
         {selectedRole && (<button onClick={handleNext} className="w-full py-2.5 rounded bg-primary hover:bg-primary-dark text-white text-xs font-semibold transition-colors cursor-pointer text-center">
-            Continue to {selectedRole === 'student' ? 'Student Portal' : selectedRole === 'learner' ? 'Course Learner Portal' : 'Faculty & Staff Desk'} →
+            Continue to {selectedRole === 'student' ? 'Student' : selectedRole === 'learner' ? 'Learner' : 'Administration'} →
           </button>)}
 
         <div className="pt-3 border-t border-slate-100 dark:border-slate-800 text-center">

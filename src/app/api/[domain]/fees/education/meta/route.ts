@@ -26,18 +26,18 @@ export async function GET(request: any, context: any) {
         `SELECT id, name, name AS department_name, code
          FROM website_departments
          WHERE website_id = $1 AND (is_active IS NULL OR is_active = TRUE)
-         ORDER BY display_order ASC NULLS LAST, name ASC`,
+         ORDER BY order_no ASC NULLS LAST, name ASC`,
         [website.id]
       ),
       queryDb(
-        `SELECT id, name, name AS class_name, code, department_id
+        `SELECT id, name, name AS class_name, code
          FROM website_classes
-         WHERE website_id = $1 AND (is_active IS NULL OR is_active = TRUE)
-         ORDER BY display_order ASC NULLS LAST, name ASC`,
+         WHERE website_id = $1
+         ORDER BY name ASC`,
         [website.id]
       ),
       queryDb(
-        `SELECT id, class_id, department_id, name, name AS section_name
+        `SELECT id, name, name AS section_name, capacity, room_number
          FROM website_sections
          WHERE website_id = $1
          ORDER BY name ASC`,

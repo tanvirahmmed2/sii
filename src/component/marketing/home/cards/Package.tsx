@@ -65,11 +65,11 @@ export default function Package({
 
     return (
         <div
-            className={`relative rounded-3xl p-7 sm:p-8 flex flex-col justify-between transition-all duration-300 select-text ${
+            className={`relative rounded-xl p-7 sm:p-8 flex flex-col justify-between transition-all duration-300 select-text ${
                 isWishlisted
-                    ? 'bg-white dark:bg-slate-900 border-2 border-emerald-500 shadow-xl shadow-emerald-500/10 ring-2 ring-emerald-500/20 z-10'
+                    ? 'bg-white dark:bg-slate-900 border-2 border-emerald-500 '
                     : isPopular
-                        ? 'bg-white dark:bg-slate-900 border-2 border-secondary shadow-xl shadow-secondary/15 ring-2 ring-secondary/20 z-10'
+                        ? 'bg-white dark:bg-slate-900 border-2 border-primary  z-10'
                         : 'bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-xl hover:border-secondary/40 dark:hover:border-secondary/40'
             }`}
         >
@@ -79,7 +79,7 @@ export default function Package({
                     <span>In Your Wishlist</span>
                 </div>
             ) : isPopular ? (
-                <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-linear-to-r from-secondary to-secondary-dark text-white text-[11px] font-semibold uppercase tracking-wider shadow-lg flex items-center gap-1.5 z-20">
+                <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-linear-to-r from-primary to-primary-dark text-white text-[11px] font-semibold uppercase tracking-wider shadow-lg flex items-center gap-1.5 z-20">
                     <BiStar className="text-sm fill-current text-white" />
                     <span>Most Popular</span>
                 </div>
@@ -194,7 +194,7 @@ export default function Package({
                 {isWishlisted ? (
                     <Link
                         href="/creator/checkout"
-                        className="w-full py-3 px-4 rounded-xl font-semibold text-xs flex items-center justify-center gap-2 transition-all shadow-md cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/25 ring-2 ring-emerald-500/30"
+                        className="w-full py-3 px-4 rounded-xl font-semibold text-xs flex items-center justify-center gap-2 transition-all shadow-md cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white "
                     >
                         <span>Proceed to Check Out &rarr;</span>
                     </Link>
@@ -208,7 +208,7 @@ export default function Package({
                         disabled={wishlistLoading}
                         className={`w-full py-3 px-4 rounded-xl font-semibold text-xs flex items-center justify-center gap-2 transition-all shadow-md cursor-pointer ${
                             isPopular
-                                ? 'bg-secondary hover:bg-secondary-dark text-white shadow-secondary/25 ring-2 ring-secondary/30'
+                                ? 'bg-primary hover:bg-primary-dark text-white'
                                 : 'bg-slate-900 hover:bg-slate-800 dark:bg-white/10 dark:hover:bg-white/20 text-white border border-slate-800 dark:border-white/10 hover:border-secondary/40'
                         }`}
                     >

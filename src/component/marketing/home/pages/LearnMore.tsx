@@ -12,7 +12,7 @@ export default function LearnMore() {
 
 
         <h2 className="text-2xl sm:text-4xl lg:text-5xl font-semibold text-slate-900 dark:text-white tracking-tight leading-snug">
-          Drag &amp; drop tool to build pages instantly with live preview
+         Build website instantly with live preview
         </h2>
 
         <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed font-normal">

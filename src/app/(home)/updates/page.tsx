@@ -86,7 +86,7 @@ export default function UpdatesPage() {
         <div className="pt-4 max-w-xl mx-auto">
           <div className="relative">
             <BiSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-lg text-slate-400" />
-            <input type="text" value={search} onChange={(e: any) => setSearch(e.target.value)} className="w-full bg-white/10 border border-white/15 rounded-2xl pl-11 pr-4 py-3 text-sm text-white placeholder-slate-300 focus:outline-none focus:border-white focus:bg-white/15 transition-all shadow-lg backdrop-blur-md" />
+            <input type="text" value={search} onChange={(e: any) => setSearch(e.target.value)} className="w-full bg-white/10 border border-white/15 rounded-2xl pl-11 pr-4 py-3 text-sm text-white placeholder-slate-300 focus:outline-none focus:border-white focus:bg-white/15 transition-all " />
             {search && (<button type="button" onClick={() => setSearch('')} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold hover:text-white px-2 py-1 rounded-md bg-white/10 cursor-pointer">
               Clear
             </button>)}
@@ -95,7 +95,7 @@ export default function UpdatesPage() {
       </div>
     </section>
 
-    <section className="w-full px-4 sm:px-6 lg:px-8 pt-12 w-full space-y-6">
+    <section className="w-full px-4 sm:px-6 lg:px-8 pt-12 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
         <div>
           <h2 className="text-xl font-semibold text-slate-900 dark:text-white flex items-center gap-2">

@@ -567,7 +567,6 @@ const Sidebar = ({ allowedModules = null, allowedPaths = null, isDevAdmin = fals
                           </span>
                           <AccessBadge accessLevel={res.accessLevel}/>
                         </div>
-                        <div className="text-[10px] text-slate-400 truncate">{res.fullTitle}</div>
                       </div>
                     </Link>);
             }))}

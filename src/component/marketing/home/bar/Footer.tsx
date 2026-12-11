@@ -99,12 +99,12 @@ const Footer = () => {
           </p>
           <ul className="space-y-2 text-sm text-slate-400 font-normal">
             <li>
-              <Link href="/academics" className="hover:text-white transition-colors">
-                Academic ystem
+              <Link href="/systems/academics" className="hover:text-white transition-colors">
+                Academic system
               </Link>
             </li>
             <li>
-              <Link href="/payment-handlers" className="hover:text-white transition-colors">
+              <Link href="/systems/payment-handlers" className="hover:text-white transition-colors">
                 Payment Gateways
               </Link>
             </li>
@@ -176,6 +176,15 @@ const Footer = () => {
 
         </div>
         <div className="flex flex-wrap items-center justify-center gap-4">
+          <div className="inline-flex items-center  p-0.5 text-sm">
+            <button type="button" onClick={() => (typeof setTheme === 'function' ? setTheme('light') : typeof toggleTheme === 'function' ? toggleTheme() : null)} className={`px-2.5 py-1 rounded text-sm font-medium transition-colors cursor-pointer ${!isDark ? 'bg-white text-slate-900 font-semibold' : 'text-slate-400 hover:text-white'}`} title="Light Mode">
+              <CgSun/>
+            </button>
+            <button type="button" onClick={() => (typeof setTheme === 'function' ? setTheme('dark') : typeof toggleTheme === 'function' ? toggleTheme() : null)} className={`px-2.5 py-1 rounded text-sm font-medium transition-colors cursor-pointer ${isDark ? 'bg-slate-800 text-white font-semibold' : 'text-slate-400 hover:text-white'}`} title="Dark Mode">
+              <CgMoon/>
+            </button>
+          </div>
+          
           <div className="flex items-center gap-2">
             <select
               value={currency}
@@ -196,14 +205,7 @@ const Footer = () => {
             </select>
           </div>
 
-          <div className="inline-flex items-center  p-0.5 text-sm">
-            <button type="button" onClick={() => (typeof setTheme === 'function' ? setTheme('light') : typeof toggleTheme === 'function' ? toggleTheme() : null)} className={`px-2.5 py-1 rounded text-sm font-medium transition-colors cursor-pointer ${!isDark ? 'bg-white text-slate-900 font-semibold' : 'text-slate-400 hover:text-white'}`} title="Light Mode">
-              <CgSun/>
-            </button>
-            <button type="button" onClick={() => (typeof setTheme === 'function' ? setTheme('dark') : typeof toggleTheme === 'function' ? toggleTheme() : null)} className={`px-2.5 py-1 rounded text-sm font-medium transition-colors cursor-pointer ${isDark ? 'bg-slate-800 text-white font-semibold' : 'text-slate-400 hover:text-white'}`} title="Dark Mode">
-              <CgMoon/>
-            </button>
-          </div>
+          
         </div>
       </div>
     </div>

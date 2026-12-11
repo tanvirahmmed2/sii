@@ -82,7 +82,7 @@ export default function BlogsPage() {
           <div className="pt-6 max-w-xl mx-auto">
             <div className="relative">
               <BiSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-lg"/>
-              <input type="text" value={search} onChange={(e: any) => setSearch(e.target.value)} className="w-full bg-white/10 border border-white/15 rounded-2xl pl-11 pr-4 py-3 text-sm text-white focus:outline-none focus:border-primary focus:bg-white/15 transition-all shadow-lg backdrop-blur-md"/>
+              <input type="text" value={search} onChange={(e: any) => setSearch(e.target.value)} className="w-full bg-white/10 border border-white/15 rounded-2xl pl-11 pr-4 py-3 text-sm text-white focus:outline-none focus:border-primary focus:bg-white/15 transition-all"/>
               {search && (<button type="button" onClick={() => setSearch('')} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold hover:text-white px-2 py-1 rounded-md bg-white/10 cursor-pointer">
                   Clear
                 </button>)}
@@ -138,7 +138,7 @@ export default function BlogsPage() {
       </section>
 
       <section className="w-full px-4 lg:px-8 mt-20">
-        <div className="bg-linear-to-r from-slate-900 to-slate-950 rounded-3xl p-8 sm:p-12 text-white border border-white/10 shadow-2xl flex flex-col md:flex-row items-center justify-between gap-6">
+        <div className="bg-linear-to-r from-slate-900 to-slate-950 rounded-xl p-8 sm:p-12 text-white border border-white/10 shadow-2xl flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="space-y-2 max-w-xl text-center md:text-left">
             <h3 className="text-2xl font-semibold tracking-tight">
               Ready to deploy your customized application?

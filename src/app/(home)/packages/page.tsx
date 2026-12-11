@@ -265,13 +265,7 @@ ${inquiryMessage}`,
             </button>
           </div>
 
-          <div className={`grid gap-8 ${sortedPackages.length === 1
-                ? 'max-w-md mx-auto grid-cols-1'
-                : sortedPackages.length === 2
-                    ? 'max-w-3xl mx-auto grid-cols-1 md:grid-cols-2'
-                    : sortedPackages.length === 3
-                        ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'
-                        : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'}`}>
+          <div className={`grid gap-8 grid-cols-1 sm:grid-cols-2 md:grid-cols-3`}>
             {sortedPackages.map((pkg: any, idx: any) => {
                 const currKey = `${currency.toLowerCase()}_per_month`;
                 const monthlyRate = Number(pkg[currKey] ?? pkg.bdt_per_month ?? 0);
@@ -287,7 +281,7 @@ ${inquiryMessage}`,
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4 border-t border-slate-200/70 dark:border-slate-800">
         <div className="flex items-start gap-3.5 p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 shadow-xs">
-          <div className="w-10 h-10 rounded-xl bg-primary/20 text-secondary flex items-center justify-center text-xl shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-secondary text-white dark:text-dark flex items-center justify-center text-xl shrink-0">
             <BiRocket />
           </div>
           <div>
@@ -299,7 +293,7 @@ ${inquiryMessage}`,
         </div>
 
         <div className="flex items-start gap-3.5 p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 shadow-xs">
-          <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xl shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-secondary text-white dark:text-dark flex items-center justify-center text-xl shrink-0">
             <BiCheckShield />
           </div>
           <div>
@@ -311,7 +305,7 @@ ${inquiryMessage}`,
         </div>
 
         <div className="flex items-start gap-3.5 p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 shadow-xs">
-          <div className="w-10 h-10 rounded-xl bg-secondary/10 text-secondary flex items-center justify-center text-xl shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-secondary text-white dark:text-dark flex items-center justify-center text-xl shrink-0">
             <BiServer />
           </div>
           <div>
@@ -323,7 +317,7 @@ ${inquiryMessage}`,
         </div>
       </div>
 
-      <div className="relative overflow-hidden rounded-3xl bg-linear-to-br from-slate-900 via-slate-900 to-indigo-950 text-white p-8 sm:p-10 lg:p-12 shadow-2xl border border-indigo-500/20">
+      <div className="relative overflow-hidden rounded-xl bg-linear-to-br from-slate-900 via-slate-900 to-indigo-950 text-white p-8 sm:p-10 lg:p-12 shadow-2xl border border-indigo-500/20">
         <div className="absolute top-0 right-0 -mr-20 -mt-20 w-80 h-80 rounded-full bg-secondary/20 blur-3xl pointer-events-none"/>
         <div className="absolute bottom-0 left-1/3 -mb-20 w-64 h-64 rounded-full bg-primary/20 blur-3xl pointer-events-none"/>
 
@@ -360,19 +354,17 @@ ${inquiryMessage}`,
 
           <div className="lg:w-80 shrink-0 bg-white/5 backdrop-blur-md p-6 rounded-2xl border border-white/10 flex flex-col gap-3.5">
             <div className="space-y-1">
-              <h3 className="text-sm font-bold text-white">Creator Support Desk</h3>
+              <h3 className="text-sm font-bold text-white">Support Desk</h3>
               <p className="text-[11px] text-slate-300">
                 Talk directly with our technical architecture & creator support team.
               </p>
             </div>
 
             {creator?.id && (<Link href={`/creator/${creator.id}/tickets`} className="w-full py-3 px-4 rounded-xl font-bold text-xs bg-secondary hover:bg-secondary-dark text-white flex items-center justify-center gap-2 transition-all shadow-lg shadow-secondary/30 cursor-pointer">
-                <BiSupport className="text-base"/>
-                <span>Open Creator Support Ticket</span>
+              <span>Open Support Ticket</span>
               </Link>)}
 
             <Link href="/contact?subject=Custom+Institutional+Package+Request" className="w-full py-2.5 px-4 rounded-xl font-semibold text-xs bg-white/10 hover:bg-white/20 text-white border border-white/15 flex items-center justify-center gap-2 transition-all cursor-pointer">
-              <BiMessageSquareDetail className="text-sm"/>
               <span>Contact via Contact Page</span>
             </Link>
 

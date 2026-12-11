@@ -118,13 +118,13 @@ export default function ContactPage() {
         <div className="w-full flex flex-col md:flex-row items-center justify-center gap-6">
 
 
-          <div className="p-4 rounded-xl text-light bg-primary w-full">
-            <h4 className="font-semibold  text-sm">Need Instant Assistance?</h4>
-            <p className="text-  leading-relaxed">
+          <div className="p-4 rounded-xl text-light bg-primary w-full space-y-4">
+            <h4 className="font-semibold  text-2xl uppercase">Need Instant Assistance?</h4>
+            <p className="text-sm opacity-85  leading-relaxed">
               If you have already purchased a website subscription, you can submit priority tickets directly through the Creator Dashboard or inspect active solutions in the Admin Center.
             </p>
-            <Link href="/creator/login" className="inline-flex items-center gap-1.5 text-xs font-semibold text-light transition-colors">
-              <span>Go to Creator Workspace</span>
+            <Link href="/creator/login" className="inline-flex bg-white dark:bg-dark p-2 rounded-lg  items-center gap-1.5 text-xs font-semibold text-dark dark:text-light transition-colors">
+              <span>Go to Workspace</span>
               <span>→</span>
             </Link>
           </div>

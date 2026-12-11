@@ -7,17 +7,14 @@ export default function AccessPortalSelectionPage() {
     const accessOptions = [
         {
             title: 'Teacher',
-            description: 'Manage assigned classes, attendance logs, exam questions, grading, and schedules.',
             href: tenantUrl('/auth/access/teacher/login'),
         },
         {
-            title: 'Staff',
-            description: 'Access cashier ledger, registrar student archives, admissions, and library management.',
+            title: 'Control',
             href: tenantUrl('/auth/access/staff/login'),
         },
         {
             title: 'Officer',
-            description: 'Direct login for assigned department officers, approvals, and administrative duties.',
             href: tenantUrl('/auth/access/officer/login'),
         },
     ];
@@ -45,9 +42,6 @@ export default function AccessPortalSelectionPage() {
                     {option.tag}
                   </span>
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                  {option.description}
-                </p>
               </div>
               <span className="text-slate-400 group-hover:text-primary group-hover:translate-x-0.5 transition-all text-sm mt-0.5">
                 &rarr;

@@ -27,7 +27,7 @@ export default function HomeBlogCard({ blog }: any) {
         year: 'numeric',
       })
       : null;
-  return (<div className="group rounded-3xl bg-white border border-slate-200/80 hover:border-secondary/40 transition-all duration-300 shadow-xs hover:shadow-xl hover:-translate-y-1 flex flex-col justify-between overflow-hidden">
+  return (<div className="group rounded-xl bg-white border border-slate-200/80 hover:border-secondary/40 transition-all duration-300 shadow-xs hover:shadow-xl hover:-translate-y-1 flex flex-col justify-between overflow-hidden">
     <Link href={`/blogs/${blog.slug}`} className="flex flex-col h-full justify-between">
       <div>
         <div className="relative aspect-16/10 overflow-hidden bg-slate-900 flex items-center justify-center">
