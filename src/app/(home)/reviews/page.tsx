@@ -132,7 +132,7 @@ export default function PublicReviewsPage() {
         Show all reviews
       </button>)}
     </div>) : (<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-      {reviews.map((rev: any) => (<div key={rev.id} className="bg-white border border-slate-200 hover:border-slate-300 rounded-3xl p-6 shadow-xs hover:shadow-md transition-all flex flex-col justify-between space-y-5 group">
+      {reviews.map((rev: any) => (<div key={rev.id} className="bg-white border border-slate-200 hover:border-slate-300 py-12 p-6 shadow-xs hover:shadow-md transition-all flex flex-col justify-between space-y-5 group">
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex text-primary text-base">
@@ -162,12 +162,6 @@ export default function PublicReviewsPage() {
             </div>
           </div>
 
-          <span className="text-[10px] font-mono text-slate-400 shrink-0">
-            {new Date(rev.created_at).toLocaleDateString([], {
-              month: 'short',
-              year: 'numeric',
-            })}
-          </span>
         </div>
       </div>))}
     </div>)}
@@ -225,7 +219,7 @@ export default function PublicReviewsPage() {
         <Link href="/packages" className="px-6 py-3 rounded-xl bg-white text-slate-900 text-xs font-bold hover:bg-slate-100 transition-colors shadow-sm">
           Explore Subscription Packages &rarr;
         </Link>
-        <Link href="/creator/login" className="px-6 py-3 rounded-xl border border-slate-700 text-white text-xs font-bold bg-slate-500 hover:bg-slate-800 transition-colors">
+        <Link href="/creator/login" className="px-6 py-3 rounded-xl border border-slate-700 text-white text-xs font-bold bg-secondary-light hover:bg-secondary-dark transition-colors">
           Creator Studio
         </Link>
       </div>

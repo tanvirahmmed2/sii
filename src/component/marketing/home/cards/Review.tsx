@@ -8,7 +8,7 @@ export default function Review({ review }: any) {
   const avatar = review.creator_avatar || null;
   const rating = Number(review.rating || 5);
   const packageName = review.package_name || review.institution_name || review.country || 'Subscriber';
-  return (<div className="w-[320px] sm:w-[380px] bg-slate-50 dark:bg-slate-800/90 border border-slate-200/90 dark:border-slate-700/80 rounded-3xl p-6 flex flex-col justify-between gap-4 shrink-0 shadow-xs hover:shadow-md hover:border-slate-300 dark:hover:border-slate-600 transition-all">
+  return (<div className="w-[320px] sm:w-[380px] bg-slate-50 dark:bg-slate-800/90 border border-slate-200/90 dark:border-slate-700/80 p-6 py-12 flex flex-col justify-between gap-4 shrink-0 shadow-xs hover:shadow-md hover:border-slate-300 dark:hover:border-slate-600 transition-all">
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <div className="flex text-primary text-sm">
