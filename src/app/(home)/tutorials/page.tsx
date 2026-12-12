@@ -85,7 +85,7 @@ export default function TutorialsPage() {
           <div className="pt-6 max-w-xl mx-auto">
             <div className="relative">
               <BiSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-lg text-slate-400"/>
-              <input type="text" value={search} onChange={(e: any) => setSearch(e.target.value)} className="w-full bg-white/10 border border-white/15 rounded-2xl pl-11 pr-4 py-3 text-sm text-white placeholder-slate-300 focus:outline-none focus:border-white focus:bg-white/15 transition-all shadow-lg backdrop-blur-md"/>
+              <input type="text" value={search} onChange={(e: any) => setSearch(e.target.value)} className="w-full bg-white/10 border border-white/15 rounded-2xl pl-11 pr-4 py-3 text-sm text-white placeholder-slate-300 focus:outline-none focus:border-white focus:bg-white/15 transition-all "/>
               {search && (<button type="button" onClick={() => setSearch('')} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold hover:text-white px-2 py-1 rounded-md bg-white/10 cursor-pointer">
                   Clear
                 </button>)}
@@ -94,7 +94,7 @@ export default function TutorialsPage() {
         </div>
       </section>
 
-      <section className="w-full px-4 lg:px-8 pt-12 max-w-7xl mx-auto">
+      <section className="w-full px-4 lg:px-8 pt-12">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-6 border-b border-slate-200">
           <div>
             <h2 className="text-xl font-semibold text-slate-900 flex items-center gap-2">
@@ -135,7 +135,7 @@ export default function TutorialsPage() {
             {search && (<button type="button" onClick={() => setSearch('')} className="mt-4 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer">
                 Clear Search Filter
               </button>)}
-          </div>) : (<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pt-8">
+          </div>) : (<div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 pt-8">
             {filteredTutorials.map((tut: any) => {
                 const videoLink = tut.youtube_link || '#';
                 const videoId = extractYoutubeId(videoLink);
@@ -149,7 +149,7 @@ export default function TutorialsPage() {
                         year: 'numeric',
                     })
                     : null;
-                return (<a key={tut.id} href={videoLink} target="_blank" rel="noopener noreferrer" className="group rounded-3xl bg-white border border-slate-200/80 hover:border-secondary/40 transition-all duration-300 shadow-xs hover:shadow-xl hover:-translate-y-1 flex flex-col justify-between overflow-hidden cursor-pointer" title={`Watch "${tut.title}" on YouTube`}>
+                return (<a key={tut.id} href={videoLink} target="_blank" rel="noopener noreferrer" className="group rounded-xl bg-white border border-slate-200/80 hover:border-secondary/40 transition-all duration-300 shadow-xs hover:shadow-xl hover:-translate-y-1 flex flex-col justify-between overflow-hidden cursor-pointer" title={`Watch "${tut.title}" on YouTube`}>
                   <div>
                     <div className="relative aspect-16/10 overflow-hidden bg-slate-900 flex items-center justify-center">
                       {thumbUrl ? (<Image src={thumbUrl} alt={tut.title || 'Tutorial video cover'} fill sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw" className="object-cover group-hover:scale-105 transition-transform duration-500"/>) : (<div className="w-full h-full bg-linear-to-br from-slate-900 via-slate-800 to-slate-950 flex flex-col items-center justify-center text-slate-400 p-6 text-center">
@@ -167,7 +167,7 @@ export default function TutorialsPage() {
                     </div>
 
                     <div className="p-6 space-y-3">
-                      <h3 className="text-lg font-bold text-slate-900 group-hover:text-secondary transition-colors tracking-tight line-clamp-2">
+                      <h3 className="text-lg font-semibold text-slate-900 group-hover:text-secondary transition-colors tracking-tight line-clamp-2">
                         {tut.title}
                       </h3>
 
@@ -191,8 +191,8 @@ export default function TutorialsPage() {
           </div>)}
       </section>
 
-      <section className="w-full px-4 lg:px-8 mt-20 max-w-7xl mx-auto">
-        <div className="bg-linear-to-r from-slate-900 to-slate-950 rounded-3xl p-8 sm:p-12 text-white border border-white/10 shadow-2xl flex flex-col md:flex-row items-center justify-between gap-6">
+      <section className="w-full px-4 lg:px-8 mt-20 ">
+        <div className="bg-linear-to-r from-slate-900 to-slate-950 rounded-xl p-8 sm:p-12 text-white border border-white/10 shadow-2xl flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="space-y-2 max-w-xl text-center md:text-left">
             <h3 className="text-2xl font-semibold tracking-tight">
               Ready to master your creator presence?

@@ -61,17 +61,17 @@ export default function PublicThemesPage() {
 
     return (
         <div className="min-h-screen w-full bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors">
-            <section className="w-full border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+            <section className="w-full border-b border-slate-200 dark:border-slate-800 bg-primary dark:bg-primary-dark">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
                     <div className="space-y-2.5 max-w-2xl">
-                        <span className="inline-flex items-center gap-1.5 text-xs uppercase tracking-[0.2em] font-semibold text-primary dark:text-primary-light">
+                        <span className="inline-flex items-center gap-1.5 text-xs uppercase tracking-[0.2em] font-semibold text-light">
                             <FiLayout className="w-3.5 h-3.5" />
                             <span>Campus Theme Showcase</span>
                         </span>
-                        <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-slate-900 dark:text-white">
+                        <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-white">
                             Responsive Institutional Website Themes
                         </h1>
-                        <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                        <p className="text-sm text-white leading-relaxed">
                             Preview complete campus themes across desktop, tablet, and mobile viewports in both light and dark modes, then extract and apply them in your Creator Workspace.
                         </p>
                     </div>
@@ -80,14 +80,14 @@ export default function PublicThemesPage() {
                         {creator?.id ? (
                             <Link
                                 href={`/creator/${creator.id}/themes`}
-                                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-dark text-white text-xs sm:text-sm font-semibold transition-colors shadow-xs"
+                                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-secondary hover:bg-secondary-dark text-white text-xs sm:text-sm font-semibold transition-colors shadow-xs"
                             >
                                 <span>Open Creator Theme Studio</span>
                             </Link>
                         ) : (
                             <Link
                                 href="/creator/login"
-                                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-dark text-white text-xs sm:text-sm font-semibold transition-colors shadow-xs"
+                                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-secondary hover:bg-secondary-dark text-white text-xs sm:text-sm font-semibold transition-colors shadow-xs"
                             >
                                 <span>Creator Login to Apply</span>
                             </Link>
