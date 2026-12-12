@@ -1,10 +1,11 @@
 'use client';
 import { useContext } from 'react';
 import Link from 'next/link';
-import { FB_LINK, IG_LINK, SITE_ADDRESS, SITE_CONTACT, SITE_MAIL, SITE_NAME, YT_LINK, } from 'src/lib/database/secret';
+import { FB_LINK, IG_LINK, SITE_ADDRESS, SITE_CONTACT, SITE_MAIL, SITE_NAME, WA_LINK, YT_LINK, } from 'src/lib/database/secret';
 import { Context } from 'src/component/helper/Context';
 import SubscribeForm from './SubscribeForm';
 import { CgFacebook, CgInstagram, CgMoon, CgSun, CgYoutube } from 'react-icons/cg';
+import { FaWhatsapp } from 'react-icons/fa';
 const Footer = () => {
   const {
     theme = 'light',
@@ -164,15 +165,19 @@ const Footer = () => {
           &copy; {new Date().getFullYear()} {SITE_NAME}. All rights reserved.
         </p>
         <div className='w-auto flex flex-row items-center text-base sm:text-xl md:text-3xl justify-center gap-4'>
+          <Link href={WA_LINK} className="hover:text-white transition-colors">
+            <FaWhatsapp />
+          </Link>
           <Link href={FB_LINK} className="hover:text-white transition-colors">
             <CgFacebook />
-          </Link>
-          <Link href={IG_LINK} className="hover:text-white transition-colors">
-            <CgInstagram />
           </Link>
           <Link href={YT_LINK} className="hover:text-white transition-colors">
             <CgYoutube />
           </Link>
+          <Link href={IG_LINK} className="hover:text-white transition-colors">
+            <CgInstagram />
+          </Link>
+
 
         </div>
         <div className="flex flex-wrap items-center justify-center gap-4">
