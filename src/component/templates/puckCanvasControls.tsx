@@ -1,200 +1,18 @@
 'use client';
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActionBar, useGetPuck } from '@puckeditor/core';
-import {
-    FiAlignCenter,
-    FiAlignLeft,
-    FiAlignRight,
-    FiArrowDown,
-    FiArrowUp,
-    FiRepeat,
-} from 'react-icons/fi';
+import { FiRepeat } from 'react-icons/fi';
 import useTranslation from 'next-translate/useTranslation';
 
-function findZoneArrayInData(data: any, zoneKey: string): any[] | null {
-    if (!data) return null;
-    if (!zoneKey || zoneKey === 'default-zone' || zoneKey === 'root:default-zone') {
-        return Array.isArray(data.content) ? data.content : [];
-    }
-    if (data.zones && Array.isArray(data.zones[zoneKey])) {
-        return data.zones[zoneKey];
-    }
-    const colonIdx = zoneKey.indexOf(':');
-    if (colonIdx > 0) {
-        const parentId = zoneKey.slice(0, colonIdx);
-        const slotName = zoneKey.slice(colonIdx + 1);
-        const searchNodes = (items: any[]): any[] | null => {
-            if (!Array.isArray(items)) return null;
-            for (const item of items) {
-                if (!item || typeof item !== 'object') continue;
-                if (item.props?.id === parentId && Array.isArray(item.props?.[slotName])) {
-                    return item.props[slotName];
-                }
-                for (const v of Object.values(item.props || {})) {
-                    if (Array.isArray(v)) {
-                        const found = searchNodes(v);
-                        if (found) return found;
-                    }
-                }
-            }
-            return null;
-        };
-        const fromContent = searchNodes(data.content || []);
-        if (fromContent) return fromContent;
-        for (const zArr of Object.values(data.zones || {})) {
-            if (Array.isArray(zArr)) {
-                const found = searchNodes(zArr);
-                if (found) return found;
-            }
-        }
-    }
-    return null;
+export function StudioActionBar({ children }: { label?: string; children?: React.ReactNode; parentAction?: any; dragHandle?: any }) {
+    return <div className="flex items-center gap-1">{children}</div>;
 }
-
-export function StudioActionBar({ label, children, parentAction, dragHandle }: any) {
-    const getPuck = useGetPuck();
-
-    const handleStep = (delta: -1 | 1) => {
-        const store = getPuck();
-        const selector = store.appState.ui.itemSelector;
-        if (!selector) return;
-        const zoneKey = selector.zone || 'default-zone';
-        const zoneList = findZoneArrayInData(store.appState.data, zoneKey);
-        const total = zoneList ? zoneList.length : 0;
-        const nextIdx = selector.index + delta;
-        if (nextIdx < 0 || nextIdx >= total) return;
-        store.dispatch({
-            type: 'reorder',
-            sourceIndex: selector.index,
-            destinationIndex: nextIdx,
-            destinationZone: zoneKey,
-        });
-    };
-
-    const handleQuickAlign = (align: 'left' | 'center' | 'right') => {
-        const store = getPuck();
-        const selector = store.appState.ui.itemSelector;
-        const item = store.selectedItem;
-        if (!selector || !item) return;
-        const zoneKey = selector.zone || 'default-zone';
-        const textCls = align === 'center' ? 'text-center' : align === 'right' ? 'text-right' : 'text-left';
-        const selfCls =
-            align === 'center'
-                ? 'self-center mx-auto'
-                : align === 'right'
-                    ? 'self-end ml-auto'
-                    : 'self-start mr-auto';
-        const flexJustify =
-            align === 'center' ? 'justify-center' : align === 'right' ? 'justify-end' : 'justify-start';
-        const nextProps: Record<string, any> = {
-            ...(item.props || {}),
-            textAlignClass: textCls,
-            selfAlignClass: selfCls,
-            align,
-        };
-        if ('justifyContent' in nextProps) nextProps.justifyContent = flexJustify;
-        if ('alignment' in nextProps) {
-            const cur = String(nextProps.alignment || '');
-            nextProps.alignment = cur.includes('justify-')
-                ? flexJustify
-                : cur.includes('text-')
-                    ? textCls
-                    : align;
-        }
-        store.dispatch({
-            type: 'replace',
-            destinationIndex: selector.index,
-            destinationZone: zoneKey,
-            data: { ...item, props: { ...nextProps, id: item.props?.id || String(selector.index) } },
-        });
-    };
-
-    return (
-        <ActionBar>
-            <ActionBar.Group>
-                {dragHandle}
-                {parentAction}
-                {label && <ActionBar.Label label={label} />}
-            </ActionBar.Group>
-            <ActionBar.Group>
-                <ActionBar.Action label="Move Up" onClick={() => handleStep(-1)}>
-                    <FiArrowUp className="w-3.5 h-3.5" />
-                </ActionBar.Action>
-                <ActionBar.Action label="Move Down" onClick={() => handleStep(1)}>
-                    <FiArrowDown className="w-3.5 h-3.5" />
-                </ActionBar.Action>
-            </ActionBar.Group>
-            <ActionBar.Group>
-                <ActionBar.Action label="Align Left" onClick={() => handleQuickAlign('left')}>
-                    <FiAlignLeft className="w-3.5 h-3.5" />
-                </ActionBar.Action>
-                <ActionBar.Action label="Align Center" onClick={() => handleQuickAlign('center')}>
-                    <FiAlignCenter className="w-3.5 h-3.5" />
-                </ActionBar.Action>
-                <ActionBar.Action label="Align Right" onClick={() => handleQuickAlign('right')}>
-                    <FiAlignRight className="w-3.5 h-3.5" />
-                </ActionBar.Action>
-            </ActionBar.Group>
-            <ActionBar.Group>{children}</ActionBar.Group>
-        </ActionBar>
-    );
-}
-
-/* ============================================================================
- * PUCK VIEWPORT SYNCHRONIZER & CANVAS SIZE BOXES
- * ============================================================================ */
 
 export function useCreateViewportSyncOverride(
-    viewportWidthPx: number,
-    viewportHeightPx: number | 'auto',
-    label: string
+    _viewportWidthPx: number,
+    _viewportHeightPx: number | 'auto',
+    _label: string
 ) {
-    return useCallback(
-        ({ children }: { children: React.ReactNode }) => (
-            <PuckViewportBridge
-                viewportWidthPx={viewportWidthPx}
-                viewportHeightPx={viewportHeightPx}
-                label={label}
-            >
-                {children}
-            </PuckViewportBridge>
-        ),
-        [viewportWidthPx, viewportHeightPx, label]
-    );
-}
-
-function PuckViewportBridge({
-    children,
-    viewportWidthPx,
-    viewportHeightPx,
-    label,
-}: {
-    children: React.ReactNode;
-    viewportWidthPx: number;
-    viewportHeightPx: number | 'auto';
-    label: string;
-}) {
-    const getPuck = useGetPuck();
-
-    useEffect(() => {
-        const puck = getPuck();
-        const cur = puck.appState.ui?.viewports?.current;
-        const targetW = Math.max(120, Math.round(viewportWidthPx));
-        const targetH = viewportHeightPx === 'auto' ? 'auto' : Math.max(120, Math.round(viewportHeightPx));
-        if (cur?.width === targetW && cur?.height === targetH) return;
-        puck.dispatch({
-            type: 'setUi',
-            ui: {
-                viewports: {
-                    ...(puck.appState.ui?.viewports || { controlsVisible: true, options: [] }),
-                    current: { width: targetW, height: targetH },
-                    options: [{ width: targetW, height: targetH, label }],
-                },
-            },
-        });
-    }, [getPuck, viewportWidthPx, viewportHeightPx, label]);
-
-    return <>{children}</>;
+    return useCallback(({ children }: { children: React.ReactNode }) => <>{children}</>, []);
 }
 
 export interface CanvasSizePreset {
@@ -223,7 +41,7 @@ export function CanvasSizeBoxes({
     minSize?: number;
     onApplyDimensions: (w: number, h: number, u: 'mm' | 'px' | 'in') => void;
 }) {
-  const { t } = useTranslation('common');
+    const { t } = useTranslation('common');
     const [draftW, setDraftW] = useState<string>(String(dimWidth));
     const [draftH, setDraftH] = useState<string>(String(dimHeight));
 
@@ -267,8 +85,8 @@ export function CanvasSizeBoxes({
                         onApplyDimensions(found.w, found.h, found.u);
                     }
                 }}
-                className="h-7 bg-primary border border-border rounded px-2 text-xs text-fg-muted max-w-[165px]"
-                title={t("Size Presets")}
+                className="h-7 bg-surface border border-border rounded px-2 text-xs text-fg max-w-[190px]"
+                title={t('Size Presets')}
             >
                 <option value="">
                     Custom ({dimWidth}×{dimHeight} {dimUnit})
@@ -280,7 +98,7 @@ export function CanvasSizeBoxes({
                 ))}
             </select>
 
-            <div className="h-7 flex items-center gap-1 bg-primary border border-border rounded px-1.5 text-xs">
+            <div className="h-7 flex items-center gap-1 bg-surface border border-border rounded px-1.5 text-xs">
                 <span className="text-[10px] font-bold text-fg-subtle select-none">W</span>
                 <input
                     type="text"
@@ -301,8 +119,8 @@ export function CanvasSizeBoxes({
                             (e.target as HTMLInputElement).blur();
                         }
                     }}
-                    className="w-12 h-5 bg-primary border border-border rounded px-1 text-center text-light font-mono text-[11px] focus:outline-none focus:border-primary-border"
-                    title={t("Canvas Width")}
+                    className="w-12 h-5 bg-bg border border-border rounded px-1 text-center text-fg font-mono text-[11px] focus:outline-none focus:border-primary"
+                    title={t('Canvas Width')}
                 />
                 <span className="text-fg-subtle select-none">×</span>
                 <span className="text-[10px] font-bold text-fg-subtle select-none">H</span>
@@ -325,29 +143,31 @@ export function CanvasSizeBoxes({
                             (e.target as HTMLInputElement).blur();
                         }
                     }}
-                    className="w-12 h-5 bg-primary border border-border rounded px-1 text-center text-light font-mono text-[11px] focus:outline-none focus:border-primary-border"
-                    title={t("Canvas Height")}
+                    className="w-12 h-5 bg-bg border border-border rounded px-1 text-center text-fg font-mono text-[11px] focus:outline-none focus:border-primary"
+                    title={t('Canvas Height')}
                 />
                 <select
                     value={dimUnit}
                     onChange={(e) => onApplyDimensions(dimWidth, dimHeight, e.target.value as 'mm' | 'px' | 'in')}
-                    className="h-5 bg-primary border border-border rounded px-1 text-[11px] text-primary font-mono focus:outline-none focus:border-primary-border"
-                    title={t("Dimension Unit")}
+                    className="h-5 bg-bg border border-border rounded px-1 text-[11px] text-primary font-mono focus:outline-none focus:border-primary"
+                    title={t('Dimension Unit')}
                 >
-                    <option value="mm">{t("mm")}</option>
-                    <option value="px">{t("px")}</option>
-                    <option value="in">{t("in")}</option>
+                    <option value="mm">{t('mm')}</option>
+                    <option value="px">{t('px')}</option>
+                    <option value="in">{t('in')}</option>
                 </select>
                 <button
                     type="button"
                     onClick={() => onApplyDimensions(dimHeight, dimWidth, dimUnit)}
-                    className="p-1 text-fg-muted hover:text-light cursor-pointer"
-                    title={t("Swap Width & Height (Portrait / Landscape)")}
+                    className="p-1 text-fg-muted hover:text-fg cursor-pointer"
+                    title={t('Swap Width & Height (Portrait / Landscape)')}
                 >
                     <FiRepeat className="w-3.5 h-3.5" />
                 </button>
                 <span className="hidden xl:inline text-[10px] font-mono text-fg-subtle pl-1 border-l border-border">
-                    {pixelW}×{pixelH}{t("px")}</span>
+                    {pixelW}×{pixelH}
+                    {t('px')}
+                </span>
             </div>
         </div>
     );
