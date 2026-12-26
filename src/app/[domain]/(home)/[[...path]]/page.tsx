@@ -235,7 +235,7 @@ export default async function DynamicStorefrontPage({ params }: any) {
 
         return (
             <>
-                {rendered.css ? <style>{rendered.css}</style> : null}
+                {rendered.css ? <style data-modular-theme-css="true">{rendered.css}</style> : null}
                 <div
                     className="cricen-theme-modular-page w-full"
                     dangerouslySetInnerHTML={{ __html: rendered.html }}

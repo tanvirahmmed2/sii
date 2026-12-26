@@ -1,5 +1,5 @@
 'use client';
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useState } from 'react';
 import NextLink from 'next/link';
 import {
   FiArrowRight,
@@ -26,6 +26,17 @@ import {
   FiX,
 } from 'react-icons/fi';
 import { ComponentConfig } from 'src/lib/craft/types';
+import { useCraftMeta, useCraftNodeBridge } from 'src/lib/craft/craftAdapter';
+import {
+  BoundFormatter,
+  CraftDataContext,
+  formatBoundValue,
+  getSafePath,
+  isAllowedPublicEndpoint,
+  resolveBindingExpression,
+  sanitizeBoundUrl,
+  useCraftDataScope,
+} from 'src/lib/craft/dataContext';
 import { sanitizeSafeUrl } from 'src/lib/themes/validation';
 import { TenantWebsiteContext } from 'src/component/helper/WebsiteContext';
 import { useTenantTheme } from 'src/component/themes/TenantThemeContext';
@@ -35,34 +46,11 @@ import { SCHOOL_NAME } from 'src/lib/database/secret';
 import { CARD_DOCUMENT_PRIMITIVES } from './CardDocumentPrimitives';
 
 /* -------------------------------------------------------------------------- */
-/* Data Binding Context                                                       */
+/* Data Binding Helpers & Shared Components                                   */
 /* -------------------------------------------------------------------------- */
 
-const DataItemContext = createContext<{ item: Record<string, any> | null }>({ item: null });
-
 export function useDataItem() {
-  return useContext(DataItemContext).item;
-}
-
-function getNestedValue(obj: any, path: string): any {
-  if (!obj || !path) return undefined;
-  const parts = String(path).trim().split('.').filter(Boolean);
-  let cur = obj;
-  for (const part of parts) {
-    if (cur === null || cur === undefined) return undefined;
-    if (typeof cur === 'object' && part in cur) cur = cur[part];
-    else return undefined;
-  }
-  return cur;
-}
-
-function interpolateItemString(template: string, item: Record<string, any> | null): string {
-  if (!template) return '';
-  if (!item) return template;
-  return String(template).replace(/\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}/g, (_m, key) => {
-    const val = getNestedValue(item, key);
-    return val === null || val === undefined ? '' : String(val);
-  });
+  return useCraftDataScope().item;
 }
 
 function interpolateParams(raw: string, params: Record<string, string>): string {
@@ -71,18 +59,28 @@ function interpolateParams(raw: string, params: Record<string, string>): string 
   );
 }
 
-function formatFieldVal(val: any, dateFormat?: string): string {
-  if (val === null || val === undefined) return '';
-  if (typeof val === 'boolean') return val ? 'Yes' : 'No';
-  if (dateFormat && typeof val === 'string') {
-    const d = new Date(val);
-    if (!Number.isNaN(d.getTime())) {
-      if (dateFormat === 'iso') return d.toISOString().slice(0, 10);
-      return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-    }
+function buildQueryFromEndpointAndFilters(
+  rawEndpoint: string,
+  rawFilters: string | undefined,
+  routeParams: Record<string, string>,
+  extra?: { limit?: number | string; sort?: string }
+): string {
+  const base = interpolateParams(String(rawEndpoint || '').replace(/^\/+/, ''), routeParams || {});
+  const [pathPart, existingQs = ''] = base.split('?');
+  const qs = new URLSearchParams(existingQs);
+
+  if (rawFilters && String(rawFilters).trim()) {
+    const interpolatedFilters = interpolateParams(String(rawFilters).trim().replace(/^[?&]+/, ''), routeParams || {});
+    const fParams = new URLSearchParams(interpolatedFilters);
+    fParams.forEach((val, key) => {
+      if (key && val !== '') qs.set(key, val);
+    });
   }
-  if (typeof val === 'object') return JSON.stringify(val);
-  return String(val);
+  if (extra?.limit && !qs.has('limit')) qs.set('limit', String(extra.limit));
+  if (extra?.sort && !qs.has('sort')) qs.set('sort', String(extra.sort));
+
+  const qsStr = qs.toString();
+  return qsStr ? `${pathPart}?${qsStr}` : pathPart;
 }
 
 function useSafeWebsiteCtx() {
@@ -91,7 +89,14 @@ function useSafeWebsiteCtx() {
 
 function resolveTenantHref(rawHref: string, tenantUrl?: (p: string) => string): string {
   const safe = sanitizeSafeUrl(rawHref, '#');
-  if (!safe || safe === '#' || safe.startsWith('http://') || safe.startsWith('https://') || safe.startsWith('mailto:') || safe.startsWith('tel:')) {
+  if (
+    !safe ||
+    safe === '#' ||
+    safe.startsWith('http://') ||
+    safe.startsWith('https://') ||
+    safe.startsWith('mailto:') ||
+    safe.startsWith('tel:')
+  ) {
     return safe || '#';
   }
   return typeof tenantUrl === 'function' ? tenantUrl(safe) : safe;
@@ -102,11 +107,223 @@ function extractListFromPayload(payload: any): any[] {
   if (Array.isArray(payload)) return payload;
   if (Array.isArray(payload.data)) return payload.data;
   if (Array.isArray(payload.items)) return payload.items;
-  for (const key of ['notices', 'events', 'news', 'courses', 'teachers', 'awards', 'clubs', 'departments', 'classes', 'officers', 'board_members', 'alumni', 'faqs', 'policies', 'facilities', 'hostels', 'gallery', 'abouts', 'histories', 'missions', 'visions', 'milestones', 'collaborations', 'expenses', 'heads']) {
+  for (const key of [
+    'notices',
+    'events',
+    'news',
+    'courses',
+    'teachers',
+    'awards',
+    'clubs',
+    'departments',
+    'classes',
+    'officers',
+    'board_members',
+    'alumni',
+    'faqs',
+    'policies',
+    'facilities',
+    'hostels',
+    'gallery',
+    'abouts',
+    'histories',
+    'missions',
+    'visions',
+    'milestones',
+    'collaborations',
+    'expenses',
+    'heads',
+  ]) {
     if (Array.isArray(payload[key])) return payload[key];
   }
   return [];
 }
+
+function extractPrimaryRecord(payload: any): Record<string, any> | null {
+  if (!payload || typeof payload !== 'object') return null;
+  if (payload.data && !Array.isArray(payload.data) && typeof payload.data === 'object') return payload.data;
+  if (Array.isArray(payload.data) && payload.data[0] && typeof payload.data[0] === 'object') return payload.data[0];
+  if (payload.activeWindow && typeof payload.activeWindow === 'object') return payload.activeWindow;
+  return payload;
+}
+
+function resolveBoundText(opts: {
+  rawText: string;
+  bindField?: string;
+  bindFallback?: string;
+  bindFormatter?: BoundFormatter | string;
+  scope: { item: Record<string, any> | null; data: Record<string, any> | null };
+  routeParams: Record<string, string>;
+  isEditing: boolean;
+}): { value: string; isEmptyRaw: boolean } {
+  const { rawText, bindField, bindFallback, bindFormatter, scope, routeParams, isEditing } = opts;
+
+  if (bindField && String(bindField).trim()) {
+    const key = String(bindField).trim();
+    const cleanedKey = key.replace(/^item\./, '').replace(/^data\./, '').replace(/^params\./, '');
+    let found: any = undefined;
+    if (key.startsWith('data.')) found = getSafePath(scope.data, cleanedKey);
+    else if (key.startsWith('params.')) found = getSafePath(routeParams, cleanedKey);
+    else if (key.startsWith('item.')) found = getSafePath(scope.item, cleanedKey);
+    else {
+      found = getSafePath(scope.item, cleanedKey);
+      if (found === undefined) found = getSafePath(scope.data, cleanedKey);
+      if (found === undefined) found = getSafePath(routeParams, cleanedKey);
+    }
+    const formatted = formatBoundValue(found, bindFormatter);
+    if (formatted !== '') return { value: formatted, isEmptyRaw: false };
+    const fb = bindFallback || (isEditing ? `{{ ${key} }}` : rawText || '');
+    return { value: fb, isEmptyRaw: true };
+  }
+
+  const str = String(rawText ?? '');
+  if (str.includes('{{')) {
+    const resolved = resolveBindingExpression(str, { item: scope.item, data: scope.data, params: routeParams });
+    const formatted = bindFormatter ? formatBoundValue(resolved, bindFormatter) : resolved;
+    const isEmpty = formatted.trim() === '';
+    if (!isEmpty) return { value: formatted, isEmptyRaw: false };
+    const fb = bindFallback || (isEditing ? str : '');
+    return { value: fb, isEmptyRaw: true };
+  }
+
+  return { value: str, isEmptyRaw: str.trim() === '' };
+}
+
+/**
+ * Optional container-level data binding provider (used on `Section` and `Container`)
+ * so any nested element can inject `{{ data.<key> }}` or `{{ item.<key> }}`.
+ */
+const ContainerDataScope: React.FC<{
+  endpoint?: string;
+  filters?: string;
+  children: React.ReactNode;
+}> = ({ endpoint, filters, children }) => {
+  const { getApiEndpoint } = useSafeWebsiteCtx();
+  const routeParams = useSafeHomeRouteParams() || {};
+  const parentScope = useCraftDataScope();
+  const [payloadData, setPayloadData] = useState<Record<string, any> | null>(null);
+
+  const cleanEp = String(endpoint || '').trim();
+  const allowed = cleanEp ? isAllowedPublicEndpoint(cleanEp) : false;
+
+  const resolvedUrl = useMemo(() => {
+    if (!cleanEp || !allowed) return '';
+    const fullPath = buildQueryFromEndpointAndFilters(cleanEp, filters, routeParams);
+    return typeof getApiEndpoint === 'function' ? getApiEndpoint(fullPath) : `/api/preview/${fullPath}`;
+  }, [cleanEp, allowed, filters, routeParams, getApiEndpoint]);
+
+  useEffect(() => {
+    if (!resolvedUrl) {
+      setPayloadData(null);
+      return;
+    }
+    let alive = true;
+    fetchTenantPublicApiCached(resolvedUrl)
+      .then((payload) => {
+        if (!alive) return;
+        setPayloadData(extractPrimaryRecord(payload));
+      })
+      .catch(() => {
+        if (!alive) return;
+        setPayloadData(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [resolvedUrl]);
+
+  if (!cleanEp) return <>{children}</>;
+
+  return (
+    <CraftDataContext.Provider
+      value={{
+        item: parentScope.item,
+        data: payloadData ?? parentScope.data,
+        endpoint: allowed ? cleanEp : parentScope.endpoint,
+      }}
+    >
+      {children}
+    </CraftDataContext.Provider>
+  );
+};
+
+/**
+ * Direct inline canvas text editor triggered on double-click in edit mode.
+ * Writes serializable string values straight into Craft.js node props.
+ */
+const InlineEditableText: React.FC<{
+  nodeId: string;
+  propKey: string;
+  rawValue: string;
+  displayValue: string;
+  tag: 'h1' | 'h2' | 'h3' | 'h4' | 'p' | 'span' | 'div';
+  multiline?: boolean;
+  locked?: boolean;
+  className?: string;
+}> = ({ nodeId, propKey, rawValue, displayValue, tag, multiline = false, locked = false, className }) => {
+  const { isEditing } = useCraftMeta();
+  const { updateNodeProp } = useCraftNodeBridge();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(rawValue);
+
+  useEffect(() => {
+    if (!editing) setDraft(rawValue);
+  }, [rawValue, editing]);
+
+  const commit = (val: string) => {
+    setEditing(false);
+    if (val !== rawValue) {
+      updateNodeProp(nodeId, propKey, val);
+    }
+  };
+
+  if (isEditing && editing && !locked) {
+    const commonProps = {
+      autoFocus: true,
+      value: draft,
+      onClick: (e: React.MouseEvent) => e.stopPropagation(),
+      onPointerDown: (e: React.PointerEvent) => e.stopPropagation(),
+      onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        setDraft(e.target.value);
+        updateNodeProp(nodeId, propKey, e.target.value);
+      },
+      onBlur: () => commit(draft),
+      onKeyDown: (e: React.KeyboardEvent) => {
+        e.stopPropagation();
+        if (e.key === 'Escape') {
+          setDraft(rawValue);
+          updateNodeProp(nodeId, propKey, rawValue);
+          setEditing(false);
+        } else if (e.key === 'Enter' && !multiline) {
+          e.preventDefault();
+          commit(draft);
+        }
+      },
+      className: `${className || ''} bg-surface/95 text-fg border border-primary rounded px-1.5 py-0.5 outline-none min-w-[4ch] w-full`.trim(),
+    };
+    return multiline ? <textarea {...commonProps} rows={Math.max(2, draft.split('\n').length)} /> : <input type="text" {...commonProps} />;
+  }
+
+  const Tag = tag as any;
+  return (
+    <Tag
+      className={`${className || ''} ${isEditing && !locked ? 'cursor-text' : ''}`.trim()}
+      onDoubleClick={
+        isEditing && !locked
+          ? (e: React.MouseEvent) => {
+              e.stopPropagation();
+              e.preventDefault();
+              setDraft(rawValue);
+              setEditing(true);
+            }
+          : undefined
+      }
+      title={isEditing && !locked ? 'Double-click to edit text inline' : undefined}
+    >
+      {displayValue}
+    </Tag>
+  );
+};
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string; style?: React.CSSProperties }>> = {
   award: FiAward,
@@ -153,12 +370,16 @@ export const Container: ComponentConfig<any> = {
     maxWidth: 'max-w-7xl mx-auto w-full',
     paddingClass: 'px-4 sm:px-6 lg:px-8',
     className: '',
+    dataEndpoint: '',
+    dataFilters: '',
     content: [],
   },
-  render: ({ maxWidth, paddingClass, className, content: Content }) => (
-    <div className={`${maxWidth || 'max-w-7xl mx-auto w-full'} ${paddingClass || ''} ${className || ''}`.trim()}>
-      {typeof Content === 'function' ? <Content /> : null}
-    </div>
+  render: ({ maxWidth, paddingClass, className, dataEndpoint, dataFilters, content: Content }) => (
+    <ContainerDataScope endpoint={dataEndpoint} filters={dataFilters}>
+      <div className={`${maxWidth || 'max-w-7xl mx-auto w-full'} ${paddingClass || ''} ${className || ''}`.trim()}>
+        {typeof Content === 'function' ? <Content /> : null}
+      </div>
+    </ContainerDataScope>
   ),
 };
 
@@ -178,15 +399,19 @@ export const Section: ComponentConfig<any> = {
     bgClass: 'bg-transparent',
     borderClass: '',
     className: '',
+    dataEndpoint: '',
+    dataFilters: '',
     content: [],
   },
-  render: ({ anchorId, paddingClass, bgClass, borderClass, className, content: Content }) => (
-    <section
-      id={anchorId || undefined}
-      className={`w-full min-w-0 ${paddingClass || ''} ${bgClass || ''} ${borderClass || ''} ${className || ''}`.trim()}
-    >
-      {typeof Content === 'function' ? <Content /> : null}
-    </section>
+  render: ({ anchorId, paddingClass, bgClass, borderClass, className, dataEndpoint, dataFilters, content: Content }) => (
+    <ContainerDataScope endpoint={dataEndpoint} filters={dataFilters}>
+      <section
+        id={anchorId || undefined}
+        className={`w-full min-w-0 ${paddingClass || ''} ${bgClass || ''} ${borderClass || ''} ${className || ''}`.trim()}
+      >
+        {typeof Content === 'function' ? <Content /> : null}
+      </section>
+    </ContainerDataScope>
   ),
 };
 
@@ -244,11 +469,14 @@ export const FlexBox: ComponentConfig<any> = {
     className: '',
     content: [],
   },
-  render: ({ direction, justify, align, wrap, gapClass, className, content: Content }) => (
-    <div className={`flex min-w-0 ${direction || 'flex-row'} ${justify || ''} ${align || ''} ${wrap || ''} ${gapClass || ''} ${className || ''}`.trim()}>
-      {typeof Content === 'function' ? <Content /> : null}
-    </div>
-  ),
+  /**
+   * Passes flex classes DIRECTLY to `<Content />` (`<div data-craft-slot="content">`)
+   * so child buttons/items sit directly inside the flex container without a block wrapper.
+   */
+  render: ({ direction, justify, align, wrap, gapClass, className, content: Content }) => {
+    const slotCls = `flex w-full min-w-0 ${direction || 'flex-row'} ${justify || ''} ${align || ''} ${wrap || ''} ${gapClass || ''} ${className || ''}`.trim();
+    return typeof Content === 'function' ? <Content className={slotCls} /> : <div className={slotCls} />;
+  },
 };
 
 export const GridBox: ComponentConfig<any> = {
@@ -275,11 +503,14 @@ export const GridBox: ComponentConfig<any> = {
     className: '',
     content: [],
   },
-  render: ({ columns, gapClass, className, content: Content }) => (
-    <div className={`grid min-w-0 ${columns || 'grid-cols-1 md:grid-cols-2'} ${gapClass || 'gap-5'} ${className || ''}`.trim()}>
-      {typeof Content === 'function' ? <Content /> : null}
-    </div>
-  ),
+  /**
+   * Passes grid classes DIRECTLY to `<Content />` (`<div data-craft-slot="content">`)
+   * so grid children become direct CSS grid items.
+   */
+  render: ({ columns, gapClass, className, content: Content }) => {
+    const slotCls = `grid w-full min-w-0 ${columns || 'grid-cols-1 md:grid-cols-2'} ${gapClass || 'gap-5'} ${className || ''}`.trim();
+    return typeof Content === 'function' ? <Content className={slotCls} /> : <div className={slotCls} />;
+  },
 };
 
 export const Divider: ComponentConfig<any> = {
@@ -327,11 +558,32 @@ export const Heading: ComponentConfig<any> = {
     level: 'h2',
     className: 'text-2xl sm:text-3xl font-bold tracking-tight text-fg',
   },
-  render: ({ text, level, className }) => {
-    const item = useDataItem();
-    const resolved = interpolateItemString(String(text || ''), item);
-    const Tag = (['h1', 'h2', 'h3', 'h4'].includes(level) ? level : 'h2') as any;
-    return <Tag className={className || 'text-2xl font-bold text-fg'}>{resolved}</Tag>;
+  render: ({ id, text, level, className, bindField, bindFallback, bindFormatter, hideIfEmpty, locked, craft }) => {
+    const scope = useCraftDataScope();
+    const routeParams = useSafeHomeRouteParams() || {};
+    const isEditing = Boolean(craft?.isEditing);
+    const { value: resolved, isEmptyRaw } = resolveBoundText({
+      rawText: String(text || ''),
+      bindField,
+      bindFallback,
+      bindFormatter,
+      scope,
+      routeParams,
+      isEditing,
+    });
+    if ((hideIfEmpty === 'yes' || hideIfEmpty === true) && isEmptyRaw && !isEditing) return null;
+    const tag = (['h1', 'h2', 'h3', 'h4'].includes(level) ? level : 'h2') as 'h1' | 'h2' | 'h3' | 'h4';
+    return (
+      <InlineEditableText
+        nodeId={id}
+        propKey="text"
+        rawValue={String(text || '')}
+        displayValue={resolved}
+        tag={tag}
+        locked={Boolean(locked)}
+        className={className || 'text-2xl font-bold text-fg'}
+      />
+    );
   },
 };
 
@@ -355,16 +607,39 @@ export const Text: ComponentConfig<any> = {
     as: 'p',
     className: 'text-sm text-fg-muted leading-relaxed',
   },
-  render: ({ text, as, className }) => {
-    const item = useDataItem();
-    const resolved = interpolateItemString(String(text || ''), item);
-    const Tag = (as === 'span' || as === 'div' ? as : 'p') as any;
-    return <Tag className={className || 'text-sm text-fg-muted leading-relaxed'}>{resolved}</Tag>;
+  render: ({ id, text, as, className, bindField, bindFallback, bindFormatter, hideIfEmpty, locked, craft }) => {
+    const scope = useCraftDataScope();
+    const routeParams = useSafeHomeRouteParams() || {};
+    const isEditing = Boolean(craft?.isEditing);
+    const { value: resolved, isEmptyRaw } = resolveBoundText({
+      rawText: String(text || ''),
+      bindField,
+      bindFallback,
+      bindFormatter,
+      scope,
+      routeParams,
+      isEditing,
+    });
+    if ((hideIfEmpty === 'yes' || hideIfEmpty === true) && isEmptyRaw && !isEditing) return null;
+    const tag = (as === 'span' || as === 'div' ? as : 'p') as 'p' | 'span' | 'div';
+    return (
+      <InlineEditableText
+        nodeId={id}
+        propKey="text"
+        rawValue={String(text || '')}
+        displayValue={resolved}
+        tag={tag}
+        multiline
+        locked={Boolean(locked)}
+        className={className || 'text-sm text-fg-muted leading-relaxed'}
+      />
+    );
   },
 };
 
 export const Button: ComponentConfig<any> = {
   label: 'Button',
+  inline: true,
   fields: {
     label: { type: 'text', label: 'Label' },
     href: { type: 'text', label: 'Link URL' },
@@ -396,11 +671,27 @@ export const Button: ComponentConfig<any> = {
     size: 'md',
     className: '',
   },
-  render: ({ label, href, variant, size, className }) => {
+  render: ({ id, label, href, variant, size, className, bindField, bindFallback, bindFormatter, hideIfEmpty, locked, craft }) => {
     const { tenantUrl } = useSafeWebsiteCtx();
-    const item = useDataItem();
-    const resolvedHref = resolveTenantHref(interpolateItemString(String(href || '#'), item), tenantUrl);
-    const resolvedLabel = interpolateItemString(String(label || ''), item);
+    const scope = useCraftDataScope();
+    const routeParams = useSafeHomeRouteParams() || {};
+    const isEditing = Boolean(craft?.isEditing);
+    const { value: resolvedLabel, isEmptyRaw } = resolveBoundText({
+      rawText: String(label || ''),
+      bindField,
+      bindFallback,
+      bindFormatter,
+      scope,
+      routeParams,
+      isEditing,
+    });
+    if ((hideIfEmpty === 'yes' || hideIfEmpty === true) && isEmptyRaw && !isEditing) return null;
+    const safeInterpolated = sanitizeBoundUrl(String(href || '#'), {
+      item: scope.item,
+      data: scope.data,
+      params: routeParams,
+    });
+    const resolvedHref = resolveTenantHref(safeInterpolated, tenantUrl);
     const variantCls =
       variant === 'secondary'
         ? 'bg-secondary text-light hover:opacity-90'
@@ -414,9 +705,17 @@ export const Button: ComponentConfig<any> = {
     return (
       <NextLink
         href={resolvedHref}
-        className={`inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold transition-all whitespace-nowrap ${variantCls} ${sizeCls} ${className || ''}`.trim()}
+        className={`inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold transition-all whitespace-nowrap shrink-0 ${variantCls} ${sizeCls} ${className || ''}`.trim()}
       >
-        {resolvedLabel}
+        <InlineEditableText
+          nodeId={id}
+          propKey="label"
+          rawValue={String(label || '')}
+          displayValue={resolvedLabel}
+          tag="span"
+          locked={Boolean(locked)}
+          className="inline"
+        />
       </NextLink>
     );
   },
@@ -424,6 +723,7 @@ export const Button: ComponentConfig<any> = {
 
 export const Link: ComponentConfig<any> = {
   label: 'Link',
+  inline: true,
   fields: {
     label: { type: 'text', label: 'Text (if no child blocks)' },
     href: { type: 'text', label: 'URL' },
@@ -445,19 +745,47 @@ export const Link: ComponentConfig<any> = {
     className: 'text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1',
     content: [],
   },
-  render: ({ label, href, openInNewTab, className, content: Content }) => {
+  render: ({ id, label, href, openInNewTab, className, content: Content, bindField, bindFallback, bindFormatter, hideIfEmpty, locked, craft }) => {
     const { tenantUrl } = useSafeWebsiteCtx();
-    const item = useDataItem();
-    const resolvedHref = resolveTenantHref(interpolateItemString(String(href || '#'), item), tenantUrl);
-    const resolvedLabel = interpolateItemString(String(label || ''), item);
+    const scope = useCraftDataScope();
+    const routeParams = useSafeHomeRouteParams() || {};
+    const isEditing = Boolean(craft?.isEditing);
+    const { value: resolvedLabel, isEmptyRaw } = resolveBoundText({
+      rawText: String(label || ''),
+      bindField,
+      bindFallback,
+      bindFormatter,
+      scope,
+      routeParams,
+      isEditing,
+    });
+    if ((hideIfEmpty === 'yes' || hideIfEmpty === true) && isEmptyRaw && !isEditing && String(label || '') !== '') return null;
+    const safeInterpolated = sanitizeBoundUrl(String(href || '#'), {
+      item: scope.item,
+      data: scope.data,
+      params: routeParams,
+    });
+    const resolvedHref = resolveTenantHref(safeInterpolated, tenantUrl);
     return (
       <NextLink
         href={resolvedHref}
         target={openInNewTab === 'yes' ? '_blank' : undefined}
         rel={openInNewTab === 'yes' ? 'noopener noreferrer' : undefined}
-        className={className || 'text-xs font-semibold text-primary hover:underline'}
+        className={className || 'text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 shrink-0'}
       >
-        {typeof Content === 'function' && resolvedLabel === '' ? <Content /> : resolvedLabel}
+        {typeof Content === 'function' && String(label || '') === '' ? (
+          <Content />
+        ) : (
+          <InlineEditableText
+            nodeId={id}
+            propKey="label"
+            rawValue={String(label || '')}
+            displayValue={resolvedLabel}
+            tag="span"
+            locked={Boolean(locked)}
+            className="inline"
+          />
+        )}
       </NextLink>
     );
   },
@@ -466,32 +794,65 @@ export const Link: ComponentConfig<any> = {
 export const Image: ComponentConfig<any> = {
   label: 'Image',
   fields: {
-    src: { type: 'text', label: 'Image URL (or {{ field }})' },
+    src: { type: 'text', label: 'Image URL (or {{ item.image }})' },
     alt: { type: 'text', label: 'Alt Text' },
+    href: { type: 'text', label: 'Optional Link URL (e.g. /news/{{ item.slug }})' },
     className: { type: 'text', label: 'CSS Classes' },
   },
   defaultProps: {
     src: '',
     alt: 'Campus media',
+    href: '',
     className: 'w-full h-56 object-cover rounded-xl border border-border bg-bg-subtle',
   },
-  render: ({ src, alt, className }) => {
-    const item = useDataItem();
-    const raw = interpolateItemString(String(src || ''), item);
-    const safe = sanitizeSafeUrl(raw, '', { allowDataImage: true });
-    if (!safe) {
-      return (
-        <div className={`${className || 'w-full h-48 rounded-xl border border-border'} flex items-center justify-center bg-surface-muted text-fg-subtle text-xs`}>
-          {alt || 'Image'}
-        </div>
+  render: ({ src, alt, href, className, bindField, bindFallback, hideIfEmpty, craft }) => {
+    const scope = useCraftDataScope();
+    const { tenantUrl } = useSafeWebsiteCtx();
+    const routeParams = useSafeHomeRouteParams() || {};
+    const isEditing = Boolean(craft?.isEditing);
+    const { value: resolvedSrc, isEmptyRaw } = resolveBoundText({
+      rawText: String(src || ''),
+      bindField,
+      bindFallback,
+      scope,
+      routeParams,
+      isEditing,
+    });
+    const safe = sanitizeSafeUrl(resolvedSrc, '', { allowDataImage: true });
+    if ((hideIfEmpty === 'yes' || hideIfEmpty === true) && (isEmptyRaw || !safe) && !isEditing) return null;
+    const resolvedAlt = resolveBindingExpression(String(alt || ''), {
+      item: scope.item,
+      data: scope.data,
+      params: routeParams,
+    });
+    const imgNode = !safe ? (
+      <div
+        className={`${className || 'w-full h-48 rounded-xl border border-border'} flex items-center justify-center bg-surface-muted text-fg-subtle text-xs`}
+      >
+        {resolvedAlt || 'Image'}
+      </div>
+    ) : (
+      <img
+        src={safe}
+        alt={resolvedAlt}
+        className={className || 'w-full h-auto rounded-xl object-cover'}
+        loading="lazy"
+      />
+    );
+    if (href && String(href).trim()) {
+      const targetUrl = resolveTenantHref(
+        sanitizeBoundUrl(String(href), { item: scope.item, data: scope.data, params: routeParams }),
+        tenantUrl
       );
+      return <NextLink href={targetUrl} className="block">{imgNode}</NextLink>;
     }
-    return <img src={safe} alt={interpolateItemString(String(alt || ''), item)} className={className || 'w-full h-auto rounded-xl object-cover'} loading="lazy" />;
+    return imgNode;
   },
 };
 
 export const Badge: ComponentConfig<any> = {
   label: 'Badge',
+  inline: true,
   fields: {
     label: { type: 'text', label: 'Label' },
     variant: {
@@ -510,9 +871,20 @@ export const Badge: ComponentConfig<any> = {
     variant: 'primary',
     className: '',
   },
-  render: ({ label, variant, className }) => {
-    const item = useDataItem();
-    const resolved = interpolateItemString(String(label || ''), item);
+  render: ({ id, label, variant, className, bindField, bindFallback, bindFormatter, hideIfEmpty, locked, craft }) => {
+    const scope = useCraftDataScope();
+    const routeParams = useSafeHomeRouteParams() || {};
+    const isEditing = Boolean(craft?.isEditing);
+    const { value: resolved, isEmptyRaw } = resolveBoundText({
+      rawText: String(label || ''),
+      bindField,
+      bindFallback,
+      bindFormatter,
+      scope,
+      routeParams,
+      isEditing,
+    });
+    if ((hideIfEmpty === 'yes' || hideIfEmpty === true) && isEmptyRaw && !isEditing) return null;
     const cls =
       variant === 'secondary'
         ? 'bg-secondary-soft text-secondary border-secondary-border'
@@ -520,8 +892,18 @@ export const Badge: ComponentConfig<any> = {
           ? 'bg-surface-muted text-fg-muted border-border'
           : 'bg-primary-soft text-primary border-primary-border';
     return (
-      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full border text-[11px] font-semibold tracking-wide ${cls} ${className || ''}`.trim()}>
-        {resolved}
+      <span
+        className={`inline-flex items-center px-2.5 py-0.5 rounded-full border text-[11px] font-semibold tracking-wide shrink-0 ${cls} ${className || ''}`.trim()}
+      >
+        <InlineEditableText
+          nodeId={id}
+          propKey="label"
+          rawValue={String(label || '')}
+          displayValue={resolved}
+          tag="span"
+          locked={Boolean(locked)}
+          className="inline"
+        />
       </span>
     );
   },
@@ -529,6 +911,7 @@ export const Badge: ComponentConfig<any> = {
 
 export const Icon: ComponentConfig<any> = {
   label: 'Icon',
+  inline: true,
   fields: {
     name: {
       type: 'select',
@@ -555,6 +938,7 @@ export const DynamicList: ComponentConfig<any> = {
   label: 'DynamicList',
   fields: {
     endpoint: { type: 'text', label: 'API Endpoint (e.g. home/notices)' },
+    dataFilters: { type: 'text', label: 'Query Filters (e.g. category=academic&limit=6)' },
     limit: { type: 'number', label: 'Limit' },
     sort: {
       type: 'select',
@@ -580,6 +964,7 @@ export const DynamicList: ComponentConfig<any> = {
   },
   defaultProps: {
     endpoint: 'home/notices',
+    dataFilters: '',
     limit: 6,
     sort: 'desc',
     searchEnabled: 'no',
@@ -591,6 +976,7 @@ export const DynamicList: ComponentConfig<any> = {
   },
   render: ({
     endpoint,
+    dataFilters,
     limit,
     sort,
     searchEnabled,
@@ -602,27 +988,33 @@ export const DynamicList: ComponentConfig<any> = {
     puck,
   }) => {
     const { getApiEndpoint } = useSafeWebsiteCtx();
-    const routeParams = useSafeHomeRouteParams();
+    const routeParams = useSafeHomeRouteParams() || {};
     const [items, setItems] = useState<any[]>([]);
+    const [rawPayload, setRawPayload] = useState<Record<string, any> | null>(null);
     const [loading, setLoading] = useState(true);
     const [queryText, setQueryText] = useState('');
 
+    const cleanEp = String(endpoint || 'home/notices').trim();
+    const allowed = isAllowedPublicEndpoint(cleanEp);
+
     const resolvedEndpoint = useMemo(() => {
-      const base = interpolateParams(String(endpoint || 'home/notices').replace(/^\/+/, ''), routeParams || {});
-      const sep = base.includes('?') ? '&' : '?';
-      const qs = new URLSearchParams();
-      if (limit) qs.set('limit', String(limit));
-      if (sort) qs.set('sort', String(sort));
-      const fullPath = `${base}${qs.toString() ? `${sep}${qs.toString()}` : ''}`;
+      if (!allowed) return '';
+      const fullPath = buildQueryFromEndpointAndFilters(cleanEp, dataFilters, routeParams, { limit, sort });
       return typeof getApiEndpoint === 'function' ? getApiEndpoint(fullPath) : `/api/preview/${fullPath}`;
-    }, [endpoint, limit, sort, getApiEndpoint, routeParams]);
+    }, [cleanEp, allowed, dataFilters, limit, sort, getApiEndpoint, routeParams]);
 
     useEffect(() => {
+      if (!resolvedEndpoint) {
+        setItems([]);
+        setLoading(false);
+        return;
+      }
       let alive = true;
       setLoading(true);
       fetchTenantPublicApiCached(resolvedEndpoint)
         .then((payload) => {
           if (!alive) return;
+          setRawPayload(extractPrimaryRecord(payload));
           setItems(extractListFromPayload(payload));
         })
         .catch(() => {
@@ -645,6 +1037,14 @@ export const DynamicList: ComponentConfig<any> = {
 
     const isEditing = Boolean(puck?.isEditing);
     const displayItems = isEditing && filtered.length === 0 ? [{}] : filtered;
+
+    if (!allowed) {
+      return (
+        <div className="rounded-xl border border-secondary-border bg-secondary-soft p-4 text-xs text-secondary">
+          Endpoint &ldquo;{cleanEp}&rdquo; is not in the allowlisted public API catalog.
+        </div>
+      );
+    }
 
     return (
       <div className="w-full space-y-4 min-w-0">
@@ -674,11 +1074,14 @@ export const DynamicList: ComponentConfig<any> = {
         ) : (
           <div className={layoutClass || 'grid grid-cols-1 md:grid-cols-3 gap-5'}>
             {displayItems.map((record, idx) => (
-              <DataItemContext.Provider key={record?.id ?? idx} value={{ item: record }}>
+              <CraftDataContext.Provider
+                key={record?.id ?? idx}
+                value={{ item: record, data: rawPayload, endpoint: cleanEp }}
+              >
                 <div className={itemClassName || 'rounded-xl border border-border bg-surface p-5 min-w-0'}>
                   {typeof ItemTemplate === 'function' ? <ItemTemplate /> : null}
                 </div>
-              </DataItemContext.Provider>
+              </CraftDataContext.Provider>
             ))}
           </div>
         )}
@@ -712,14 +1115,18 @@ export const DynamicField: ComponentConfig<any> = {
     fallback: { type: 'text', label: 'Fallback Value' },
     dateFormat: {
       type: 'select',
-      label: 'Date Format',
+      label: 'Format',
       options: [
         { label: 'None', value: '' },
-        { label: 'Readable (Dec 27, 2026)', value: 'short' },
-        { label: 'ISO (2026-12-27)', value: 'iso' },
+        { label: 'Readable Date (Dec 27, 2026)', value: 'date' },
+        { label: 'ISO Date (2026-12-27)', value: 'date-iso' },
+        { label: 'Currency (৳)', value: 'currency' },
+        { label: 'Truncate (120 chars)', value: 'truncate' },
+        { label: 'UPPERCASE', value: 'upper' },
+        { label: 'lowercase', value: 'lower' },
       ],
     },
-    hrefTemplate: { type: 'text', label: 'Link URL Template (e.g. /notices/{{slug}})' },
+    hrefTemplate: { type: 'text', label: 'Link URL Template (e.g. /notices/{{ item.slug }})' },
     className: { type: 'text', label: 'CSS Classes' },
   },
   defaultProps: {
@@ -733,37 +1140,71 @@ export const DynamicField: ComponentConfig<any> = {
     hrefTemplate: '',
     className: 'text-sm text-fg',
   },
-  render: ({ endpoint, field, renderAs, prefix, suffix, fallback, dateFormat, hrefTemplate, className }) => {
-    const contextItem = useDataItem();
+  render: ({
+    endpoint,
+    field,
+    renderAs,
+    prefix,
+    suffix,
+    fallback,
+    dateFormat,
+    bindFormatter,
+    bindField,
+    bindFallback,
+    hideIfEmpty,
+    hrefTemplate,
+    href,
+    className,
+    craft,
+  }) => {
+    const scope = useCraftDataScope();
     const { getApiEndpoint, tenantUrl } = useSafeWebsiteCtx();
-    const routeParams = useSafeHomeRouteParams();
+    const routeParams = useSafeHomeRouteParams() || {};
+    const isEditing = Boolean(craft?.isEditing);
     const [remoteItem, setRemoteItem] = useState<Record<string, any> | null>(null);
 
+    const cleanEp = String(endpoint || '').trim();
+    const allowed = cleanEp ? isAllowedPublicEndpoint(cleanEp) : true;
+
     useEffect(() => {
-      if (!endpoint) return;
+      if (!cleanEp || !allowed) {
+        setRemoteItem(null);
+        return;
+      }
       let alive = true;
-      const base = interpolateParams(String(endpoint).replace(/^\/+/, ''), routeParams || {});
-      const url = typeof getApiEndpoint === 'function' ? getApiEndpoint(base) : `/api/preview/${base}`;
+      const fullPath = buildQueryFromEndpointAndFilters(cleanEp, undefined, routeParams);
+      const url = typeof getApiEndpoint === 'function' ? getApiEndpoint(fullPath) : `/api/preview/${fullPath}`;
       fetchTenantPublicApiCached(url)
         .then((payload) => {
           if (!alive) return;
-          const record = payload?.data && !Array.isArray(payload.data) ? payload.data : Array.isArray(payload?.data) ? payload.data[0] : payload;
-          setRemoteItem(record && typeof record === 'object' ? record : null);
+          setRemoteItem(extractPrimaryRecord(payload));
         })
         .catch(() => {});
       return () => {
         alive = false;
       };
-    }, [endpoint, getApiEndpoint, routeParams]);
+    }, [cleanEp, allowed, getApiEndpoint, routeParams]);
 
-    const source = endpoint ? remoteItem : contextItem;
-    const rawVal = getNestedValue(source, field || 'title');
-    const formatted = formatFieldVal(rawVal, dateFormat) || fallback || '';
+    const activeKey = String(bindField || field || 'title').trim();
+    const effectiveFormatter = (bindFormatter || (dateFormat === 'short' ? 'date' : dateFormat === 'iso' ? 'date-iso' : dateFormat) || '') as BoundFormatter;
+    const sourceScope = cleanEp ? { item: remoteItem, data: remoteItem } : scope;
+    const cleanedKey = activeKey.replace(/^item\./, '').replace(/^data\./, '');
+    const rawVal = getSafePath(sourceScope.item, cleanedKey) ?? getSafePath(sourceScope.data, cleanedKey);
+    const formatted = formatBoundValue(rawVal, effectiveFormatter) || bindFallback || fallback || '';
+
+    if ((hideIfEmpty === 'yes' || hideIfEmpty === true) && !rawVal && !isEditing) return null;
 
     if (renderAs === 'image') {
       const safe = sanitizeSafeUrl(formatted, '', { allowDataImage: true });
       if (!safe) return null;
-      return <img src={safe} alt={String(source?.title || source?.name || '')} className={className || 'w-full h-48 object-cover rounded-lg'} loading="lazy" />;
+      return (
+        <img
+          src={safe}
+          alt={String(sourceScope.item?.title || sourceScope.item?.name || sourceScope.data?.title || '')}
+          className={className || 'w-full h-48 object-cover rounded-lg'}
+          loading="lazy"
+        />
+      );
     }
 
     if (renderAs === 'pdf') {
@@ -797,18 +1238,34 @@ export const DynamicField: ComponentConfig<any> = {
     }
 
     if (renderAs === 'link') {
-      const href = resolveTenantHref(interpolateItemString(hrefTemplate || formatted || '#', source), tenantUrl);
+      const targetHref = resolveTenantHref(
+        sanitizeBoundUrl(String(href || hrefTemplate || formatted || '#'), {
+          item: sourceScope.item,
+          data: sourceScope.data,
+          params: routeParams,
+        }),
+        tenantUrl
+      );
       return (
-        <NextLink href={href} className={className || 'text-xs font-semibold text-primary hover:underline'}>
-          {prefix || ''}{formatted || 'View Details'}{suffix || ''}
+        <NextLink href={targetHref} className={className || 'text-xs font-semibold text-primary hover:underline'}>
+          {prefix || ''}
+          {formatted || 'View Details'}
+          {suffix || ''}
         </NextLink>
       );
     }
 
     if (renderAs === 'badge') {
       return (
-        <span className={className || 'inline-flex items-center px-2 py-0.5 rounded-full bg-primary-soft text-primary border border-primary-border text-[11px] font-semibold'}>
-          {prefix || ''}{formatted}{suffix || ''}
+        <span
+          className={
+            className ||
+            'inline-flex items-center px-2 py-0.5 rounded-full bg-primary-soft text-primary border border-primary-border text-[11px] font-semibold'
+          }
+        >
+          {prefix || ''}
+          {formatted}
+          {suffix || ''}
         </span>
       );
     }
@@ -816,14 +1273,18 @@ export const DynamicField: ComponentConfig<any> = {
     if (renderAs === 'heading') {
       return (
         <h3 className={className || 'text-lg font-semibold text-fg tracking-tight'}>
-          {prefix || ''}{formatted}{suffix || ''}
+          {prefix || ''}
+          {formatted}
+          {suffix || ''}
         </h3>
       );
     }
 
     return (
       <span className={className || 'text-sm text-fg'}>
-        {prefix || ''}{formatted}{suffix || ''}
+        {prefix || ''}
+        {formatted}
+        {suffix || ''}
       </span>
     );
   },
@@ -868,11 +1329,7 @@ export const NavbarDropdown: ComponentConfig<any> = {
     const { tenantUrl } = useSafeWebsiteCtx();
     const [open, setOpen] = useState(false);
     return (
-      <div
-        className="relative"
-        onMouseEnter={() => setOpen(true)}
-        onMouseLeave={() => setOpen(false)}
-      >
+      <div className="relative" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
@@ -980,9 +1437,7 @@ export const Navbar: ComponentConfig<any> = {
         ) : null}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
           <NextLink href={resolveTenantHref('/', tenantUrl)} className="flex items-center gap-2.5 min-w-0 shrink">
-            {safeLogo && (
-              <img src={safeLogo} alt={siteName} className="w-8 h-8 rounded-lg object-contain shrink-0" />
-            )}
+            {safeLogo && <img src={safeLogo} alt={siteName} className="w-8 h-8 rounded-lg object-contain shrink-0" />}
             <span className="text-sm sm:text-base font-bold tracking-tight truncate">{siteName}</span>
           </NextLink>
 
@@ -1210,9 +1665,24 @@ export const Footer: ComponentConfig<any> = {
               <div className="text-lg font-bold tracking-tight">{siteName}</div>
               {tagline && <p className="text-xs opacity-80 leading-relaxed max-w-sm">{tagline}</p>}
               <div className="space-y-1 text-xs opacity-80">
-                {address && <div className="flex items-start gap-2"><FiMapPin className="w-3.5 h-3.5 mt-0.5 shrink-0" /><span>{address}</span></div>}
-                {phone && <div className="flex items-center gap-2"><FiPhone className="w-3.5 h-3.5 shrink-0" /><span>{phone}</span></div>}
-                {email && <div className="flex items-center gap-2"><FiMail className="w-3.5 h-3.5 shrink-0" /><span>{email}</span></div>}
+                {address && (
+                  <div className="flex items-start gap-2">
+                    <FiMapPin className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                    <span>{address}</span>
+                  </div>
+                )}
+                {phone && (
+                  <div className="flex items-center gap-2">
+                    <FiPhone className="w-3.5 h-3.5 shrink-0" />
+                    <span>{phone}</span>
+                  </div>
+                )}
+                {email && (
+                  <div className="flex items-center gap-2">
+                    <FiMail className="w-3.5 h-3.5 shrink-0" />
+                    <span>{email}</span>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -1246,11 +1716,19 @@ export const Footer: ComponentConfig<any> = {
           </div>
 
           <div className="pt-6 border-t border-border/50 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs opacity-75">
-            <span>© {new Date().getFullYear()} {siteName}. {copyrightSuffix || 'All rights reserved.'}</span>
+            <span>
+              © {new Date().getFullYear()} {siteName}. {copyrightSuffix || 'All rights reserved.'}
+            </span>
             <div className="flex flex-wrap items-center gap-4">
-              <NextLink href={resolveTenantHref('/policies', tenantUrl)} className="hover:underline">Policies</NextLink>
-              <NextLink href={resolveTenantHref('/faqs', tenantUrl)} className="hover:underline">FAQs</NextLink>
-              <NextLink href={resolveTenantHref('/contact', tenantUrl)} className="hover:underline">Contact</NextLink>
+              <NextLink href={resolveTenantHref('/policies', tenantUrl)} className="hover:underline">
+                Policies
+              </NextLink>
+              <NextLink href={resolveTenantHref('/faqs', tenantUrl)} className="hover:underline">
+                FAQs
+              </NextLink>
+              <NextLink href={resolveTenantHref('/contact', tenantUrl)} className="hover:underline">
+                Contact
+              </NextLink>
             </div>
           </div>
         </div>

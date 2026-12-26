@@ -146,6 +146,8 @@ function CraftStudioToolbar({
   viewports,
   activeViewportIdx,
   setActiveViewportIdx,
+  activeBreakpoint,
+  onBreakpointChange,
   onSave,
   saving,
   saveLabel,
@@ -156,6 +158,8 @@ function CraftStudioToolbar({
   viewports?: Viewports;
   activeViewportIdx: number;
   setActiveViewportIdx: (idx: number) => void;
+  activeBreakpoint: CraftBreakpoint;
+  onBreakpointChange: (bp: CraftBreakpoint) => void;
   onSave?: (data: CraftSerializedNodes) => void | Promise<void>;
   saving?: boolean;
   saveLabel?: string;
@@ -173,6 +177,13 @@ function CraftStudioToolbar({
     const serialized = parseCraftSerializedOutput(query.serialize());
     onSave(serialized);
   };
+
+  const bpLabel =
+    activeBreakpoint === 'mobile'
+      ? 'Mobile (≤640px)'
+      : activeBreakpoint === 'tablet'
+        ? 'Tablet (≤1024px)'
+        : 'Desktop (base)';
 
   return (
     <div className="px-3 py-2 border-b border-border bg-surface flex flex-wrap items-center justify-between gap-2 shrink-0">
@@ -202,36 +213,74 @@ function CraftStudioToolbar({
         )}
       </div>
 
-      {viewports && viewports.length > 0 && (
-        <div className="flex items-center gap-0.5 bg-bg-subtle border border-border rounded-md p-0.5 overflow-x-auto">
-          {viewports.map((vp, idx) => {
-            const active = idx === activeViewportIdx;
-            const wNum = typeof vp.width === 'number' ? vp.width : 9999;
-            return (
-              <button
-                key={`${vp.label || vp.width}-${idx}`}
-                type="button"
-                onClick={() => setActiveViewportIdx(idx)}
-                className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
-                  active
-                    ? 'bg-primary text-light'
-                    : 'text-fg-muted hover:text-fg'
-                }`}
-                title={vp.label || String(vp.width)}
-              >
-                {wNum <= 480 ? (
-                  <FiSmartphone className="w-3 h-3" />
-                ) : wNum <= 900 ? (
-                  <FiTablet className="w-3 h-3" />
-                ) : (
-                  <FiMonitor className="w-3 h-3" />
-                )}
-                <span className="hidden sm:inline">{vp.label || `${vp.width}px`}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
+      <div className="flex items-center gap-2 overflow-x-auto">
+        {viewports && viewports.length > 0 ? (
+          <div className="flex items-center gap-0.5 bg-bg-subtle border border-border rounded-md p-0.5">
+            {viewports.map((vp, idx) => {
+              const active = idx === activeViewportIdx;
+              const wNum = typeof vp.width === 'number' ? vp.width : 9999;
+              return (
+                <button
+                  key={`${vp.label || vp.width}-${idx}`}
+                  type="button"
+                  onClick={() => setActiveViewportIdx(idx)}
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                    active
+                      ? 'bg-primary text-light'
+                      : 'text-fg-muted hover:text-fg'
+                  }`}
+                  title={vp.label || String(vp.width)}
+                >
+                  {wNum <= 640 ? (
+                    <FiSmartphone className="w-3 h-3" />
+                  ) : wNum <= 1024 ? (
+                    <FiTablet className="w-3 h-3" />
+                  ) : (
+                    <FiMonitor className="w-3 h-3" />
+                  )}
+                  <span className="hidden sm:inline">{vp.label || `${vp.width}px`}</span>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="flex items-center gap-0.5 bg-bg-subtle border border-border rounded-md p-0.5">
+            {(
+              [
+                { id: 'base', label: 'Desktop', icon: FiMonitor },
+                { id: 'tablet', label: 'Tablet', icon: FiTablet },
+                { id: 'mobile', label: 'Mobile', icon: FiSmartphone },
+              ] as const
+            ).map((item) => {
+              const Icon = item.icon;
+              const active = activeBreakpoint === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onBreakpointChange(item.id)}
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                    active ? 'bg-primary text-light' : 'text-fg-muted hover:text-fg'
+                  }`}
+                >
+                  <Icon className="w-3 h-3" />
+                  <span className="hidden sm:inline">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        <span
+          className={`hidden md:inline-flex items-center px-2 py-1 rounded-full border text-[10px] font-semibold whitespace-nowrap ${
+            activeBreakpoint === 'base'
+              ? 'border-border bg-bg-subtle text-fg-muted'
+              : 'border-primary-border bg-primary-soft text-primary'
+          }`}
+          title="Style changes apply strictly to this screen size"
+        >
+          Editing: {bpLabel}
+        </span>
+      </div>
 
       <div className="flex items-center gap-2 shrink-0">
         {headerActions}
@@ -380,6 +429,8 @@ export function CraftStudio({
             viewports={viewports}
             activeViewportIdx={activeViewportIdx}
             setActiveViewportIdx={handleViewportChange}
+            activeBreakpoint={activeBreakpoint}
+            onBreakpointChange={handleBreakpointChange}
             onSave={onSave}
             saving={saving}
             saveLabel={saveLabel}

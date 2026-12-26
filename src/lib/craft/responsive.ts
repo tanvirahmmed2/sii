@@ -36,6 +36,7 @@ const ALLOWED_STYLE_PROPS = new Set<string>([
   'justifyContent',
   'alignItems',
   'alignSelf',
+  'flex',
   'flexGrow',
   'flexShrink',
   'flexBasis',
@@ -50,13 +51,20 @@ const ALLOWED_STYLE_PROPS = new Set<string>([
   'overflow',
   'overflowX',
   'overflowY',
+  'fontFamily',
   'textAlign',
   'fontSize',
   'fontWeight',
   'lineHeight',
   'letterSpacing',
   'color',
+  'textTransform',
+  'textDecoration',
   'backgroundColor',
+  'backgroundImage',
+  'backgroundSize',
+  'backgroundPosition',
+  'backgroundRepeat',
   'borderRadius',
   'borderWidth',
   'borderStyle',
@@ -116,6 +124,7 @@ const WRAPPER_PROPS = new Set<string>([
   'marginBottom',
   'marginLeft',
   'alignSelf',
+  'flex',
   'flexGrow',
   'flexShrink',
   'flexBasis',
@@ -156,13 +165,20 @@ const INNER_PROPS = new Set<string>([
   'paddingRight',
   'paddingBottom',
   'paddingLeft',
+  'fontFamily',
   'textAlign',
   'fontSize',
   'fontWeight',
   'lineHeight',
   'letterSpacing',
   'color',
+  'textTransform',
+  'textDecoration',
   'backgroundColor',
+  'backgroundImage',
+  'backgroundSize',
+  'backgroundPosition',
+  'backgroundRepeat',
   'borderRadius',
   'borderWidth',
   'borderStyle',
@@ -181,7 +197,34 @@ const INNER_PROPS = new Set<string>([
   'overflowY',
 ]);
 
-export function sanitizeCssDeclValue(raw: string): string {
+/**
+ * Sanitizes `backgroundImage` strictly allowing CSS gradients and safe `url(...)`
+ * referencing `https://`, `http://`, or relative `/...` paths only.
+ */
+export function sanitizeBackgroundImageValue(raw: string): string {
+  const s = String(raw || '').trim();
+  if (!s || s.length > 500) return '';
+  if (/[{};<>]|@import|expression\s*\(|javascript\s*:|vbscript\s*:|data\s*:\s*text\/html/i.test(s)) {
+    return '';
+  }
+  const hasUrl = /url\s*\(/i.test(s);
+  if (hasUrl) {
+    const urls = Array.from(s.matchAll(/url\s*\(\s*(['"]?)([^'")]+)\1\s*\)/gi));
+    if (urls.length === 0) return '';
+    for (const m of urls) {
+      const target = String(m[2] || '').trim();
+      if (!/^(https?:\/\/|\/(?!\/))/i.test(target)) return '';
+    }
+    return s;
+  }
+  if (/^(none|(repeating-)?(linear|radial|conic)-gradient\s*\()/i.test(s)) {
+    return s;
+  }
+  return '';
+}
+
+export function sanitizeCssDeclValue(raw: string, prop?: string): string {
+  if (prop === 'backgroundImage') return sanitizeBackgroundImageValue(raw);
   const s = String(raw || '').trim();
   if (!s || s.length > 240) return '';
   if (/[{};<>]|@import|expression\s*\(|javascript\s*:|vbscript\s*:|url\s*\(/i.test(s)) {
@@ -203,7 +246,7 @@ export function normalizeResponsiveStyles(raw: any): ResponsiveStyleMap {
       if (typeof v === 'number' && Number.isFinite(v)) {
         out[k] = v;
       } else if (typeof v === 'string') {
-        const clean = sanitizeCssDeclValue(v);
+        const clean = sanitizeCssDeclValue(v, k);
         if (clean) out[k] = clean;
       }
     }
@@ -221,7 +264,7 @@ export function formatStyleValue(prop: string, rawVal: string | number): string 
     if (!Number.isFinite(rawVal)) return '';
     return PX_UNIT_PROPS.has(prop) ? `${rawVal}px` : String(rawVal);
   }
-  const trimmed = sanitizeCssDeclValue(rawVal);
+  const trimmed = sanitizeCssDeclValue(rawVal, prop);
   if (!trimmed) return '';
   if (PX_UNIT_PROPS.has(prop) && /^-?\d+(?:\.\d+)?$/.test(trimmed)) {
     return `${trimmed}px`;
@@ -256,7 +299,7 @@ export function mergeResponsivePatch(
     } else if (typeof v === 'number' && Number.isFinite(v)) {
       nextBucket[k] = v;
     } else {
-      const clean = sanitizeCssDeclValue(String(v));
+      const clean = sanitizeCssDeclValue(String(v), k);
       if (clean) nextBucket[k] = clean;
       else delete nextBucket[k];
     }

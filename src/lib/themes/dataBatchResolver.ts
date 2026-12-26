@@ -103,7 +103,7 @@ function collectBatchSpecs(node: any, out: Map<string, BatchSpec>, depth = 0): v
         const blockType = fn.type;
         const props = fn.props;
         if (!blockType || !props) continue;
-        if (blockType === 'DynamicList' || blockType === 'DataLoop') {
+        if (blockType === 'DynamicList' || blockType === 'DataList' || blockType === 'DataLoop') {
             const rawEp = normalizeHomeApiEndpoint(String(props.endpoint || 'home/notices'));
             const limit = clampLimit(props.limit, 10);
             const sort = normalizeSort(props.sort);
@@ -112,11 +112,20 @@ function collectBatchSpecs(node: any, out: Map<string, BatchSpec>, depth = 0): v
             if (resolvedResource && endpointKey && !out.has(endpointKey)) {
                 out.set(endpointKey, { resource: resolvedResource, endpointKey, limit, sort });
             }
-        } else if (blockType === 'DynamicField' && props.endpoint) {
+        } else if ((blockType === 'DynamicField' || blockType === 'DataField') && props.endpoint) {
             const rawEp = normalizeHomeApiEndpoint(String(props.endpoint));
             const resolvedResource = resolveResourceFromEndpoint(rawEp);
             if (resolvedResource && rawEp && !out.has(rawEp)) {
                 out.set(rawEp, { resource: resolvedResource, endpointKey: rawEp, limit: 10, sort: 'desc' });
+            }
+        } else if (props.dataEndpoint && typeof props.dataEndpoint === 'string') {
+            const rawEp = normalizeHomeApiEndpoint(props.dataEndpoint);
+            const limit = clampLimit(props.limit, 10);
+            const sort = normalizeSort(props.sort);
+            const endpointKey = buildCanonicalFeedEndpoint(rawEp, null, { limit, sort });
+            const resolvedResource = resolveResourceFromEndpoint(endpointKey);
+            if (resolvedResource && endpointKey && !out.has(endpointKey)) {
+                out.set(endpointKey, { resource: resolvedResource, endpointKey, limit, sort });
             }
         }
     }

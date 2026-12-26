@@ -1,8 +1,11 @@
+import { sanitizeHtml } from 'src/lib/security/sanitizeHtml';
 import { sanitizeCustomCss, sanitizeSafeUrl } from '../validation';
 import { ThemeFileRecord } from './types';
 
+export const MODULAR_CSS_SCOPE = '.cricen-theme-modular-page';
 const MAX_INCLUDE_DEPTH = 6;
 const SAFE_RAW_TOKEN = '__CRICEN_RAW_HTML__';
+const FORBIDDEN_PATH_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 function escapeHtml(raw: unknown): string {
     if (raw === null || raw === undefined) return '';
@@ -32,10 +35,11 @@ function getPathValue(scope: Record<string, any>, expr: string): any {
     const parts = clean.split('.').filter(Boolean);
     let cursor: any = scope;
     for (const part of parts) {
+        if (FORBIDDEN_PATH_KEYS.has(part)) return undefined;
         if (cursor === null || cursor === undefined) return undefined;
         if (Array.isArray(cursor) && /^\d+$/.test(part)) {
             cursor = cursor[Number(part)];
-        } else if (typeof cursor === 'object' && part in cursor) {
+        } else if (typeof cursor === 'object' && Object.prototype.hasOwnProperty.call(cursor, part)) {
             cursor = cursor[part];
         } else {
             return undefined;
@@ -155,9 +159,9 @@ function evaluateCondition(condExpr: string, scope: Record<string, any>): boolea
         const right = getPathValue(scope, cmpMatch[3]);
         switch (op) {
             case '==':
-                return left == right; // eslint-disable-line eqeqeq
+                return left === right;
             case '!=':
-                return left != right; // eslint-disable-line eqeqeq
+                return left !== right;
             case '>':
                 return Number(left) > Number(right);
             case '<':
@@ -457,7 +461,7 @@ export function renderModularPage(opts: {
     const renderedPageBody = renderTemplateString(pageFile.content || '', baseScope, allFiles);
 
     const styleFiles = allFiles.filter((f) => f.file_kind === 'style' && f.is_published !== false);
-    const css = sanitizeCustomCss(styleFiles.map((s) => s.content || '').join('\n'));
+    const css = scopeCssToContainer(styleFiles.map((s) => s.content || '').join('\n'), MODULAR_CSS_SCOPE);
 
     const layoutFile =
         (pageFile.layout_file_id
@@ -481,9 +485,168 @@ export function renderModularPage(opts: {
 }
 
 function sanitizeRenderedTemplateHtml(rawHtml: string): string {
-    return String(rawHtml || '')
-        .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
-        .replace(/<iframe\b[^>]*>[\s\S]*?<\/iframe>/gi, '')
-        .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-        .replace(/(href|src|action)\s*=\s*(["'])\s*(?:javascript|vbscript|data:text\/html):[^"']*\2/gi, '$1=$2#$2');
+    return sanitizeHtml(rawHtml);
+}
+
+function stripCssComments(css: string): string {
+    let out = '';
+    let i = 0;
+    let quote: string | null = null;
+    while (i < css.length) {
+        const ch = css[i];
+        if (quote) {
+            out += ch;
+            if (ch === quote && css[i - 1] !== '\\') quote = null;
+            i++;
+        } else if (ch === '"' || ch === "'") {
+            quote = ch;
+            out += ch;
+            i++;
+        } else if (ch === '/' && css[i + 1] === '*') {
+            const end = css.indexOf('*/', i + 2);
+            i = end === -1 ? css.length : end + 2;
+        } else {
+            out += ch;
+            i++;
+        }
+    }
+    return out;
+}
+
+function splitSelectors(selectorList: string): string[] {
+    const out: string[] = [];
+    let current = '';
+    let parenDepth = 0;
+    let bracketDepth = 0;
+    let quote: string | null = null;
+
+    for (let i = 0; i < selectorList.length; i++) {
+        const ch = selectorList[i];
+        if (quote) {
+            current += ch;
+            if (ch === quote && selectorList[i - 1] !== '\\') quote = null;
+            continue;
+        }
+        if (ch === '"' || ch === "'") {
+            quote = ch;
+            current += ch;
+        } else if (ch === '(') {
+            parenDepth++;
+            current += ch;
+        } else if (ch === ')') {
+            parenDepth = Math.max(0, parenDepth - 1);
+            current += ch;
+        } else if (ch === '[') {
+            bracketDepth++;
+            current += ch;
+        } else if (ch === ']') {
+            bracketDepth = Math.max(0, bracketDepth - 1);
+            current += ch;
+        } else if (ch === ',' && parenDepth === 0 && bracketDepth === 0) {
+            if (current.trim()) out.push(current.trim());
+            current = '';
+        } else {
+            current += ch;
+        }
+    }
+    if (current.trim()) out.push(current.trim());
+    return out;
+}
+
+function prefixSelector(rawSel: string, scope: string): string {
+    const sel = rawSel.trim();
+    if (!sel) return '';
+    if (sel === scope || sel.startsWith(`${scope} `) || sel.startsWith(`${scope}>`) || sel.startsWith(`${scope}:`) || sel.startsWith(`${scope}.`)) {
+        return sel;
+    }
+    if (sel === ':root' || sel === 'html' || sel === 'body') {
+        return scope;
+    }
+    if (sel === '*') {
+        return `${scope} *`;
+    }
+    const leadingGlobalMatch = sel.match(/^(?::root|html|body)(\s+|>|\+|:|\.|#|\[)(.*)$/i);
+    if (leadingGlobalMatch) {
+        return `${scope}${leadingGlobalMatch[1]}${leadingGlobalMatch[2]}`;
+    }
+    return `${scope} ${sel}`;
+}
+
+function findMatchingBrace(css: string, openIdx: number): number {
+    let depth = 0;
+    let quote: string | null = null;
+    for (let i = openIdx; i < css.length; i++) {
+        const ch = css[i];
+        if (quote) {
+            if (ch === quote && css[i - 1] !== '\\') quote = null;
+        } else if (ch === '"' || ch === "'") {
+            quote = ch;
+        } else if (ch === '{') {
+            depth++;
+        } else if (ch === '}') {
+            depth--;
+            if (depth === 0) return i;
+        }
+    }
+    return -1;
+}
+
+/**
+ * Scopes sanitized custom modular theme CSS strictly under `.cricen-theme-modular-page`
+ * so custom stylesheets cannot leak into global app styles, headers, or modals.
+ */
+export function scopeCssToContainer(rawCss: string, scope = MODULAR_CSS_SCOPE): string {
+    const sanitized = stripCssComments(sanitizeCustomCss(rawCss));
+    if (!sanitized.trim()) return '';
+
+    const out: string[] = [];
+    let i = 0;
+    const len = sanitized.length;
+
+    while (i < len) {
+        while (i < len && /\s/.test(sanitized[i])) i++;
+        if (i >= len) break;
+
+        const nextBrace = sanitized.indexOf('{', i);
+        const nextSemi = sanitized.indexOf(';', i);
+
+        // Standalone statement (e.g. @import / @charset / @namespace) — drop safely
+        if (nextSemi !== -1 && (nextBrace === -1 || nextSemi < nextBrace)) {
+            i = nextSemi + 1;
+            continue;
+        }
+
+        if (nextBrace === -1) break;
+
+        const prelude = sanitized.slice(i, nextBrace).trim();
+        const closeBrace = findMatchingBrace(sanitized, nextBrace);
+        if (closeBrace === -1) break;
+        const body = sanitized.slice(nextBrace + 1, closeBrace);
+        i = closeBrace + 1;
+
+        if (!prelude) continue;
+
+        if (prelude.startsWith('@')) {
+            const atName = prelude.split(/[\s(]/)[0].toLowerCase();
+            if (atName === '@media' || atName === '@supports' || atName === '@container' || atName === '@layer' || atName === '@document') {
+                const scopedBody = scopeCssToContainer(body, scope);
+                if (scopedBody) out.push(`${prelude} { ${scopedBody} }`);
+            } else if (atName === '@keyframes' || atName === '@-webkit-keyframes' || atName === '@font-face' || atName === '@property' || atName === '@counter-style') {
+                out.push(`${prelude} { ${body.trim()} }`);
+            }
+            // Drop any other unknown/global at-rule (e.g. @page overrides or @import blocks)
+            continue;
+        }
+
+        const scopedSelectors = splitSelectors(prelude)
+            .map((sel) => prefixSelector(sel, scope))
+            .filter(Boolean)
+            .join(', ');
+
+        if (scopedSelectors && body.trim()) {
+            out.push(`${scopedSelectors} { ${body.trim()} }`);
+        }
+    }
+
+    return out.join('\n');
 }
