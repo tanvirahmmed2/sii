@@ -98,6 +98,98 @@ const PX_UNIT_PROPS = new Set<string>([
   'borderWidth',
 ]);
 
+/**
+ * Properties placed on the Craft.js wrapper node (`[data-craft-id="<id>"]`)
+ * so positioning, layering, outer margins, sizing, and visibility work relative
+ * to the parent container.
+ */
+const WRAPPER_PROPS = new Set<string>([
+  'position',
+  'top',
+  'right',
+  'bottom',
+  'left',
+  'zIndex',
+  'margin',
+  'marginTop',
+  'marginRight',
+  'marginBottom',
+  'marginLeft',
+  'alignSelf',
+  'flexGrow',
+  'flexShrink',
+  'flexBasis',
+  'order',
+  'gridColumn',
+  'gridRow',
+  'width',
+  'minWidth',
+  'maxWidth',
+  'height',
+  'minHeight',
+  'maxHeight',
+  'overflow',
+  'overflowX',
+  'overflowY',
+  'transform',
+  'opacity',
+]);
+
+/**
+ * Properties propagated directly onto the rendered inner component element
+ * (`[data-craft-id="<id>"] > :not([data-craft-badge])`) so user overrides ALWAYS
+ * beat Tailwind utility classes (`flex-col`, `grid-cols-3`, `bg-surface`, `text-fg`, `p-5`, etc.).
+ */
+const INNER_PROPS = new Set<string>([
+  'display',
+  'flexDirection',
+  'flexWrap',
+  'justifyContent',
+  'alignItems',
+  'gap',
+  'rowGap',
+  'columnGap',
+  'gridTemplateColumns',
+  'gridTemplateRows',
+  'padding',
+  'paddingTop',
+  'paddingRight',
+  'paddingBottom',
+  'paddingLeft',
+  'textAlign',
+  'fontSize',
+  'fontWeight',
+  'lineHeight',
+  'letterSpacing',
+  'color',
+  'backgroundColor',
+  'borderRadius',
+  'borderWidth',
+  'borderStyle',
+  'borderColor',
+  'boxShadow',
+  'objectFit',
+  'aspectRatio',
+  'width',
+  'minWidth',
+  'maxWidth',
+  'height',
+  'minHeight',
+  'maxHeight',
+  'overflow',
+  'overflowX',
+  'overflowY',
+]);
+
+export function sanitizeCssDeclValue(raw: string): string {
+  const s = String(raw || '').trim();
+  if (!s || s.length > 240) return '';
+  if (/[{};<>]|@import|expression\s*\(|javascript\s*:|vbscript\s*:|url\s*\(/i.test(s)) {
+    return '';
+  }
+  return s;
+}
+
 export function normalizeResponsiveStyles(raw: any): ResponsiveStyleMap {
   if (!raw || typeof raw !== 'object') {
     return { base: {}, tablet: {}, mobile: {} };
@@ -122,15 +214,6 @@ export function normalizeResponsiveStyles(raw: any): ResponsiveStyleMap {
     tablet: cleanBucket(raw.tablet),
     mobile: cleanBucket(raw.mobile),
   };
-}
-
-export function sanitizeCssDeclValue(raw: string): string {
-  const s = String(raw || '').trim();
-  if (!s || s.length > 240) return '';
-  if (/[{};<>]|@import|expression\s*\(|javascript\s*:|vbscript\s*:|url\s*\(/i.test(s)) {
-    return '';
-  }
-  return s;
 }
 
 export function formatStyleValue(prop: string, rawVal: string | number): string {
@@ -206,48 +289,67 @@ export function getCascadedValue(
 }
 
 /**
- * Computes an inline React.CSSProperties preview object for Craft.js editing mode,
- * cascading base -> tablet -> mobile for the selected studio breakpoint.
+ * Helper to serialize one breakpoint bucket into separate wrapper rules & inner rules,
+ * using `!important` so user overrides ALWAYS win against Tailwind utility classes.
  */
-export function buildEditorPreviewStyle(
-  raw: any,
-  activeBreakpoint: CraftBreakpoint
-): React.CSSProperties | undefined {
-  const norm = normalizeResponsiveStyles(raw);
-  const merged: Record<string, string | number> =
-    activeBreakpoint === 'mobile'
-      ? { ...norm.base, ...norm.tablet, ...norm.mobile }
-      : activeBreakpoint === 'tablet'
-        ? { ...norm.base, ...norm.tablet }
-        : { ...norm.base };
+function buildRulesForBucket(
+  nodeId: string,
+  bucket: Record<string, string | number>,
+  isEditorMode: boolean
+): string[] {
+  const safeId = safeSelectorId(nodeId);
+  if (!safeId) return [];
 
-  const keys = Object.keys(merged);
-  if (keys.length === 0) return undefined;
+  const wrapperDecls: string[] = [];
+  const innerDecls: string[] = [];
+  const wrapSel = `[data-craft-id="${safeId}"]`;
+  const innerSel = `[data-craft-id="${safeId}"] > :not([data-craft-badge])`;
 
-  const style: Record<string, any> = {};
-  for (const prop of keys) {
-    const formatted = formatStyleValue(prop, merged[prop]);
+  for (const [prop, rawVal] of Object.entries(bucket)) {
+    if (!ALLOWED_STYLE_PROPS.has(prop)) continue;
+    const formatted = formatStyleValue(prop, rawVal);
     if (!formatted) continue;
-    // In the editor, render `display: none` as translucent outline instead of making the block unclickable
-    if (prop === 'display' && formatted.toLowerCase() === 'none') {
-      style.opacity = 0.35;
-      style.outline = '1px dashed var(--primary, #1e40af)';
+    const kebab = camelToKebab(prop);
+
+    if (prop === 'display') {
+      if (formatted.toLowerCase() === 'none') {
+        if (isEditorMode) {
+          // Keep hidden elements clickable in editor with translucent dashed outline
+          wrapperDecls.push('opacity:0.32!important', 'outline:1px dashed var(--primary,#1e40af)!important');
+        } else {
+          wrapperDecls.push('display:none!important');
+        }
+      } else {
+        // Explicit display override (flex, grid, block, etc.) goes to the inner box
+        wrapperDecls.push(formatted === 'inline-block' || formatted === 'inline-flex' ? `display:${formatted}!important` : 'display:block!important');
+        innerDecls.push(`display:${formatted}!important`);
+      }
       continue;
     }
-    style[prop] = formatted;
+
+    if (WRAPPER_PROPS.has(prop)) {
+      wrapperDecls.push(`${kebab}:${formatted}!important`);
+    }
+    if (INNER_PROPS.has(prop)) {
+      innerDecls.push(`${kebab}:${formatted}!important`);
+    }
   }
-  return style as React.CSSProperties;
+
+  const rules: string[] = [];
+  if (wrapperDecls.length > 0) rules.push(`${wrapSel}{${wrapperDecls.join(';')}}`);
+  if (innerDecls.length > 0) rules.push(`${innerSel}{${innerDecls.join(';')}}`);
+  return rules;
 }
 
-function serializeDeclBlock(bucket: Record<string, string | number>): string {
-  const decls: string[] = [];
-  for (const [prop, val] of Object.entries(bucket)) {
-    if (!ALLOWED_STYLE_PROPS.has(prop)) continue;
-    const formatted = formatStyleValue(prop, val);
-    if (!formatted) continue;
-    decls.push(`${camelToKebab(prop)}:${formatted}`);
-  }
-  return decls.join(';');
+/**
+ * Legacy helper kept for editor inspection; live rendering uses `<style data-craft-responsive="true">`
+ * so inner Tailwind utility classes are overridden cleanly with `!important` and zero inline/media conflicts.
+ */
+export function buildEditorPreviewStyle(
+  _raw: any,
+  _activeBreakpoint: CraftBreakpoint
+): React.CSSProperties | undefined {
+  return undefined;
 }
 
 function safeSelectorId(nodeId: string): string {
@@ -259,27 +361,19 @@ function safeSelectorId(nodeId: string): string {
  * and mobile (<=640px) breakpoints.
  */
 export function buildNodeResponsiveCss(nodeId: string, raw: any): string {
-  const safeId = safeSelectorId(nodeId);
-  if (!safeId) return '';
   const norm = normalizeResponsiveStyles(raw);
-  const selector = `[data-craft-rid="${safeId}"]`;
-
   const chunks: string[] = [];
-  const baseCss = serializeDeclBlock(norm.base);
-  if (baseCss) chunks.push(`${selector}{${baseCss}}`);
-
-  const tabletCss = serializeDeclBlock(norm.tablet);
-  if (tabletCss) chunks.push(`@media (max-width:1024px){${selector}{${tabletCss}}}`);
-
-  const mobileCss = serializeDeclBlock(norm.mobile);
-  if (mobileCss) chunks.push(`@media (max-width:640px){${selector}{${mobileCss}}}`);
-
+  chunks.push(...buildRulesForBucket(nodeId, norm.base, false));
+  const tabletRules = buildRulesForBucket(nodeId, norm.tablet, false);
+  if (tabletRules.length > 0) chunks.push(`@media (max-width:1024px){${tabletRules.join('')}}`);
+  const mobileRules = buildRulesForBucket(nodeId, norm.mobile, false);
+  if (mobileRules.length > 0) chunks.push(`@media (max-width:640px){${mobileRules.join('')}}`);
   return chunks.join('\n');
 }
 
 /**
- * Compiles one `<style>` sheet for an entire Craft.js serialized node graph so live
- * storefronts render true media-query responsive overrides with zero inline style clashes.
+ * Compiles one `<style data-craft-responsive="true">` sheet for an entire Craft.js serialized
+ * node graph so live storefronts render true media-query overrides with zero inline style clashes.
  */
 export function buildTreeResponsiveCss(serializedInput: string | Record<string, any>): string {
   let nodes: Record<string, any> | null = null;
@@ -302,23 +396,46 @@ export function buildTreeResponsiveCss(serializedInput: string | Record<string, 
     if (!node || typeof node !== 'object') continue;
     const resp = node?.props?.responsive;
     if (!resp || typeof resp !== 'object') continue;
-    const safeId = safeSelectorId(nodeId);
-    if (!safeId) continue;
     const norm = normalizeResponsiveStyles(resp);
-    const sel = `[data-craft-rid="${safeId}"]`;
 
-    const b = serializeDeclBlock(norm.base);
-    if (b) baseRules.push(`${sel}{${b}}`);
-
-    const t = serializeDeclBlock(norm.tablet);
-    if (t) tabletRules.push(`${sel}{${t}}`);
-
-    const m = serializeDeclBlock(norm.mobile);
-    if (m) mobileRules.push(`${sel}{${m}}`);
+    baseRules.push(...buildRulesForBucket(nodeId, norm.base, false));
+    tabletRules.push(...buildRulesForBucket(nodeId, norm.tablet, false));
+    mobileRules.push(...buildRulesForBucket(nodeId, norm.mobile, false));
   }
 
   const out: string[] = [...baseRules];
   if (tabletRules.length > 0) out.push(`@media (max-width:1024px){${tabletRules.join('')}}`);
   if (mobileRules.length > 0) out.push(`@media (max-width:640px){${mobileRules.join('')}}`);
   return out.join('\n');
+}
+
+/**
+ * Compiles live cascaded CSS for the Craft.js editor canvas matching the currently selected
+ * studio breakpoint (`base` | `tablet` | `mobile`), so switching Desktop / Tablet / Mobile
+ * immediately previews overrides without resizing the browser window.
+ */
+export function buildEditorCascadedCss(
+  editorNodes: Record<string, any>,
+  activeBreakpoint: CraftBreakpoint
+): string {
+  if (!editorNodes || typeof editorNodes !== 'object') return '';
+  const allRules: string[] = [];
+
+  for (const [nodeId, node] of Object.entries(editorNodes)) {
+    if (!node || typeof node !== 'object') continue;
+    const resp = node?.data?.props?.responsive ?? node?.props?.responsive;
+    if (!resp || typeof resp !== 'object') continue;
+    const norm = normalizeResponsiveStyles(resp);
+
+    const cascaded: Record<string, string | number> =
+      activeBreakpoint === 'mobile'
+        ? { ...norm.base, ...norm.tablet, ...norm.mobile }
+        : activeBreakpoint === 'tablet'
+          ? { ...norm.base, ...norm.tablet }
+          : { ...norm.base };
+
+    allRules.push(...buildRulesForBucket(nodeId, cascaded, true));
+  }
+
+  return allRules.join('\n');
 }

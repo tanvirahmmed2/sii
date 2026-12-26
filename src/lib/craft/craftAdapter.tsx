@@ -4,7 +4,6 @@ import { Editor, Element, Frame, useEditor, useNode } from '@craftjs/core';
 import { ComponentConfig, Config, CraftBreakpoint, CraftContextBridgeValue } from './types';
 import { ensureCraftSerializedJson } from './converter';
 import {
-  buildEditorPreviewStyle,
   buildTreeResponsiveCss,
   hasAnyResponsiveStyle,
 } from './responsive';
@@ -219,13 +218,12 @@ function wrapComponentAsCraft(compName: string, compConfig: ComponentConfig<any>
         return rendered;
       }
       return (
-        <div data-craft-rid={nodeId} className="craft-resp-node">
+        <div data-craft-id={nodeId} data-craft-rid={nodeId} className="craft-resp-node">
           {rendered}
         </div>
       );
     }
 
-    const editorRespStyle = buildEditorPreviewStyle(responsiveData, activeBreakpoint);
     const hiddenOnCurrentBp = (() => {
       const r = responsiveData;
       if (!r || typeof r !== 'object') return false;
@@ -246,7 +244,6 @@ function wrapComponentAsCraft(compName: string, compConfig: ComponentConfig<any>
         data-craft-node={compName}
         data-craft-id={nodeId}
         data-craft-rid={nodeId}
-        style={editorRespStyle}
         className={`relative group/craftnode transition-shadow ${
           isSelected
             ? 'outline-2 outline-primary outline-offset-[-1px] z-10'
@@ -257,6 +254,7 @@ function wrapComponentAsCraft(compName: string, compConfig: ComponentConfig<any>
       >
         {(isSelected || isHovered || hiddenOnCurrentBp) && (
           <div
+            data-craft-badge="true"
             className={`pointer-events-none absolute -top-5 left-0 z-30 px-1.5 py-0.5 rounded-t text-[10px] font-semibold tracking-wide leading-none whitespace-nowrap ${
               hiddenOnCurrentBp
                 ? 'bg-secondary text-light'

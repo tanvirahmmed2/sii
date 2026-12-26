@@ -15,9 +15,18 @@ import {
 } from 'react-icons/fi';
 import { Config, CraftBreakpoint, CraftSerializedNodes, Viewports } from './types';
 import { ensureCraftSerializedJson, parseCraftSerializedOutput } from './converter';
+import { buildEditorCascadedCss } from './responsive';
 import { CraftMetaProvider, getCraftResolverForConfig } from './craftAdapter';
 import { CraftInspector } from './CraftInspector';
 import { CraftLayerTree } from './CraftLayerTree';
+
+function CraftLiveResponsiveStyles({ activeBreakpoint }: { activeBreakpoint: CraftBreakpoint }) {
+  const { css } = useEditor((state) => ({
+    css: buildEditorCascadedCss(state.nodes, activeBreakpoint),
+  }));
+  if (!css) return null;
+  return <style data-craft-responsive="true">{css}</style>;
+}
 
 function CraftPalette({
   config,
@@ -334,6 +343,16 @@ export function CraftStudio({
     if (matchIdx >= 0) setActiveViewportIdx(matchIdx);
   };
 
+  const handleCanvasClickCapture = (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null;
+    if (!target) return;
+    const anchor = target.closest('a[href]');
+    if (anchor) {
+      // Cancel native browser & Next.js <Link> navigation, but let click bubble so Craft.js selects the block
+      e.preventDefault();
+    }
+  };
+
   return (
     <CraftMetaProvider
       isEditing={!readOnly}
@@ -422,7 +441,12 @@ export function CraftStudio({
 
             {/* CENTER: Interactive Canvas */}
             <main className="lg:col-span-7 bg-bg-subtle magic-dot-bg overflow-auto p-4 flex justify-center items-start min-h-[460px] max-h-[calc(100vh-8rem)]">
+              <CraftLiveResponsiveStyles activeBreakpoint={activeBreakpoint} />
               <div
+                onClickCapture={handleCanvasClickCapture}
+                onAuxClickCapture={(e) => {
+                  if ((e.target as HTMLElement | null)?.closest('a[href]')) e.preventDefault();
+                }}
                 style={{ width: frameWidthStyle, maxWidth: '100%', ...canvasStyle }}
                 className={`bg-surface text-fg border border-border rounded-lg shadow-sm min-h-[360px] transition-all duration-150 ${canvasClassName}`}
               >

@@ -284,6 +284,16 @@ function RespInput({
 }) {
   const { value, source } = getCascadedValue(responsive, breakpoint, prop);
   const isLocal = source === breakpoint;
+  const committed = isLocal ? String(value ?? '') : '';
+  const [draft, setDraft] = useState(committed);
+  const [focused, setFocused] = useState(false);
+
+  React.useEffect(() => {
+    if (!focused) {
+      setDraft(committed);
+    }
+  }, [committed, focused, breakpoint]);
+
   return (
     <label className="block space-y-0.5">
       <span className="flex items-center justify-between text-[10px] font-medium text-fg-muted">
@@ -300,9 +310,21 @@ function RespInput({
       <input
         type="text"
         disabled={readOnly}
-        value={isLocal ? String(value ?? '') : ''}
+        value={focused ? draft : committed}
         placeholder={value !== undefined ? String(value) : placeholder || ''}
-        onChange={(e) => onPatch({ [prop]: e.target.value })}
+        onFocus={() => {
+          setDraft(committed);
+          setFocused(true);
+        }}
+        onBlur={() => {
+          setFocused(false);
+          onPatch({ [prop]: draft });
+        }}
+        onChange={(e) => {
+          const next = e.target.value;
+          setDraft(next);
+          onPatch({ [prop]: next });
+        }}
         className={`w-full px-2 py-1 rounded border bg-surface text-fg text-[11px] font-mono focus:outline-none focus:border-primary ${isLocal ? 'border-primary-border' : 'border-border'
           }`}
       />
@@ -431,8 +453,19 @@ export function CraftInspector({
   const responsive = normalizeResponsiveStyles(selected.props.responsive);
   const patchResponsive = (patch: Record<string, string | number | undefined>) => {
     if (readOnly) return;
-    actions.history.throttle(500).setProp(selected.id, (props: Record<string, any>) => {
-      props.responsive = mergeResponsivePatch(props.responsive, bp, patch);
+    actions.setProp(selected.id, (props: Record<string, any>) => {
+      if (!props.responsive || typeof props.responsive !== 'object') {
+        props.responsive = { base: {}, tablet: {}, mobile: {} };
+      }
+      if (!props.responsive[bp] || typeof props.responsive[bp] !== 'object') {
+        props.responsive[bp] = {};
+      }
+      const next = mergeResponsivePatch(props.responsive, bp, patch);
+      props.responsive = {
+        base: { ...next.base },
+        tablet: { ...next.tablet },
+        mobile: { ...next.mobile },
+      };
     });
   };
   const resetBreakpoint = () => {
