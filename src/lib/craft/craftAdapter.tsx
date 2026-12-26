@@ -1,17 +1,24 @@
 'use client';
 import React, { createContext, useContext, useMemo } from 'react';
 import { Editor, Element, Frame, useEditor, useNode } from '@craftjs/core';
-import { ComponentConfig, Config, CraftContextBridgeValue } from './types';
+import { ComponentConfig, Config, CraftBreakpoint, CraftContextBridgeValue } from './types';
 import { ensureCraftSerializedJson } from './converter';
+import {
+  buildEditorPreviewStyle,
+  buildTreeResponsiveCss,
+  hasAnyResponsiveStyle,
+} from './responsive';
 
 const CraftMetaContext = createContext<{
   isEditing: boolean;
   metadata: Record<string, any>;
   config: Config | null;
+  activeBreakpoint: CraftBreakpoint;
 }>({
   isEditing: false,
   metadata: {},
   config: null,
+  activeBreakpoint: 'base',
 });
 
 export function useCraftMeta() {
@@ -170,7 +177,7 @@ function wrapComponentAsCraft(compName: string, compConfig: ComponentConfig<any>
       isSelected: node.events.selected,
       isHovered: node.events.hovered,
     }));
-    const { isEditing, metadata } = useCraftMeta();
+    const { isEditing, metadata, activeBreakpoint } = useCraftMeta();
 
     const mergedProps: Record<string, any> = {
       ...(compConfig.defaultProps || {}),
@@ -194,6 +201,7 @@ function wrapComponentAsCraft(compName: string, compConfig: ComponentConfig<any>
     const renderContext = {
       isEditing,
       metadata,
+      activeBreakpoint,
       renderDropZone: ({ zone, className }: { zone: string; className?: string }) => (
         <Element id={zone} is={CraftSlotContainer} slotName={zone} className={className || ''} canvas />
       ),
@@ -203,10 +211,32 @@ function wrapComponentAsCraft(compName: string, compConfig: ComponentConfig<any>
     mergedProps.craft = renderContext;
 
     const rendered = compConfig.render(mergedProps);
+    const responsiveData = incomingProps.responsive;
+    const hasResponsive = hasAnyResponsiveStyle(responsiveData);
 
     if (!isEditing) {
-      return rendered;
+      if (!hasResponsive) {
+        return rendered;
+      }
+      return (
+        <div data-craft-rid={nodeId} className="craft-resp-node">
+          {rendered}
+        </div>
+      );
     }
+
+    const editorRespStyle = buildEditorPreviewStyle(responsiveData, activeBreakpoint);
+    const hiddenOnCurrentBp = (() => {
+      const r = responsiveData;
+      if (!r || typeof r !== 'object') return false;
+      const cur =
+        activeBreakpoint === 'mobile'
+          ? r.mobile?.display ?? r.tablet?.display ?? r.base?.display
+          : activeBreakpoint === 'tablet'
+            ? r.tablet?.display ?? r.base?.display
+            : r.base?.display;
+      return String(cur || '').toLowerCase() === 'none';
+    })();
 
     return (
       <div
@@ -215,6 +245,8 @@ function wrapComponentAsCraft(compName: string, compConfig: ComponentConfig<any>
         }}
         data-craft-node={compName}
         data-craft-id={nodeId}
+        data-craft-rid={nodeId}
+        style={editorRespStyle}
         className={`relative group/craftnode transition-shadow ${
           isSelected
             ? 'outline-2 outline-primary outline-offset-[-1px] z-10'
@@ -223,15 +255,18 @@ function wrapComponentAsCraft(compName: string, compConfig: ComponentConfig<any>
               : ''
         }`}
       >
-        {(isSelected || isHovered) && (
+        {(isSelected || isHovered || hiddenOnCurrentBp) && (
           <div
             className={`pointer-events-none absolute -top-5 left-0 z-30 px-1.5 py-0.5 rounded-t text-[10px] font-semibold tracking-wide leading-none whitespace-nowrap ${
-              isSelected
-                ? 'bg-primary text-light'
-                : 'bg-primary/80 text-light'
+              hiddenOnCurrentBp
+                ? 'bg-secondary text-light'
+                : isSelected
+                  ? 'bg-primary text-light'
+                  : 'bg-primary/80 text-light'
             }`}
           >
             {compConfig.label || compName}
+            {hiddenOnCurrentBp ? ` · Hidden (${activeBreakpoint})` : ''}
           </div>
         )}
         {rendered}
@@ -297,6 +332,7 @@ export function CraftRender({
 }) {
   const resolver = useMemo(() => getCraftResolverForConfig(config), [config]);
   const serializedJson = useMemo(() => ensureCraftSerializedJson(data, config), [data, config]);
+  const responsiveCss = useMemo(() => buildTreeResponsiveCss(serializedJson), [serializedJson]);
 
   // Frame uses `data` only on mount; key ensures updates re-hydrate cleanly when serialized data changes.
   const frameKey = useMemo(() => {
@@ -308,7 +344,8 @@ export function CraftRender({
   }, [serializedJson]);
 
   return (
-    <CraftMetaContext.Provider value={{ isEditing: false, metadata, config }}>
+    <CraftMetaContext.Provider value={{ isEditing: false, metadata, config, activeBreakpoint: 'base' }}>
+      {responsiveCss && <style data-craft-responsive="true">{responsiveCss}</style>}
       <Editor enabled={false} resolver={resolver}>
         <Frame key={frameKey} data={serializedJson} />
       </Editor>
@@ -323,13 +360,18 @@ export function CraftMetaProvider({
   isEditing,
   metadata = {},
   config,
+  activeBreakpoint = 'base',
   children,
 }: {
   isEditing: boolean;
   metadata?: Record<string, any>;
   config: Config;
+  activeBreakpoint?: CraftBreakpoint;
   children: React.ReactNode;
 }) {
-  const value = useMemo(() => ({ isEditing, metadata, config }), [isEditing, metadata, config]);
+  const value = useMemo(
+    () => ({ isEditing, metadata, config, activeBreakpoint }),
+    [isEditing, metadata, config, activeBreakpoint]
+  );
   return <CraftMetaContext.Provider value={value}>{children}</CraftMetaContext.Provider>;
 }

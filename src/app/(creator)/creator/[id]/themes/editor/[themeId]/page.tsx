@@ -1,7 +1,7 @@
 'use client';
 import React, { useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
-import PuckThemeStudio from 'src/component/themes/PuckThemeStudio';
+import CraftThemeStudio from 'src/component/themes/CraftThemeStudio';
 import ModularThemeStudio from 'src/component/themes/ModularThemeStudio';
 import useTranslation from 'next-translate/useTranslation';
 
@@ -34,7 +34,7 @@ export default function CreatorThemeEditorPage() {
     return (
         <div className="flex flex-col min-h-screen">
             <div className="px-4 py-1.5 bg-surface text-fg border-b border-border flex items-center justify-between text-xs">
-                <span className="font-medium text-fg-muted">Visual Theme Studio (Legacy Puck Blocks)</span>
+                <span className="font-medium text-fg-muted">Visual Theme Studio (Craft.js Blocks)</span>
                 <button
                     type="button"
                     onClick={() => setStudioMode('modular')}
@@ -43,7 +43,7 @@ export default function CreatorThemeEditorPage() {
                     Switch to Modular Code IDE
                 </button>
             </div>
-            <PuckThemeStudio
+            <CraftThemeStudio
                 mode="creator"
                 themeId={themeId}
                 creatorId={creatorId}

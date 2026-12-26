@@ -368,12 +368,12 @@ export default function DeveloperThemesPage() {
                     <div className="flex items-center gap-2 mb-1">
                         <span className="magic-pill magic-pill-primary">
                             <FiLayout className="w-3 h-3" />
-                            <span>Puck Studio</span>
+                            <span>Craft.js Studio</span>
                         </span>
                         <span className="magic-pill tabular-nums">{themes.length} Themes</span>
                     </div>
                     <h1 className="text-base font-semibold text-fg tracking-tight flex items-center gap-2">
-                        <span>Custom Responsive Themes (Puck Studio)</span>
+                        <span>Custom Responsive Themes (Craft.js Studio)</span>
                     </h1>
                     <p className="text-fg-muted mt-0.5">
                         {__t("Design multi-page responsive themes with custom Navbar, Footer, Sidebar, Cards, and Pages for tenant websites.")}</p>
@@ -512,7 +512,7 @@ export default function DeveloperThemesPage() {
                         <button type="button" onClick={() => setShowCreateForm(false)} className="magic-btn-secondary text-xs cursor-pointer">
                             {__t("Cancel")}</button>
                         <button type="submit" disabled={submitting || uploadingCover || !newImage || !newImageId} className="magic-btn-primary text-xs font-semibold cursor-pointer disabled:opacity-50">
-                            {submitting ? 'Creating...' : 'Create & Open Puck Studio'}
+                            {submitting ? 'Creating...' : 'Create & Open Studio'}
                         </button>
                     </div>
                 </form>
@@ -549,7 +549,7 @@ export default function DeveloperThemesPage() {
             {filteredThemes.length === 0 ? (
                 <div className="magic-card p-10 text-center text-fg-muted space-y-2">
                     <p className="font-medium text-fg">{__t("No themes found.")}</p>
-                    <p>{__t("Create your first responsive Puck theme using the button above.")}</p>
+                    <p>{__t("Create your first responsive theme using the button above.")}</p>
                 </div>
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -596,7 +596,7 @@ export default function DeveloperThemesPage() {
                                     </div>
 
                                     <p className="text-fg-muted line-clamp-2 min-h-[2rem]">
-                                        {t.description || 'Responsive Puck theme with navbar, footer, sidebar, cards, and pages.'}
+                                        {t.description || 'Responsive Craft.js theme with navbar, footer, sidebar, cards, and pages.'}
                                     </p>
 
                                     <div className="flex flex-wrap gap-1.5 text-[10px] font-mono">
@@ -624,10 +624,10 @@ export default function DeveloperThemesPage() {
                                         <Link
                                             href={`/developer/themes/builder/${t.id}?editor=visual`}
                                             className="magic-btn-secondary px-2.5 py-1.5 text-xs font-medium"
-                                            title={__t("Open Visual Puck Studio")}
+                                            title={__t("Open Visual Craft.js Studio")}
                                         >
                                             <FiLayout className="w-3.5 h-3.5" />
-                                            <span>{__t("Puck")}</span>
+                                            <span>{__t("Visual")}</span>
                                         </Link>
                                     </div>
 

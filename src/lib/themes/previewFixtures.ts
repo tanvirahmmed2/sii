@@ -383,34 +383,16 @@ export function buildPreviewInitialDataMap(layoutData: any): Record<string, any>
         const props = node.props;
         if (!blockType || !props) continue;
 
-        if (blockType === 'AdmissionCtaBlock') {
-            out['/api/preview/home/admission-status'] = DEMO_ADMISSION_STATUS;
-            out['/api/preview/home/public/admission-status'] = DEMO_ADMISSION_STATUS;
-            out['/api/preview/public/admission-status'] = DEMO_ADMISSION_STATUS;
-        } else if (PREVIEW_BLOCK_DEFAULTS[blockType]) {
-            const def = PREVIEW_BLOCK_DEFAULTS[blockType];
-            const limit = Math.min(50, Math.max(1, Number(props.limit) || def.defaultLimit));
-            const sort: 'asc' | 'desc' = String(props.sort || '').toLowerCase() === 'asc' ? 'asc' : 'desc';
-            const endpoint = buildCanonicalFeedEndpoint(def.baseEndpoint, props.customEndpoint, {
-                limit,
-                sort,
-                categoryId: def.resource === 'courses' ? props.categoryId : undefined,
-            });
-            const payload = getFixtureResponse(def.resource, limit, sort);
-            if (endpoint && payload) {
-                out[`/api/preview/${endpoint}`] = payload;
-            }
-        } else if (blockType === 'DynamicApiCollectionBlock') {
-            const spec = getApiSourceSpec(props.sourceKey);
-            const rawEp = props.sourceKey === 'custom' ? String(props.customEndpoint || 'home/notices') : String(spec?.endpoint || 'home/notices');
-            const resource = rawEp.replace(/^\/+/, '').split('?')[0].toLowerCase().replace(/^home\//, '');
-            const limit = Math.min(50, Math.max(1, Number(props.limit) || 24));
+        if (blockType === 'DynamicList' || blockType === 'DataLoop' || (blockType === 'DynamicField' && props.endpoint)) {
+            const rawEp = String(props.endpoint || 'home/notices').replace(/^\/+/, '');
+            const resource = rawEp.split('?')[0].toLowerCase().replace(/^home\//, '');
+            const limit = Math.min(50, Math.max(1, Number(props.limit) || 10));
             const sort: 'asc' | 'desc' = String(props.sort || '').toLowerCase() === 'asc' ? 'asc' : 'desc';
             const canonical = buildCanonicalFeedEndpoint(rawEp, null, { limit, sort });
             const payload = getFixtureResponse(resource, limit, sort);
             if (payload) {
                 if (canonical) out[`/api/preview/${canonical}`] = payload;
-                if (rawEp) out[`/api/preview/${rawEp.replace(/^\/+/, '')}`] = payload;
+                if (rawEp) out[`/api/preview/${rawEp}`] = payload;
             }
         }
     }

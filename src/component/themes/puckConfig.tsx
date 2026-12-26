@@ -6,527 +6,204 @@ import { useTenantTheme } from 'src/component/themes/TenantThemeContext';
 import { calculateColorShades } from 'src/lib/utils/colors';
 import { getWebsiteFontStack, NORMAL_SYSTEM_SANS_STACK } from 'src/lib/themes/fonts';
 import { sanitizeCustomCss } from 'src/lib/themes/validation';
-import {
-    NavbarHeaderBlock,
-    NavbarAnnouncementBlock,
-    NavbarBrandElement,
-    NavbarLinkItemElement,
-    NavbarLinksElement,
-    NavbarActionsElement,
-    NavbarThemeToggleElement,
-    NavbarMobileMenuButtonElement,
-    FooterLayoutBlock,
-    FooterBrandElement,
-    FooterLinkColumnElement,
-    SidebarDrawerBlock,
-    SidebarHeaderElement,
-    SidebarLinkGroupElement,
-    SidebarPortalFooterElement,
-    CardShowcaseBlock,
-} from './blocks/ChromeBlocks';
-import {
-    ResponsiveSection,
-    ResponsiveGrid,
-    HeroCampusBlock,
-    FeatureHighlightsBlock,
-    SplitShowcaseBlock,
-    AdmissionCtaBlock,
-    DynamicNoticesBlock,
-    DynamicEventsBlock,
-    DynamicNewsBlock,
-    DynamicTeachersBlock,
-    DynamicAwardsBlock,
-    DynamicClubsBlock,
-    DynamicCoursesBlock,
-    RichTextSectionBlock,
-    FaqItemBlock,
-    FaqAccordionBlock,
-    ContactStripBlock,
-    DesktopAppDownloadBlock,
-    ImageBannerBlock,
-    SpacerDivider,
-} from './blocks/PageBlocks';
-import {
-    TailwindSectionBox,
-    TailwindFlexGridBox,
-    TailwindHeadingText,
-    TailwindTextBlock,
-    TailwindBadgePill,
-    TailwindButton,
-    TailwindActionGroup,
-    TailwindDividerLine,
-    TailwindChecklistItem,
-    TailwindLiveStatCard,
-    TailwindContactItem,
-    TailwindCardBox,
-    TailwindButtonRow,
-    TailwindMediaBox,
-    TailwindShapeBlock,
-} from './blocks/TailwindBlocks';
-import {
-    DynamicApiCollectionBlock,
-    DynamicPageHeaderBlock,
-    DynamicDetailRecordBlock,
-} from './blocks/DynamicApiBlocks';
-import {
-    CardContainerBlock,
-    CardDataTextBlock,
-    CardDataBadgeBlock,
-    CardDataImageBlock,
-    CardDataActionLinkBlock,
-} from './blocks/CardDataBlocks';
-import { CampusModuleBlock } from './blocks/CampusModuleBlock';
+import { ATOMIC_COMPONENTS } from './blocks/AtomicBlocks';
 
 export const PUCK_RESPONSIVE_VIEWPORTS: Viewports = [
-    {
-        width: '100%',
-        height: 'auto',
-        label: 'Full Canvas (100%)',
-    },
-    {
-        width: 1280,
-        height: 'auto',
-        label: 'Desktop (1280px)',
-    },
-    {
-        width: 1024,
-        height: 'auto',
-        label: 'Laptop (1024px)',
-    },
-    {
-        width: 768,
-        height: 'auto',
-        label: 'Tablet (768px)',
-    },
-    {
-        width: 390,
-        height: 'auto',
-        label: 'Mobile (390px)',
-    },
+  { width: '100%', height: 'auto', label: 'Full (100%)' },
+  { width: 1280, height: 'auto', label: 'Desktop (1280px)' },
+  { width: 1024, height: 'auto', label: 'Laptop (1024px)' },
+  { width: 768, height: 'auto', label: 'Tablet (768px)' },
+  { width: 390, height: 'auto', label: 'Mobile (390px)' },
 ];
 
-const ALL_COMPONENTS = {
-    NavbarHeaderBlock,
-    NavbarAnnouncementBlock,
-    NavbarBrandElement,
-    NavbarLinkItemElement,
-    NavbarLinksElement,
-    NavbarActionsElement,
-    NavbarThemeToggleElement,
-    NavbarMobileMenuButtonElement,
-    FooterLayoutBlock,
-    FooterBrandElement,
-    FooterLinkColumnElement,
-    SidebarDrawerBlock,
-    SidebarHeaderElement,
-    SidebarLinkGroupElement,
-    SidebarPortalFooterElement,
-    CardShowcaseBlock,
-    ResponsiveSection,
-    ResponsiveGrid,
-    TailwindSectionBox,
-    TailwindFlexGridBox,
-    TailwindHeadingText,
-    TailwindTextBlock,
-    TailwindBadgePill,
-    TailwindButton,
-    TailwindActionGroup,
-    TailwindDividerLine,
-    TailwindChecklistItem,
-    TailwindLiveStatCard,
-    TailwindContactItem,
-    TailwindCardBox,
-    TailwindButtonRow,
-    TailwindMediaBox,
-    TailwindShapeBlock,
-    CardContainerBlock,
-    CardDataTextBlock,
-    CardDataBadgeBlock,
-    CardDataImageBlock,
-    CardDataActionLinkBlock,
-    HeroCampusBlock,
-    FeatureHighlightsBlock,
-    SplitShowcaseBlock,
-    AdmissionCtaBlock,
-    DynamicApiCollectionBlock,
-    DynamicPageHeaderBlock,
-    DynamicDetailRecordBlock,
-    CampusModuleBlock,
-    DynamicNoticesBlock,
-    DynamicEventsBlock,
-    DynamicNewsBlock,
-    DynamicCoursesBlock,
-    DynamicTeachersBlock,
-    DynamicAwardsBlock,
-    DynamicClubsBlock,
-    RichTextSectionBlock,
-    FaqItemBlock,
-    FaqAccordionBlock,
-    ContactStripBlock,
-    DesktopAppDownloadBlock,
-    ImageBannerBlock,
-    SpacerDivider,
-};
-
 function ThemeRootCanvas({
-    children,
-    surface,
-    editorPreview = false,
+  children,
+  surface,
+  editorPreview = false,
 }: {
-    children: React.ReactNode;
-    surface?: ThemeSurface;
-    editorPreview?: boolean;
+  children: React.ReactNode;
+  surface?: ThemeSurface;
+  editorPreview?: boolean;
 }) {
-    const { designTokens, cardStyles, previewDarkMode } = useTenantTheme();
-    const primaryShades = calculateColorShades(designTokens?.primaryColor, '#1e40af');
-    const secondaryShades = calculateColorShades(designTokens?.secondaryColor, '#0f172a');
-    const headingStack = getWebsiteFontStack(designTokens?.headingFont, NORMAL_SYSTEM_SANS_STACK);
-    const bodyStack = getWebsiteFontStack(designTokens?.bodyFont, NORMAL_SYSTEM_SANS_STACK);
-    const customCss = sanitizeCustomCss(
-        [designTokens?.customCss || '', cardStyles?.customCss || ''].filter(Boolean).join('\n')
-    );
+  const { designTokens, cardStyles, previewDarkMode } = useTenantTheme();
+  const primaryShades = calculateColorShades(designTokens?.primaryColor, '#1e40af');
+  const secondaryShades = calculateColorShades(designTokens?.secondaryColor, '#0f172a');
+  const headingStack = getWebsiteFontStack(designTokens?.headingFont, NORMAL_SYSTEM_SANS_STACK);
+  const bodyStack = getWebsiteFontStack(designTokens?.bodyFont, NORMAL_SYSTEM_SANS_STACK);
+  const customCss = sanitizeCustomCss(
+    [designTokens?.customCss || '', cardStyles?.customCss || ''].filter(Boolean).join('\n')
+  );
 
-    const scopedCss = `
-      .tenant-home-theme-scope {
-        --brand-primary: ${primaryShades.base};
-        --brand-secondary: ${secondaryShades.base};
-        --brand-accent: ${designTokens?.accentColor || '#f59e0b'};
-        --font-heading: ${headingStack};
-        --primary: ${primaryShades.base};
-        --primary-light: ${primaryShades.light};
-        --primary-dark: ${primaryShades.dark};
-        --secondary: ${secondaryShades.base};
-        --secondary-light: ${secondaryShades.light};
-        --secondary-dark: ${secondaryShades.dark};
-        --theme-accent: ${designTokens?.accentColor || '#f59e0b'};
-        --theme-bg: ${designTokens?.backgroundColor || '#f8fafc'};
-        --theme-surface: ${designTokens?.surfaceColor || '#ffffff'};
-        --theme-text: ${designTokens?.textColor || '#0f172a'};
-        --theme-muted: ${designTokens?.mutedTextColor || '#475569'};
-        --theme-border: ${designTokens?.borderColor || '#e2e8f0'};
-        --theme-radius: ${designTokens?.borderRadius || '16px'};
-        --theme-btn-radius: ${designTokens?.buttonRadius || '12px'};
-        font-family: ${bodyStack};
-      }
-      html.dark .tenant-home-theme-scope,
-      .tenant-home-theme-scope.dark {
-        --theme-bg: #020617;
-        --theme-surface: #0f172a;
-        --theme-text: #f1f5f9;
-        --theme-muted: #94a3b8;
-        --theme-border: #1e293b;
-        background-color: #020617;
-        color: #f1f5f9;
-      }
-      .tenant-home-theme-scope h1,
-      .tenant-home-theme-scope h2,
-      .tenant-home-theme-scope h3,
-      .tenant-home-theme-scope h4 {
-        font-family: ${headingStack};
-      }
-      .tenant-home-theme-scope .font-serif {
-        font-family: ${bodyStack} !important;
-      }
-      .chrome-slot-inline,
-      [class*="_DropZone_"].chrome-slot-inline {
-        width: auto !important;
-        height: auto !important;
-        min-width: 0;
-        max-width: 100%;
-      }
-      .chrome-slot-row,
-      [class*="_DropZone_"].chrome-slot-row {
-        width: 100% !important;
-        height: auto !important;
-      }
-      .tenant-sidebar-root,
-      .tenant-sidebar-root > div,
-      .tenant-sidebar-root > div > div {
-        height: 100%;
-        width: 100%;
-        display: flex;
-        flex-direction: column;
-        flex: 1 1 auto;
-        min-height: 0;
-        overflow: hidden;
-      }
-      ${customCss}
-    `;
+  const scopedCss = `
+    .tenant-home-theme-scope {
+      --brand-primary: ${primaryShades.base};
+      --brand-secondary: ${secondaryShades.base};
+      --brand-accent: ${designTokens?.accentColor || '#f59e0b'};
+      --font-heading: ${headingStack};
+      --primary: ${primaryShades.base};
+      --primary-light: ${primaryShades.light};
+      --primary-dark: ${primaryShades.dark};
+      --secondary: ${secondaryShades.base};
+      --secondary-light: ${secondaryShades.light};
+      --secondary-dark: ${secondaryShades.dark};
+      --theme-accent: ${designTokens?.accentColor || '#f59e0b'};
+      --theme-bg: ${designTokens?.backgroundColor || '#f8fafc'};
+      --theme-surface: ${designTokens?.surfaceColor || '#ffffff'};
+      --theme-text: ${designTokens?.textColor || '#0f172a'};
+      --theme-muted: ${designTokens?.mutedTextColor || '#475569'};
+      --theme-border: ${designTokens?.borderColor || '#e2e8f0'};
+      --theme-radius: ${designTokens?.borderRadius || '16px'};
+      --theme-btn-radius: ${designTokens?.buttonRadius || '12px'};
+      font-family: ${bodyStack};
+    }
+    html.dark .tenant-home-theme-scope,
+    .tenant-home-theme-scope.dark {
+      --theme-bg: #020617;
+      --theme-surface: #0f172a;
+      --theme-text: #f1f5f9;
+      --theme-muted: #94a3b8;
+      --theme-border: #1e293b;
+      background-color: #020617;
+      color: #f1f5f9;
+    }
+    .tenant-home-theme-scope h1,
+    .tenant-home-theme-scope h2,
+    .tenant-home-theme-scope h3,
+    .tenant-home-theme-scope h4 {
+      font-family: ${headingStack};
+    }
+    ${customCss}
+  `;
 
-    const surfaceFrameCls = !editorPreview
-        ? (surface === 'sidebar'
-            ? 'tenant-sidebar-root bg-transparent text-inherit w-full h-full flex flex-col min-h-0'
-            : 'bg-transparent text-inherit w-full')
-        : surface === 'navbar'
-            ? 'min-h-[380px] pb-44 bg-bg-subtle bg-surface text-fg w-full min-h-full'
-            : surface === 'footer'
-                ? 'min-h-[420px] flex flex-col justify-end pt-12 bg-bg-subtle bg-surface text-fg w-full min-h-full'
-                : 'bg-transparent text-fg w-full min-h-full';
+  const surfaceCls = !editorPreview
+    ? surface === 'sidebar'
+      ? 'tenant-sidebar-root bg-transparent text-inherit w-full h-full flex flex-col min-h-0'
+      : 'bg-transparent text-inherit w-full'
+    : 'bg-transparent text-fg w-full min-h-full';
 
-    return (
-        <div
-            className={`tenant-home-theme-scope ${previewDarkMode ? 'dark' : ''}${surfaceFrameCls}transition-colors`}
-            style={{
-                ['--primary' as any]: primaryShades.base,
-                ['--primary-light' as any]: primaryShades.light,
-                ['--primary-dark' as any]: primaryShades.dark,
-                ['--secondary' as any]: secondaryShades.base,
-                ['--secondary-light' as any]: secondaryShades.light,
-                ['--secondary-dark' as any]: secondaryShades.dark,
-            }}
-        >
-            <style dangerouslySetInnerHTML={{ __html: scopedCss }} />
-            {children}
-        </div>
-    );
+  return (
+    <div
+      className={`tenant-home-theme-scope ${previewDarkMode ? 'dark' : ''} ${surfaceCls} transition-colors`}
+      style={{
+        ['--primary' as any]: primaryShades.base,
+        ['--primary-light' as any]: primaryShades.light,
+        ['--primary-dark' as any]: primaryShades.dark,
+        ['--secondary' as any]: secondaryShades.base,
+        ['--secondary-light' as any]: secondaryShades.light,
+        ['--secondary-dark' as any]: secondaryShades.dark,
+      }}
+    >
+      <style dangerouslySetInnerHTML={{ __html: scopedCss }} />
+      {children}
+    </div>
+  );
 }
 
 export const FULL_THEME_PUCK_CONFIG: Config<any> = {
-    root: {
-        render: ({ children }: any) => <ThemeRootCanvas>{children}</ThemeRootCanvas>,
-    },
-    components: ALL_COMPONENTS,
+  root: {
+    render: ({ children }: any) => <ThemeRootCanvas>{children}</ThemeRootCanvas>,
+  },
+  components: ATOMIC_COMPONENTS,
 };
 
 export function getPuckConfigForSurface(
-    surface: ThemeSurface,
-    options: { editorPreview?: boolean } = {}
+  surface: ThemeSurface,
+  options: { editorPreview?: boolean } = {}
 ): Config<any> {
-    const editorPreview = Boolean(options.editorPreview);
-    if (surface === 'navbar') {
-        return {
-            root: {
-                render: ({ children }: any) => (
-                    <ThemeRootCanvas surface="navbar" editorPreview={editorPreview}>
-                        {children}
-                    </ThemeRootCanvas>
-                ),
-            },
-            categories: {
-                navbar: {
-                    title: 'Navbar Containers & Elements',
-                    components: [
-                        'NavbarHeaderBlock',
-                        'NavbarAnnouncementBlock',
-                        'NavbarBrandElement',
-                        'NavbarLinksElement',
-                        'NavbarLinkItemElement',
-                        'NavbarThemeToggleElement',
-                        'NavbarMobileMenuButtonElement',
-                        'NavbarActionsElement',
-                    ],
-                },
-                layoutBlocks: {
-                    title: 'Custom Structure & Elements',
-                    components: [
-                        'TailwindButton',
-                        'TailwindActionGroup',
-                        'TailwindBadgePill',
-                        'TailwindSectionBox',
-                        'TailwindFlexGridBox',
-                        'TailwindHeadingText',
-                        'TailwindTextBlock',
-                        'TailwindDividerLine',
-                        'TailwindMediaBox',
-                        'TailwindShapeBlock',
-                        'SpacerDivider',
-                    ],
-                },
-            },
-            components: ALL_COMPONENTS,
-        };
-    }
+  const editorPreview = Boolean(options.editorPreview);
 
-    if (surface === 'footer') {
-        return {
-            root: {
-                render: ({ children }: any) => (
-                    <ThemeRootCanvas surface="footer" editorPreview={editorPreview}>
-                        {children}
-                    </ThemeRootCanvas>
-                ),
-            },
-            categories: {
-                footer: {
-                    title: 'Footer Structures & Columns',
-                    components: [
-                        'FooterLayoutBlock',
-                        'FooterBrandElement',
-                        'FooterLinkColumnElement',
-                        'ContactStripBlock',
-                        'TailwindContactItem',
-                    ],
-                },
-                layoutBlocks: {
-                    title: 'Custom Structure & Elements',
-                    components: [
-                        'TailwindButton',
-                        'TailwindActionGroup',
-                        'TailwindBadgePill',
-                        'TailwindSectionBox',
-                        'TailwindFlexGridBox',
-                        'TailwindHeadingText',
-                        'TailwindTextBlock',
-                        'TailwindDividerLine',
-                        'TailwindMediaBox',
-                        'TailwindShapeBlock',
-                        'RichTextSectionBlock',
-                        'SpacerDivider',
-                    ],
-                },
-            },
-            components: ALL_COMPONENTS,
-        };
-    }
-
-    if (surface === 'sidebar') {
-        return {
-            root: {
-                render: ({ children }: any) => (
-                    <ThemeRootCanvas surface="sidebar" editorPreview={editorPreview}>
-                        {editorPreview ? (
-                            <div className="w-full min-h-[520px] p-4 flex justify-center bg-surface-muted bg-surface">
-                                {children}
-                            </div>
-                        ) : (
-                            children
-                        )}
-                    </ThemeRootCanvas>
-                ),
-            },
-            categories: {
-                sidebar: {
-                    title: 'Sidebar & Navigation Elements',
-                    components: [
-                        'SidebarDrawerBlock',
-                        'SidebarHeaderElement',
-                        'SidebarLinkGroupElement',
-                        'SidebarPortalFooterElement',
-                    ],
-                },
-                layoutBlocks: {
-                    title: 'Custom Structure & Elements',
-                    components: [
-                        'TailwindButton',
-                        'TailwindActionGroup',
-                        'TailwindBadgePill',
-                        'TailwindSectionBox',
-                        'TailwindHeadingText',
-                        'TailwindTextBlock',
-                        'TailwindDividerLine',
-                        'TailwindMediaBox',
-                        'TailwindShapeBlock',
-                        'SpacerDivider',
-                    ],
-                },
-            },
-            components: ALL_COMPONENTS,
-        };
-    }
-
-    if (surface === 'cards') {
-        return {
-            root: {
-                render: ({ children }: any) => (
-                    <ThemeRootCanvas>
-                        <div className="w-full min-h-[420px] p-6 sm:p-10 flex items-center justify-center bg-surface-muted bg-surface">
-                            <div className="w-full max-w-md mx-auto">
-                                {children}
-                            </div>
-                        </div>
-                    </ThemeRootCanvas>
-                ),
-            },
-            categories: {
-                cardFields: {
-                    title: 'DB Card Elements (website_tables.psql)',
-                    components: [
-                        'CardContainerBlock',
-                        'CardDataImageBlock',
-                        'CardDataBadgeBlock',
-                        'CardDataTextBlock',
-                        'CardDataActionLinkBlock',
-                    ],
-                },
-                layoutBlocks: {
-                    title: 'Tailwind Layout, Text & Styling',
-                    components: [
-                        'TailwindActionGroup',
-                        'TailwindFlexGridBox',
-                        'TailwindSectionBox',
-                        'TailwindHeadingText',
-                        'TailwindTextBlock',
-                        'TailwindBadgePill',
-                        'TailwindButton',
-                        'TailwindDividerLine',
-                        'TailwindMediaBox',
-                        'TailwindCardBox',
-                        'TailwindShapeBlock',
-                        'CardShowcaseBlock',
-                    ],
-                },
-            },
-            components: ALL_COMPONENTS,
-        };
-    }
-
+  if (surface === 'navbar') {
     return {
-        root: FULL_THEME_PUCK_CONFIG.root,
-        categories: {
-            tailwindPrimitives: {
-                title: 'Tailwind Elements, Containers & Grid',
-                components: [
-                    'TailwindSectionBox',
-                    'TailwindFlexGridBox',
-                    'TailwindHeadingText',
-                    'TailwindTextBlock',
-                    'TailwindBadgePill',
-                    'TailwindButton',
-                    'TailwindActionGroup',
-                    'TailwindDividerLine',
-                    'TailwindChecklistItem',
-                    'TailwindLiveStatCard',
-                    'TailwindContactItem',
-                    'TailwindCardBox',
-                    'TailwindMediaBox',
-                    'TailwindShapeBlock',
-                    'TailwindButtonRow',
-                    'DynamicPageHeaderBlock',
-                    'ResponsiveSection',
-                    'ResponsiveGrid',
-                    'SpacerDivider',
-                ],
-            },
-            apiAndModules: {
-                title: 'DB API Data & Interactive Modules',
-                components: [
-                    'DynamicApiCollectionBlock',
-                    'DynamicDetailRecordBlock',
-                    'CampusModuleBlock',
-                ],
-            },
-            heroAndCta: {
-                title: 'Hero & Admissions',
-                components: ['HeroCampusBlock', 'FeatureHighlightsBlock', 'SplitShowcaseBlock', 'AdmissionCtaBlock'],
-            },
-            campusFeeds: {
-                title: 'Live Campus Feeds & Cards',
-                components: [
-                    'DynamicNoticesBlock',
-                    'DynamicEventsBlock',
-                    'DynamicNewsBlock',
-                    'DynamicCoursesBlock',
-                    'DynamicTeachersBlock',
-                    'DynamicAwardsBlock',
-                    'DynamicClubsBlock',
-                    'CardShowcaseBlock',
-                ],
-            },
-            content: {
-                title: 'Editorial, Support & Desktop App',
-                components: ['RichTextSectionBlock', 'ImageBannerBlock', 'FaqAccordionBlock', 'FaqItemBlock', 'DesktopAppDownloadBlock', 'ContactStripBlock'],
-            },
-        },
-        components: ALL_COMPONENTS,
+      root: {
+        render: ({ children }: any) => (
+          <ThemeRootCanvas surface="navbar" editorPreview={editorPreview}>
+            {children}
+          </ThemeRootCanvas>
+        ),
+      },
+      categories: {
+        chrome: { title: 'Navbar Chrome', components: ['Navbar', 'NavbarDropdown'] },
+        layout: { title: 'Layout', components: ['Container', 'FlexBox', 'GridBox', 'Divider', 'Spacer'] },
+        content: { title: 'Content', components: ['Heading', 'Text', 'Button', 'Link', 'Image', 'Badge', 'Icon'] },
+      },
+      components: ATOMIC_COMPONENTS,
     };
+  }
+
+  if (surface === 'footer') {
+    return {
+      root: {
+        render: ({ children }: any) => (
+          <ThemeRootCanvas surface="footer" editorPreview={editorPreview}>
+            {children}
+          </ThemeRootCanvas>
+        ),
+      },
+      categories: {
+        chrome: { title: 'Footer Chrome', components: ['Footer'] },
+        layout: { title: 'Layout', components: ['Section', 'Container', 'FlexBox', 'GridBox', 'Divider', 'Spacer'] },
+        content: { title: 'Content', components: ['Heading', 'Text', 'Button', 'Link', 'Image', 'Badge', 'Icon'] },
+      },
+      components: ATOMIC_COMPONENTS,
+    };
+  }
+
+  if (surface === 'sidebar') {
+    return {
+      root: {
+        render: ({ children }: any) => (
+          <ThemeRootCanvas surface="sidebar" editorPreview={editorPreview}>
+            {children}
+          </ThemeRootCanvas>
+        ),
+      },
+      categories: {
+        chrome: { title: 'Sidebar Chrome', components: ['Sidebar'] },
+        layout: { title: 'Layout', components: ['Container', 'FlexBox', 'Divider', 'Spacer'] },
+        content: { title: 'Content', components: ['Heading', 'Text', 'Button', 'Link', 'Image', 'Badge', 'Icon'] },
+      },
+      components: ATOMIC_COMPONENTS,
+    };
+  }
+
+  if (surface === 'cards') {
+    return {
+      root: {
+        render: ({ children }: any) => (
+          <ThemeRootCanvas editorPreview={editorPreview}>
+            <div className="w-full p-4 flex items-center justify-center">{children}</div>
+          </ThemeRootCanvas>
+        ),
+      },
+      categories: {
+        data: { title: 'Data Binding', components: ['DynamicField', 'DynamicList', 'DataLoop'] },
+        layout: { title: 'Layout', components: ['Container', 'FlexBox', 'GridBox', 'Divider', 'Spacer'] },
+        content: { title: 'Content', components: ['Heading', 'Text', 'Button', 'Link', 'Image', 'Badge', 'Icon'] },
+      },
+      components: ATOMIC_COMPONENTS,
+    };
+  }
+
+  return {
+    root: FULL_THEME_PUCK_CONFIG.root,
+    categories: {
+      layout: {
+        title: 'Layout & Structure',
+        components: ['Section', 'Container', 'FlexBox', 'GridBox', 'Divider', 'Spacer'],
+      },
+      content: {
+        title: 'Content & Media',
+        components: ['Heading', 'Text', 'Button', 'Link', 'Image', 'Badge', 'Icon'],
+      },
+      data: {
+        title: 'Dynamic Data Binding',
+        components: ['DynamicList', 'DataLoop', 'DynamicField'],
+      },
+      chrome: {
+        title: 'Chrome Containers',
+        components: ['Navbar', 'NavbarDropdown', 'Sidebar', 'Footer'],
+      },
+    },
+    components: ATOMIC_COMPONENTS,
+  };
 }

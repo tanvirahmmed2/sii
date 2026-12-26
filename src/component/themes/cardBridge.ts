@@ -1,6 +1,7 @@
 'use client';
 import React from 'react';
 import { ThemeCardRecord } from 'src/lib/themes/types';
+import { hasLayoutContent } from 'src/lib/craft/converter';
 import { useTenantTheme } from './TenantThemeContext';
 
 export type StoredCardRenderCallback = (opts: {
@@ -24,7 +25,7 @@ export function renderStoredThemeCard(opts: {
     linkHref?: string;
     className?: string;
 }): React.ReactNode | null {
-    if (!activeRenderer || !opts.card?.puck_data?.content?.length) return null;
+    if (!activeRenderer || !hasLayoutContent(opts.card?.puck_data)) return null;
     return activeRenderer({
         cardKey: opts.cardKey,
         card: opts.card,

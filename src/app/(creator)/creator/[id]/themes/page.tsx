@@ -329,7 +329,7 @@ export default function CreatorThemesPage() {
                           className="magic-btn-primary flex-1 !py-1.5 !text-xs"
                         >
                           <FiEdit3 className="w-3.5 h-3.5" />
-                          <span>{__t("Edit in Puck Studio")}</span>
+                          <span>{__t("Edit in Craft.js Studio")}</span>
                         </Link>
 
                         {ct.is_active && ct.website_id && (
@@ -410,7 +410,7 @@ export default function CreatorThemesPage() {
                       </div>
 
                       <p className="text-fg-muted line-clamp-2 min-h-[2rem]">
-                        {t.description || 'Complete responsive Puck theme including Navbar, Footer, Sidebar, Cards & Pages.'}
+                        {t.description || 'Complete responsive Craft.js theme including Navbar, Footer, Sidebar, Cards & Pages.'}
                       </p>
 
                       <div className="flex flex-wrap gap-1.5 text-[10px] font-mono text-fg-muted">

@@ -159,12 +159,27 @@ export default function PackagesPage() {
 
       <div className="grid gap-6 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 items-stretch">
         {sortedPackages.map((pkg: any, idx: any) => {
-          const isTrial = Boolean(pkg.is_trial) || Number(pkg.bdt_per_month ?? 0) === 0;
-          const monthlyRate = isTrial ? 0 : getPackageMonthlyRate(pkg, currency);
-          const price = !isTrial && billingCycle === 'YEARLY' ? monthlyRate * 12 : monthlyRate;
+          const hasTrial = Boolean(pkg.is_trial) || Number(pkg.trial_days || 0) > 0;
+          const regularMonthlyRate = getPackageMonthlyRate(pkg, currency);
+          const isFreeTrialOnly = Boolean(pkg.is_trial) && regularMonthlyRate <= 0;
+          const monthlyRate = isFreeTrialOnly ? 0 : regularMonthlyRate;
+          const price = !isFreeTrialOnly && billingCycle === 'YEARLY' ? monthlyRate * 12 : monthlyRate;
           const hasExplicitPopular = sortedPackages.some((p: any) => Boolean(p.is_popular));
           const isPopular = hasExplicitPopular ? Boolean(pkg.is_popular) : sortedPackages.length >= 3 && idx === 1;
-          return (<Package key={pkg.id} pkg={{ ...pkg, popular: isPopular }} price={price} billingCycle={billingCycle} currency={currency} trialUsed={Boolean(creator?.has_used_trial)} isWishlisted={wishlistIds.includes(Number(pkg.id))} onToggleWishlist={handleToggleWishlist} wishlistLoading={wishlistLoadingId === Number(pkg.id)}/>);
+          return (
+            <Package
+              key={pkg.id}
+              pkg={{ ...pkg, popular: isPopular, has_trial: hasTrial }}
+              price={price}
+              postTrialPrice={regularMonthlyRate}
+              billingCycle={billingCycle}
+              currency={currency}
+              trialUsed={Boolean(creator?.has_used_trial)}
+              isWishlisted={wishlistIds.includes(Number(pkg.id))}
+              onToggleWishlist={handleToggleWishlist}
+              wishlistLoading={wishlistLoadingId === Number(pkg.id)}
+            />
+          );
         })}
       </div>
     </div>)}

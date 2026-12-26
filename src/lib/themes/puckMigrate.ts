@@ -14,7 +14,29 @@ const ZONE_TO_SLOT_MAP: Record<string, Record<string, string>> = {
  * native bidirectional drag-and-drop & collisionAxis sorting without losing saved pages.
  */
 export function migrateLegacyZonesToSlots(raw: any): PuckDataShape {
-    const clean = normalizePuckData(raw);
+    let parsed = raw;
+    if (typeof raw === 'string') {
+        try {
+            parsed = JSON.parse(raw);
+        } catch {
+            parsed = null;
+        }
+    }
+    // Preserve native Craft.js serialized node graphs untouched!
+    if (
+        parsed &&
+        typeof parsed === 'object' &&
+        parsed.ROOT &&
+        typeof parsed.ROOT === 'object' &&
+        parsed.ROOT.type &&
+        typeof parsed.ROOT.type === 'object' &&
+        typeof parsed.ROOT.type.resolvedName === 'string' &&
+        Array.isArray(parsed.ROOT.nodes)
+    ) {
+        return parsed as PuckDataShape;
+    }
+
+    const clean = normalizePuckData(parsed);
     const zonesCopy: Record<string, any[]> = { ...(clean.zones || {}) };
     const consumedKeys = new Set<string>();
 

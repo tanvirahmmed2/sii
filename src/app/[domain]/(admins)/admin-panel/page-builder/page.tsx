@@ -17,6 +17,9 @@ import {
 } from 'react-icons/fi';
 import useTranslation from 'next-translate/useTranslation';
 import { TenantWebsiteContext } from 'src/component/helper/WebsiteContext';
+import { TenantThemeProvider } from 'src/component/themes/TenantThemeContext';
+import { CraftStudio } from 'src/lib/craft/CraftStudio';
+import { getPuckConfigForSurface, PUCK_RESPONSIVE_VIEWPORTS } from 'src/component/themes/puckConfig';
 import Loader from 'src/component/common/Loader';
 
 type BuilderTab = 'pages' | 'styles' | 'navbar' | 'sidebar' | 'footer' | 'cards' | 'announcement_card';
@@ -43,6 +46,7 @@ export default function AdminPageBuilderPage() {
   const [pageIsPublished, setPageIsPublished] = useState(true);
   const [pageIsHomepage, setPageIsHomepage] = useState(false);
   const [pagePuckJson, setPagePuckJson] = useState('{\n  "root": { "props": {} },\n  "content": [],\n  "zones": {}\n}');
+  const [editorMode, setEditorMode] = useState<'visual' | 'json'>('visual');
 
   // Extracted group editors
   const [primaryColor, setPrimaryColor] = useState('#2457E8');
@@ -444,16 +448,54 @@ export default function AdminPageBuilderPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-medium text-fg-muted mb-1 flex items-center gap-1">
-                      <FiCode className="w-3.5 h-3.5" />
-                      <span>{t('Page Layout Blocks (Puck JSON)')}</span>
-                    </label>
-                    <textarea
-                      rows={10}
-                      value={pagePuckJson}
-                      onChange={(e) => setPagePuckJson(e.target.value)}
-                      className="w-full px-3 py-2 rounded-md bg-surface border border-border text-fg font-mono text-[11px] outline-none focus:border-primary"
-                    />
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <label className="text-[11px] font-medium text-fg-muted flex items-center gap-1">
+                        <FiCode className="w-3.5 h-3.5" />
+                        <span>{t('Page Layout Blocks (Craft.js)')}</span>
+                      </label>
+                      <div className="inline-flex rounded border border-border p-0.5 bg-bg-subtle text-[11px]">
+                        <button
+                          type="button"
+                          onClick={() => setEditorMode('visual')}
+                          className={`px-2 py-0.5 rounded font-medium cursor-pointer ${editorMode === 'visual' ? 'bg-primary text-light' : 'text-fg-muted'}`}
+                        >
+                          {t('Visual (Craft.js)')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditorMode('json')}
+                          className={`px-2 py-0.5 rounded font-medium cursor-pointer ${editorMode === 'json' ? 'bg-primary text-light' : 'text-fg-muted'}`}
+                        >
+                          {t('JSON')}
+                        </button>
+                      </div>
+                    </div>
+                    {editorMode === 'visual' ? (
+                      <div className="border border-border rounded-lg overflow-hidden h-[560px]">
+                        <TenantThemeProvider initialTheme={theme}>
+                          <CraftStudio
+                            key={`admin-page-${editingPageId || 'new'}`}
+                            config={getPuckConfigForSurface('pages')}
+                            data={(() => {
+                              try {
+                                return JSON.parse(pagePuckJson || '{}');
+                              } catch {
+                                return null;
+                              }
+                            })()}
+                            onChange={(nextTree) => setPagePuckJson(JSON.stringify(nextTree, null, 2))}
+                            viewports={PUCK_RESPONSIVE_VIEWPORTS}
+                          />
+                        </TenantThemeProvider>
+                      </div>
+                    ) : (
+                      <textarea
+                        rows={10}
+                        value={pagePuckJson}
+                        onChange={(e) => setPagePuckJson(e.target.value)}
+                        className="w-full px-3 py-2 rounded-md bg-surface border border-border text-fg font-mono text-[11px] outline-none focus:border-primary"
+                      />
+                    )}
                   </div>
 
                   <div className="flex justify-end gap-2">
@@ -658,27 +700,67 @@ export default function AdminPageBuilderPage() {
 
           {activeTab !== 'pages' && activeTab !== 'styles' && (
             <div className="magic-card p-4 space-y-3">
-              <div className="flex items-center justify-between border-b border-border pb-2">
+              <div className="flex items-center justify-between border-b border-border pb-2 gap-2 flex-wrap">
                 <div>
                   <h2 className="text-sm font-semibold text-fg">{t(jsonEditorMap[activeTab].title)}</h2>
                   <p className="text-[11px] text-fg-muted">{t(jsonEditorMap[activeTab].subtitle)}</p>
                 </div>
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => handleSaveExtractedGroup(activeTab)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-primary text-light font-medium hover:opacity-90 disabled:opacity-50"
-                >
-                  <FiSave className="w-3.5 h-3.5" />
-                  <span>{saving ? t('Saving...') : t('Save Section')}</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  {(activeTab === 'navbar' || activeTab === 'sidebar' || activeTab === 'footer' || activeTab === 'cards') && (
+                    <div className="inline-flex rounded border border-border p-0.5 bg-bg-subtle text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => setEditorMode('visual')}
+                        className={`px-2 py-0.5 rounded font-medium cursor-pointer ${editorMode === 'visual' ? 'bg-primary text-light' : 'text-fg-muted'}`}
+                      >
+                        {t('Visual')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditorMode('json')}
+                        className={`px-2 py-0.5 rounded font-medium cursor-pointer ${editorMode === 'json' ? 'bg-primary text-light' : 'text-fg-muted'}`}
+                      >
+                        {t('JSON')}
+                      </button>
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => handleSaveExtractedGroup(activeTab)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-primary text-light font-medium hover:opacity-90 disabled:opacity-50"
+                  >
+                    <FiSave className="w-3.5 h-3.5" />
+                    <span>{saving ? t('Saving...') : t('Save Section')}</span>
+                  </button>
+                </div>
               </div>
-              <textarea
-                rows={16}
-                value={jsonEditorMap[activeTab].value}
-                onChange={(e) => jsonEditorMap[activeTab].setter(e.target.value)}
-                className="w-full px-3 py-2 rounded-md bg-surface border border-border text-fg font-mono text-[11px] outline-none focus:border-primary"
-              />
+              {editorMode === 'visual' && (activeTab === 'navbar' || activeTab === 'sidebar' || activeTab === 'footer' || activeTab === 'cards') ? (
+                <div className="border border-border rounded-lg overflow-hidden h-[520px]">
+                  <TenantThemeProvider initialTheme={theme}>
+                    <CraftStudio
+                      key={`admin-group-${activeTab}`}
+                      config={getPuckConfigForSurface(activeTab)}
+                      data={(() => {
+                        try {
+                          return JSON.parse(jsonEditorMap[activeTab].value || '{}');
+                        } catch {
+                          return null;
+                        }
+                      })()}
+                      onChange={(nextTree) => jsonEditorMap[activeTab].setter(JSON.stringify(nextTree, null, 2))}
+                      viewports={PUCK_RESPONSIVE_VIEWPORTS}
+                    />
+                  </TenantThemeProvider>
+                </div>
+              ) : (
+                <textarea
+                  rows={16}
+                  value={jsonEditorMap[activeTab].value}
+                  onChange={(e) => jsonEditorMap[activeTab].setter(e.target.value)}
+                  className="w-full px-3 py-2 rounded-md bg-surface border border-border text-fg font-mono text-[11px] outline-none focus:border-primary"
+                />
+              )}
             </div>
           )}
         </>

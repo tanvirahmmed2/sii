@@ -5,7 +5,7 @@ import { toast } from 'react-hot-toast';
 import { useTenantWebsite } from 'src/component/helper/WebsiteContext';
 import { exportElementAsPdf, exportMultipleCardsAsPdf } from 'src/lib/export/documentExporter';
 import DocumentTemplateRenderer from 'src/component/templates/DocumentTemplateRenderer';
-import IdCardPuckStudio from 'src/component/templates/IdCardPuckStudio';
+import IdCardCraftStudio from 'src/component/templates/IdCardCraftStudio';
 import { FiSave, FiList, FiTrash2, FiSearch, FiRefreshCw, FiDownload, FiCheck, FiCreditCard, FiEdit3 } from 'react-icons/fi';
 import useTranslation from 'next-translate/useTranslation';
 
@@ -254,7 +254,7 @@ export default function AdminLearnerCardsPage() {
             <span>{__t('Learner ID Cards & Credential Designer')}</span>
           </h1>
           <p className="text-xs text-fg-subtle mt-0.5">
-            {__t('Issue official CR80 course learner cards, manage card status, customize Puck layout, and download print-ready PDFs.')}
+            {__t('Issue official CR80 course learner cards, manage card status, customize Craft.js layout, and download print-ready PDFs.')}
           </p>
         </div>
 
@@ -284,7 +284,7 @@ export default function AdminLearnerCardsPage() {
       </div>
 
       {activeTab === 'design' && activeTemplate ? (
-        <IdCardPuckStudio
+        <IdCardCraftStudio
           mode="staff"
           initialTemplate={activeTemplate}
           taskKey="learner_card"

@@ -217,6 +217,17 @@ export function normalizePuckData(raw: any): PuckDataShape {
     if (!parsed || typeof parsed !== 'object') {
         return emptyPuckData();
     }
+    // Preserve native Craft.js serialized node graphs (`{ ROOT: { type: { resolvedName }, nodes: [...] }, ... }`)
+    if (
+        parsed.ROOT &&
+        typeof parsed.ROOT === 'object' &&
+        parsed.ROOT.type &&
+        typeof parsed.ROOT.type === 'object' &&
+        typeof parsed.ROOT.type.resolvedName === 'string' &&
+        Array.isArray(parsed.ROOT.nodes)
+    ) {
+        return parsed as PuckDataShape;
+    }
     return {
         root: parsed.root && typeof parsed.root === 'object'
             ? { props: parsed.root.props || {} }

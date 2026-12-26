@@ -142,6 +142,14 @@ export interface CraftSerializedNode {
 
 export type CraftSerializedNodes = Record<string, CraftSerializedNode>;
 
+export type CraftBreakpoint = 'base' | 'tablet' | 'mobile';
+
+export interface ResponsiveStyleMap {
+  base: Record<string, string | number>;
+  tablet: Record<string, string | number>;
+  mobile: Record<string, string | number>;
+}
+
 export interface CraftContextBridgeValue {
   isEditing: boolean;
   metadata: Record<string, any>;

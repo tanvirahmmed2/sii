@@ -117,7 +117,7 @@ export function ThemedSidebarRenderer({
       : migrateLegacyZonesToSlots(DEFAULT_STARTER_SIDEBAR_DATA);
     const drawerBlock =
       (normalized.content || []).find(
-        (b: any) => b?.type === 'SidebarDrawerBlock' || b?.props?.position
+        (b: any) => b?.type === 'Sidebar' || b?.props?.position
       ) || normalized.content?.[0];
     position = drawerBlock?.props?.position === 'left' ? 'left' : 'right';
 

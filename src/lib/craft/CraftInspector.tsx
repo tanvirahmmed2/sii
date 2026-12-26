@@ -1,5 +1,5 @@
 'use client';
-import React from 'react';
+import React, { useState } from 'react';
 import { useEditor } from '@craftjs/core';
 import {
   FiAlignCenter,
@@ -8,10 +8,22 @@ import {
   FiArrowDown,
   FiArrowUp,
   FiCopy,
+  FiEye,
+  FiEyeOff,
+  FiMonitor,
   FiPlus,
+  FiRotateCcw,
+  FiSliders,
+  FiSmartphone,
+  FiTablet,
   FiTrash2,
 } from 'react-icons/fi';
-import { BlockField, Config } from './types';
+import { BlockField, Config, CraftBreakpoint } from './types';
+import {
+  getCascadedValue,
+  mergeResponsivePatch,
+  normalizeResponsiveStyles,
+} from './responsive';
 
 function renderFieldControl(opts: {
   name: string;
@@ -131,13 +143,7 @@ function renderFieldControl(opts: {
   if (field.type === 'custom' && typeof field.render === 'function') {
     return (
       <div key={name} className="space-y-1">
-        {field.render({
-          field,
-          name,
-          value,
-          onChange,
-          readOnly,
-        })}
+        {field.render({ field, name, value, onChange, readOnly })}
       </div>
     );
   }
@@ -191,18 +197,11 @@ function renderFieldControl(opts: {
 
         <div className="space-y-2">
           {items.map((item, idx) => {
-            const summary = field.getItemSummary
-              ? field.getItemSummary(item, idx)
-              : `Item #${idx + 1}`;
+            const summary = field.getItemSummary ? field.getItemSummary(item, idx) : `Item #${idx + 1}`;
             return (
-              <div
-                key={idx}
-                className="rounded-md border border-border bg-surface p-2 space-y-2"
-              >
+              <div key={idx} className="rounded-md border border-border bg-surface p-2 space-y-2">
                 <div className="flex items-center justify-between gap-2 pb-1 border-b border-border/60">
-                  <span className="text-[11px] font-semibold text-fg truncate">
-                    {summary}
-                  </span>
+                  <span className="text-[11px] font-semibold text-fg truncate">{summary}</span>
                   {!readOnly && (
                     <div className="flex items-center gap-1 shrink-0">
                       <button
@@ -250,9 +249,7 @@ function renderFieldControl(opts: {
                       value: item?.[fk],
                       readOnly,
                       onChange: (nextVal) => {
-                        const next = items.map((it, i) =>
-                          i === idx ? { ...(it || {}), [fk]: nextVal } : it
-                        );
+                        const next = items.map((it, i) => (i === idx ? { ...(it || {}), [fk]: nextVal } : it));
                         onChange(next);
                       },
                     })
@@ -269,13 +266,126 @@ function renderFieldControl(opts: {
   return null;
 }
 
+function RespInput({
+  label,
+  prop,
+  responsive,
+  breakpoint,
+  placeholder,
+  readOnly,
+  onPatch,
+}: {
+  label: string;
+  prop: string;
+  responsive: any;
+  breakpoint: CraftBreakpoint;
+  placeholder?: string;
+  readOnly?: boolean;
+  onPatch: (patch: Record<string, string | number | undefined>) => void;
+}) {
+  const { value, source } = getCascadedValue(responsive, breakpoint, prop);
+  const isLocal = source === breakpoint;
+  return (
+    <label className="block space-y-0.5">
+      <span className="flex items-center justify-between text-[10px] font-medium text-fg-muted">
+        <span>{label}</span>
+        {source && (
+          <span
+            className={`px-1 rounded text-[9px] font-mono ${
+              isLocal ? 'bg-primary-soft text-primary' : 'text-fg-subtle'
+            }`}
+          >
+            {isLocal ? breakpoint : `←${source}`}
+          </span>
+        )}
+      </span>
+      <input
+        type="text"
+        disabled={readOnly}
+        value={isLocal ? String(value ?? '') : ''}
+        placeholder={value !== undefined ? String(value) : placeholder || ''}
+        onChange={(e) => onPatch({ [prop]: e.target.value })}
+        className={`w-full px-2 py-1 rounded border bg-surface text-fg text-[11px] font-mono focus:outline-none focus:border-primary ${
+          isLocal ? 'border-primary-border' : 'border-border'
+        }`}
+      />
+    </label>
+  );
+}
+
+function RespSelect({
+  label,
+  prop,
+  options,
+  responsive,
+  breakpoint,
+  readOnly,
+  onPatch,
+}: {
+  label: string;
+  prop: string;
+  options: Array<{ label: string; value: string }>;
+  responsive: any;
+  breakpoint: CraftBreakpoint;
+  readOnly?: boolean;
+  onPatch: (patch: Record<string, string | number | undefined>) => void;
+}) {
+  const { value, source } = getCascadedValue(responsive, breakpoint, prop);
+  const isLocal = source === breakpoint;
+  return (
+    <label className="block space-y-0.5">
+      <span className="flex items-center justify-between text-[10px] font-medium text-fg-muted">
+        <span>{label}</span>
+        {source && (
+          <span
+            className={`px-1 rounded text-[9px] font-mono ${
+              isLocal ? 'bg-primary-soft text-primary' : 'text-fg-subtle'
+            }`}
+          >
+            {isLocal ? breakpoint : `←${source}`}
+          </span>
+        )}
+      </span>
+      <select
+        disabled={readOnly}
+        value={isLocal ? String(value ?? '') : ''}
+        onChange={(e) => onPatch({ [prop]: e.target.value })}
+        className={`w-full px-2 py-1 rounded border bg-surface text-fg text-[11px] focus:outline-none focus:border-primary ${
+          isLocal ? 'border-primary-border' : 'border-border'
+        }`}
+      >
+        <option value="">
+          {value !== undefined && !isLocal ? `Inherit (${value})` : 'Default'}
+        </option>
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 export function CraftInspector({
   config,
   readOnly = false,
+  activeBreakpoint = 'base',
+  onBreakpointChange,
 }: {
   config: Config;
   readOnly?: boolean;
+  activeBreakpoint?: CraftBreakpoint;
+  onBreakpointChange?: (bp: CraftBreakpoint) => void;
 }) {
+  const [inspectorTab, setInspectorTab] = useState<'content' | 'style'>('content');
+  const [localBp, setLocalBp] = useState<CraftBreakpoint>(activeBreakpoint);
+  const bp: CraftBreakpoint = onBreakpointChange ? activeBreakpoint : localBp;
+  const setBp = (next: CraftBreakpoint) => {
+    setLocalBp(next);
+    if (onBreakpointChange) onBreakpointChange(next);
+  };
+
   const { selected, actions, query } = useEditor((state, q) => {
     const [currentNodeId] = Array.from(state.events.selected || []);
     if (!currentNodeId || !state.nodes[currentNodeId]) return { selected: null };
@@ -305,7 +415,7 @@ export function CraftInspector({
     return (
       <div className="p-4 text-center text-xs text-fg-subtle space-y-2">
         <p className="font-medium text-fg-muted">No block selected</p>
-        <p>Click any block on the canvas or in the Layers tab to edit its properties.</p>
+        <p>Click any block on the canvas or in the Layers tab to edit content, responsive CSS, position, and z-index.</p>
       </div>
     );
   }
@@ -313,14 +423,34 @@ export function CraftInspector({
   let activeFields: Record<string, BlockField> = selected.fields || {};
   if (typeof selected.resolveFields === 'function') {
     try {
-      activeFields = selected.resolveFields(
-        { type: selected.componentName, props: selected.props },
-        { fields: selected.fields, appState: { data: {} } }
-      ) || activeFields;
+      activeFields =
+        selected.resolveFields(
+          { type: selected.componentName, props: selected.props },
+          { fields: selected.fields, appState: { data: {} } }
+        ) || activeFields;
     } catch {
-      // Fallback to static fields if resolveFields expects unavailable store data
+      // Fallback to static fields
     }
   }
+
+  const responsive = normalizeResponsiveStyles(selected.props.responsive);
+  const patchResponsive = (patch: Record<string, string | number | undefined>) => {
+    if (readOnly) return;
+    actions.setProp(selected.id, (props: Record<string, any>) => {
+      props.responsive = mergeResponsivePatch(props.responsive, bp, patch);
+    });
+  };
+  const resetBreakpoint = () => {
+    if (readOnly) return;
+    actions.setProp(selected.id, (props: Record<string, any>) => {
+      const cur = normalizeResponsiveStyles(props.responsive);
+      props.responsive = { ...cur, [bp]: {} };
+    });
+  };
+
+  const cascadedDisplay = getCascadedValue(responsive, bp, 'display').value;
+  const isHiddenAtBp = String(cascadedDisplay || '').toLowerCase() === 'none';
+  const currentZ = Number(getCascadedValue(responsive, bp, 'zIndex').value ?? 0);
 
   const handleMoveSibling = (delta: -1 | 1) => {
     if (!selected.parentId) return;
@@ -330,7 +460,7 @@ export function CraftInspector({
     try {
       actions.move(selected.id, selected.parentId, moveIdx);
     } catch {
-      // Ignore invalid drop target
+      // ignore invalid drop target
     }
   };
 
@@ -342,11 +472,10 @@ export function CraftInspector({
       if (!parsedComp) return;
       const compType = parsedComp.data.type;
       const clonedProps = JSON.parse(JSON.stringify(parsedComp.data.props || {}));
-      const newElement = React.createElement(compType, clonedProps);
-      const freshTree = query.parseReactElement(newElement).toNodeTree();
+      const freshTree = query.parseReactElement(React.createElement(compType, clonedProps)).toNodeTree();
       actions.addNodeTree(freshTree, selected.parentId, selected.index + 1);
     } catch {
-      // Silently ignore if node contains non-serializable props
+      // ignore non-serializable props
     }
   };
 
@@ -366,11 +495,18 @@ export function CraftInspector({
       if ('selfAlignClass' in props || 'selfAlignClass' in activeFields) props.selfAlignClass = selfCls;
       if ('justifyContent' in props || 'justifyContent' in activeFields) props.justifyContent = flexJustify;
     });
+    patchResponsive({ textAlign: align });
   };
 
   const fieldEntries = Object.entries(activeFields).filter(
     ([, fv]) => fv && typeof fv === 'object' && (fv as any).type !== 'slot'
   );
+
+  const bpMeta: Array<{ id: CraftBreakpoint; label: string; hint: string; icon: any }> = [
+    { id: 'base', label: 'Desktop', hint: 'Default', icon: FiMonitor },
+    { id: 'tablet', label: 'Tablet', hint: '≤1024px', icon: FiTablet },
+    { id: 'mobile', label: 'Mobile', hint: '≤640px', icon: FiSmartphone },
+  ];
 
   return (
     <div className="flex flex-col h-full min-h-0">
@@ -421,6 +557,18 @@ export function CraftInspector({
               >
                 <FiCopy className="w-3 h-3" />
               </button>
+              <button
+                type="button"
+                onClick={() => patchResponsive({ display: isHiddenAtBp ? '' : 'none' })}
+                className={`p-1 rounded border cursor-pointer ${
+                  isHiddenAtBp
+                    ? 'border-secondary bg-secondary-soft text-secondary'
+                    : 'border-border bg-surface text-fg-muted hover:text-fg'
+                }`}
+                title={isHiddenAtBp ? `Show on ${bp}` : `Hide on ${bp}`}
+              >
+                {isHiddenAtBp ? <FiEyeOff className="w-3 h-3" /> : <FiEye className="w-3 h-3" />}
+              </button>
             </div>
             <div className="flex items-center gap-1">
               <button
@@ -450,27 +598,292 @@ export function CraftInspector({
             </div>
           </div>
         )}
+
+        {/* Content / Style & Responsive Tab Switch */}
+        <div className="flex border border-border rounded-md bg-surface p-0.5 text-[11px]">
+          <button
+            type="button"
+            onClick={() => setInspectorTab('content')}
+            className={`flex-1 py-1 rounded font-semibold cursor-pointer transition-colors ${
+              inspectorTab === 'content' ? 'bg-primary text-light' : 'text-fg-muted hover:text-fg'
+            }`}
+          >
+            Content
+          </button>
+          <button
+            type="button"
+            onClick={() => setInspectorTab('style')}
+            className={`flex-1 py-1 rounded font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+              inspectorTab === 'style' ? 'bg-primary text-light' : 'text-fg-muted hover:text-fg'
+            }`}
+          >
+            <FiSliders className="w-3 h-3" />
+            <span>Responsive CSS</span>
+          </button>
+        </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-3 space-y-3">
-        {fieldEntries.length === 0 ? (
-          <p className="text-[11px] text-fg-subtle italic">No editable fields for this block.</p>
-        ) : (
-          fieldEntries.map(([key, field]) =>
-            renderFieldControl({
-              name: key,
-              field,
-              value: selected.props[key],
-              readOnly,
-              onChange: (nextVal) => {
-                actions.setProp(selected.id, (props: Record<string, any>) => {
-                  props[key] = nextVal;
-                });
-              },
-            })
-          )
-        )}
-      </div>
+      {inspectorTab === 'content' ? (
+        <div className="flex-1 overflow-y-auto p-3 space-y-3">
+          {fieldEntries.length === 0 ? (
+            <p className="text-[11px] text-fg-subtle italic">No content fields for this block.</p>
+          ) : (
+            fieldEntries.map(([key, field]) =>
+              renderFieldControl({
+                name: key,
+                field,
+                value: selected.props[key],
+                readOnly,
+                onChange: (nextVal) => {
+                  actions.setProp(selected.id, (props: Record<string, any>) => {
+                    props[key] = nextVal;
+                  });
+                },
+              })
+            )
+          )}
+        </div>
+      ) : (
+        <div className="flex-1 overflow-y-auto p-3 space-y-3 text-xs">
+          {/* Breakpoint Selector */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-fg-subtle">
+                Breakpoint Override
+              </span>
+              {!readOnly && Object.keys(responsive[bp]).length > 0 && (
+                <button
+                  type="button"
+                  onClick={resetBreakpoint}
+                  className="inline-flex items-center gap-1 text-[10px] text-primary hover:underline cursor-pointer"
+                >
+                  <FiRotateCcw className="w-2.5 h-2.5" /> Reset {bp}
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-3 gap-1">
+              {bpMeta.map((item) => {
+                const Icon = item.icon;
+                const active = bp === item.id;
+                const overrideCount = Object.keys(responsive[item.id]).length;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setBp(item.id)}
+                    className={`relative px-1.5 py-1.5 rounded border text-center cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-primary text-light border-primary'
+                        : 'bg-surface text-fg-muted border-border hover:text-fg'
+                    }`}
+                    title={item.hint}
+                  >
+                    <div className="flex items-center justify-center gap-1 text-[10px] font-semibold">
+                      <Icon className="w-3 h-3" />
+                      <span>{item.label}</span>
+                    </div>
+                    <div className={`text-[9px] ${active ? 'text-light/80' : 'text-fg-subtle'}`}>
+                      {overrideCount > 0 ? `${overrideCount} set` : item.hint}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Visibility & Display */}
+          <div className="rounded-lg border border-border bg-bg-subtle p-2.5 space-y-2">
+            <span className="block text-[10px] font-bold uppercase tracking-wider text-fg-muted">
+              Display & Visibility
+            </span>
+            <div className="grid grid-cols-2 gap-2">
+              <RespSelect
+                label="Display"
+                prop="display"
+                responsive={responsive}
+                breakpoint={bp}
+                readOnly={readOnly}
+                onPatch={patchResponsive}
+                options={[
+                  { label: 'Block', value: 'block' },
+                  { label: 'Flex', value: 'flex' },
+                  { label: 'Inline Flex', value: 'inline-flex' },
+                  { label: 'Grid', value: 'grid' },
+                  { label: 'Inline Block', value: 'inline-block' },
+                  { label: 'Hidden (none)', value: 'none' },
+                ]}
+              />
+              <RespSelect
+                label="Overflow"
+                prop="overflow"
+                responsive={responsive}
+                breakpoint={bp}
+                readOnly={readOnly}
+                onPatch={patchResponsive}
+                options={[
+                  { label: 'Visible', value: 'visible' },
+                  { label: 'Hidden', value: 'hidden' },
+                  { label: 'Auto', value: 'auto' },
+                  { label: 'Scroll', value: 'scroll' },
+                ]}
+              />
+              <RespSelect
+                label="Flex Dir"
+                prop="flexDirection"
+                responsive={responsive}
+                breakpoint={bp}
+                readOnly={readOnly}
+                onPatch={patchResponsive}
+                options={[
+                  { label: 'Row', value: 'row' },
+                  { label: 'Column', value: 'column' },
+                  { label: 'Row Reverse', value: 'row-reverse' },
+                  { label: 'Col Reverse', value: 'column-reverse' },
+                ]}
+              />
+              <RespSelect
+                label="Flex Wrap"
+                prop="flexWrap"
+                responsive={responsive}
+                breakpoint={bp}
+                readOnly={readOnly}
+                onPatch={patchResponsive}
+                options={[
+                  { label: 'No Wrap', value: 'nowrap' },
+                  { label: 'Wrap', value: 'wrap' },
+                ]}
+              />
+              <RespSelect
+                label="Justify"
+                prop="justifyContent"
+                responsive={responsive}
+                breakpoint={bp}
+                readOnly={readOnly}
+                onPatch={patchResponsive}
+                options={[
+                  { label: 'Start', value: 'flex-start' },
+                  { label: 'Center', value: 'center' },
+                  { label: 'End', value: 'flex-end' },
+                  { label: 'Between', value: 'space-between' },
+                  { label: 'Around', value: 'space-around' },
+                ]}
+              />
+              <RespSelect
+                label="Align Items"
+                prop="alignItems"
+                responsive={responsive}
+                breakpoint={bp}
+                readOnly={readOnly}
+                onPatch={patchResponsive}
+                options={[
+                  { label: 'Stretch', value: 'stretch' },
+                  { label: 'Start', value: 'flex-start' },
+                  { label: 'Center', value: 'center' },
+                  { label: 'End', value: 'flex-end' },
+                ]}
+              />
+              <RespInput label="Gap" prop="gap" placeholder="12px" responsive={responsive} breakpoint={bp} readOnly={readOnly} onPatch={patchResponsive} />
+              <RespInput label="Grid Cols" prop="gridTemplateColumns" placeholder="1fr 1fr" responsive={responsive} breakpoint={bp} readOnly={readOnly} onPatch={patchResponsive} />
+            </div>
+          </div>
+
+          {/* Position & Layer (z-index) */}
+          <div className="rounded-lg border border-border bg-bg-subtle p-2.5 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-fg-muted">
+                Position & Layer (z-index)
+              </span>
+              {!readOnly && (
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => patchResponsive({ zIndex: currentZ + 1 })}
+                    className="px-1.5 py-0.5 rounded border border-border bg-surface text-[9px] font-semibold hover:bg-surface-hover cursor-pointer"
+                    title="Bring forward"
+                  >
+                    Z+
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => patchResponsive({ zIndex: Math.max(0, currentZ - 1) })}
+                    className="px-1.5 py-0.5 rounded border border-border bg-surface text-[9px] font-semibold hover:bg-surface-hover cursor-pointer"
+                    title="Send backward"
+                  >
+                    Z-
+                  </button>
+                </div>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <RespSelect
+                label="Position"
+                prop="position"
+                responsive={responsive}
+                breakpoint={bp}
+                readOnly={readOnly}
+                onPatch={patchResponsive}
+                options={[
+                  { label: 'Static', value: 'static' },
+                  { label: 'Relative', value: 'relative' },
+                  { label: 'Absolute', value: 'absolute' },
+                  { label: 'Fixed', value: 'fixed' },
+                  { label: 'Sticky', value: 'sticky' },
+                ]}
+              />
+              <RespInput label="Z-Index" prop="zIndex" placeholder="0" responsive={responsive} breakpoint={bp} readOnly={readOnly} onPatch={patchResponsive} />
+              <RespInput label="Top" prop="top" placeholder="auto" responsive={responsive} breakpoint={bp} readOnly={readOnly} onPatch={patchResponsive} />
+              <RespInput label="Right" prop="right" placeholder="auto" responsive={responsive} breakpoint={bp} readOnly={readOnly} onPatch={patchResponsive} />
+              <RespInput label="Bottom" prop="bottom" placeholder="auto" responsive={responsive} breakpoint={bp} readOnly={readOnly} onPatch={patchResponsive} />
+              <RespInput label="Left" prop="left" placeholder="auto" responsive={responsive} breakpoint={bp} readOnly={readOnly} onPatch={patchResponsive} />
+            </div>
+          </div>
+
+          {/* Sizing & Spacing */}
+          <div className="rounded-lg border border-border bg-bg-subtle p-2.5 space-y-2">
+            <span className="block text-[10px] font-bold uppercase tracking-wider text-fg-muted">
+              Sizing & Spacing
+            </span>
+            <div className="grid grid-cols-2 gap-2">
+              <RespInput label="Width" prop="width" placeholder="100%" responsive={responsive} breakpoint={bp} readOnly={readOnly} onPatch={patchResponsive} />
+              <RespInput label="Max Width" prop="maxWidth" placeholder="1280px" responsive={responsive} breakpoint={bp} readOnly={readOnly} onPatch={patchResponsive} />
+              <RespInput label="Height" prop="height" placeholder="auto" responsive={responsive} breakpoint={bp} readOnly={readOnly} onPatch={patchResponsive} />
+              <RespInput label="Min Height" prop="minHeight" placeholder="auto" responsive={responsive} breakpoint={bp} readOnly={readOnly} onPatch={patchResponsive} />
+              <RespInput label="Padding" prop="padding" placeholder="0px" responsive={responsive} breakpoint={bp} readOnly={readOnly} onPatch={patchResponsive} />
+              <RespInput label="Margin" prop="margin" placeholder="0px" responsive={responsive} breakpoint={bp} readOnly={readOnly} onPatch={patchResponsive} />
+            </div>
+          </div>
+
+          {/* Typography & Appearance */}
+          <div className="rounded-lg border border-border bg-bg-subtle p-2.5 space-y-2">
+            <span className="block text-[10px] font-bold uppercase tracking-wider text-fg-muted">
+              Typography & Appearance
+            </span>
+            <div className="grid grid-cols-2 gap-2">
+              <RespSelect
+                label="Text Align"
+                prop="textAlign"
+                responsive={responsive}
+                breakpoint={bp}
+                readOnly={readOnly}
+                onPatch={patchResponsive}
+                options={[
+                  { label: 'Left', value: 'left' },
+                  { label: 'Center', value: 'center' },
+                  { label: 'Right', value: 'right' },
+                  { label: 'Justify', value: 'justify' },
+                ]}
+              />
+              <RespInput label="Font Size" prop="fontSize" placeholder="16px" responsive={responsive} breakpoint={bp} readOnly={readOnly} onPatch={patchResponsive} />
+              <RespInput label="Font Weight" prop="fontWeight" placeholder="400" responsive={responsive} breakpoint={bp} readOnly={readOnly} onPatch={patchResponsive} />
+              <RespInput label="Line Height" prop="lineHeight" placeholder="1.5" responsive={responsive} breakpoint={bp} readOnly={readOnly} onPatch={patchResponsive} />
+              <RespInput label="Color" prop="color" placeholder="#0f172a" responsive={responsive} breakpoint={bp} readOnly={readOnly} onPatch={patchResponsive} />
+              <RespInput label="Background" prop="backgroundColor" placeholder="transparent" responsive={responsive} breakpoint={bp} readOnly={readOnly} onPatch={patchResponsive} />
+              <RespInput label="Radius" prop="borderRadius" placeholder="8px" responsive={responsive} breakpoint={bp} readOnly={readOnly} onPatch={patchResponsive} />
+              <RespInput label="Opacity" prop="opacity" placeholder="1" responsive={responsive} breakpoint={bp} readOnly={readOnly} onPatch={patchResponsive} />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

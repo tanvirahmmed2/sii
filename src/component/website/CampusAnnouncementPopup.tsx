@@ -3,10 +3,15 @@
 import React, { useContext, useEffect, useState } from 'react';
 import { FiChevronLeft, FiChevronRight, FiX } from 'react-icons/fi';
 import { TenantWebsiteContext } from 'src/component/helper/WebsiteContext';
+import { useTenantTheme } from 'src/component/themes/TenantThemeContext';
 import { sanitizeSafeUrl } from 'src/lib/themes/validation';
 
 export default function CampusAnnouncementPopup() {
   const { website, getApiEndpoint } = useContext<any>(TenantWebsiteContext);
+  const { activeTheme } = useTenantTheme();
+  const themeAnnouncement = (activeTheme?.announcement_card && typeof activeTheme.announcement_card === 'object'
+    ? activeTheme.announcement_card
+    : {}) as Record<string, any>;
   const [announcements, setAnnouncements] = useState<any[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [dismissed, setDismissed] = useState(true);
@@ -58,7 +63,10 @@ export default function CampusAnnouncementPopup() {
   const active = announcements[currentIndex] || announcements[0];
   if (!active) return null;
 
-  const styleCfg = (active.style_config && typeof active.style_config === 'object' ? active.style_config : {}) as Record<string, any>;
+  const styleCfg = {
+    ...themeAnnouncement,
+    ...(active.style_config && typeof active.style_config === 'object' ? active.style_config : {}),
+  } as Record<string, any>;
   const showTitle = active.show_title !== false;
   const showDescription = active.show_description !== false;
   const hasImage = Boolean(active.image);
@@ -71,6 +79,7 @@ export default function CampusAnnouncementPopup() {
   const accentColor = styleCfg.accentColor || 'var(--primary, #2457E8)';
   const borderRadius = styleCfg.borderRadius || '14px';
   const maxWidth = styleCfg.maxWidth || '520px';
+  const showCloseButton = styleCfg.showCloseButton !== false;
 
   return (
     <div
@@ -88,14 +97,16 @@ export default function CampusAnnouncementPopup() {
           borderRadius,
         }}
       >
-        <button
-          type="button"
-          onClick={handleClose}
-          aria-label="Close announcement"
-          className="absolute top-2.5 right-2.5 z-10 inline-flex items-center justify-center w-8 h-8 rounded-full bg-surface/90 text-fg border border-border hover:bg-surface transition-colors"
-        >
-          <FiX className="w-4 h-4" />
-        </button>
+        {showCloseButton && (
+          <button
+            type="button"
+            onClick={handleClose}
+            aria-label="Close announcement"
+            className="absolute top-2.5 right-2.5 z-10 inline-flex items-center justify-center w-8 h-8 rounded-full bg-surface/90 text-fg border border-border hover:bg-surface transition-colors"
+          >
+            <FiX className="w-4 h-4" />
+          </button>
+        )}
 
         {safeImage && (
           <div className={isImageOnly ? 'w-full' : 'w-full max-h-[320px] overflow-hidden bg-surface-muted'}>

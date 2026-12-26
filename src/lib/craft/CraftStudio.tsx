@@ -13,7 +13,7 @@ import {
   FiSmartphone,
   FiTablet,
 } from 'react-icons/fi';
-import { Config, CraftSerializedNodes, Viewports } from './types';
+import { Config, CraftBreakpoint, CraftSerializedNodes, Viewports } from './types';
 import { ensureCraftSerializedJson, parseCraftSerializedOutput } from './converter';
 import { CraftMetaProvider, getCraftResolverForConfig } from './craftAdapter';
 import { CraftInspector } from './CraftInspector';
@@ -283,6 +283,7 @@ export function CraftStudio({
   const initialJson = useMemo(() => ensureCraftSerializedJson(data, config), [data, config]);
   const [leftTab, setLeftTab] = useState<'blocks' | 'layers' | 'extra'>('blocks');
   const [activeViewportIdx, setActiveViewportIdx] = useState(defaultViewportIndex);
+  const [activeBreakpoint, setActiveBreakpoint] = useState<CraftBreakpoint>('base');
   const changeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const activeVp = viewports?.[activeViewportIdx];
@@ -290,10 +291,40 @@ export function CraftStudio({
     ? typeof activeVp.width === 'number'
       ? `${activeVp.width}px`
       : activeVp.width
-    : '100%';
+    : activeBreakpoint === 'mobile'
+      ? '390px'
+      : activeBreakpoint === 'tablet'
+        ? '768px'
+        : '100%';
+
+  const handleViewportChange = (idx: number) => {
+    setActiveViewportIdx(idx);
+    const vp = viewports?.[idx];
+    const wNum = typeof vp?.width === 'number' ? vp.width : 9999;
+    if (wNum <= 640) setActiveBreakpoint('mobile');
+    else if (wNum <= 1024) setActiveBreakpoint('tablet');
+    else setActiveBreakpoint('base');
+  };
+
+  const handleBreakpointChange = (bp: CraftBreakpoint) => {
+    setActiveBreakpoint(bp);
+    if (!viewports || viewports.length === 0) return;
+    const matchIdx = viewports.findIndex((vp) => {
+      const wNum = typeof vp.width === 'number' ? vp.width : 9999;
+      if (bp === 'mobile') return wNum <= 640;
+      if (bp === 'tablet') return wNum > 640 && wNum <= 1024;
+      return wNum > 1024;
+    });
+    if (matchIdx >= 0) setActiveViewportIdx(matchIdx);
+  };
 
   return (
-    <CraftMetaProvider isEditing={!readOnly} metadata={metadata} config={config}>
+    <CraftMetaProvider
+      isEditing={!readOnly}
+      metadata={metadata}
+      config={config}
+      activeBreakpoint={activeBreakpoint}
+    >
       <Editor
         enabled={!readOnly}
         resolver={resolver}
@@ -313,7 +344,7 @@ export function CraftStudio({
           <CraftStudioToolbar
             viewports={viewports}
             activeViewportIdx={activeViewportIdx}
-            setActiveViewportIdx={setActiveViewportIdx}
+            setActiveViewportIdx={handleViewportChange}
             onSave={onSave}
             saving={saving}
             saveLabel={saveLabel}
@@ -387,7 +418,12 @@ export function CraftStudio({
             <aside className="lg:col-span-3 border-l border-border bg-surface flex flex-col min-h-[260px] max-h-[calc(100vh-8rem)] overflow-hidden">
               {extraRightPanel}
               <div className="flex-1 min-h-0 overflow-hidden">
-                <CraftInspector config={config} readOnly={readOnly} />
+                <CraftInspector
+                  config={config}
+                  readOnly={readOnly}
+                  activeBreakpoint={activeBreakpoint}
+                  onBreakpointChange={handleBreakpointChange}
+                />
               </div>
             </aside>
           </div>

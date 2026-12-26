@@ -3,6 +3,7 @@ import React from 'react';
 import { useTenantTheme } from './TenantThemeContext';
 import { PuckPageRenderer } from './ThemeRenderer';
 import { ThemePageRecord } from 'src/lib/themes/types';
+import { hasLayoutContent } from 'src/lib/craft/converter';
 import useTranslation from 'next-translate/useTranslation';
 
 export default function TenantThemedHomePage({
@@ -19,7 +20,7 @@ export default function TenantThemedHomePage({
 
     const activeHomepage = initialHomepage || (hasCustomTheme ? homepage : null);
 
-    if (activeHomepage && Array.isArray(activeHomepage.puck_data?.content)) {
+    if (activeHomepage && hasLayoutContent(activeHomepage.puck_data)) {
         return <PuckPageRenderer data={activeHomepage.puck_data} initialDataMap={initialDataMap} />;
     }
 

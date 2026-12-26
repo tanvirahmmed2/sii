@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@craftjs/core": "^0.2.12",
-    "@puckeditor/core": "^0.24.2",
+    "@craftjs/layers": "^0.2.7",
     "@socket.io/redis-adapter": "^8.3.0",
     "@tiptap/pm": "^3.27.4",
     "@tiptap/react": "^3.27.4",
@@ -35,6 +35,7 @@
     "slugify": "^1.6.9",
     "socket.io": "^4.8.4",
     "socket.io-client": "^4.8.4",
+    "styled-components": "^6.7.0",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {

@@ -3,7 +3,6 @@ import React from 'react';
 import Link from 'next/link';
 import {
     BiCheckCircle,
-    BiXCircle,
     BiStar,
     BiUser,
     BiGroup,
@@ -24,10 +23,12 @@ import {
     formatPackageStorage,
     isUnlimitedLimit,
 } from 'src/lib/packages/formatPackage';
+import { getPackageMonthlyRate } from 'src/lib/paystation/currencies';
 
 export default function Package({
     pkg,
     price,
+    postTrialPrice,
     billingCycle = 'MONTHLY',
     currency = 'USD',
     isWishlisted = false,
@@ -51,12 +52,25 @@ export default function Package({
         AUD: 'A$',
         CAD: 'C$',
     };
-    const symbol = currencySymbols[String(currency).toUpperCase()] || '$';
-    const isTrial = Boolean(pkg.is_trial) || Number(pkg.bdt_per_month ?? 0) === 0;
+    const upperCurrency = String(currency).toUpperCase();
+    const symbol = currencySymbols[upperCurrency] || '$';
     const trialDays = Number(pkg.trial_days || 14);
-    const isYearly = !isTrial && String(billingCycle).toUpperCase() === 'YEARLY';
+    const hasTrial = Boolean(pkg.is_trial) || Boolean(pkg.has_trial) || Number(pkg.trial_days || 0) > 0;
+    const isYearly = String(billingCycle).toUpperCase() === 'YEARLY';
     const isPopular = Boolean(pkg.is_popular ?? pkg.popular);
-    const trialBlocked = isTrial && Boolean(trialUsed);
+    const trialBlocked = Boolean(pkg.is_trial) && Boolean(trialUsed);
+
+    const computedMonthlyRate =
+        Number.isFinite(Number(postTrialPrice)) && Number(postTrialPrice) > 0
+            ? Number(postTrialPrice)
+            : Number(getPackageMonthlyRate(pkg, upperCurrency) || 0);
+    const displayPrice =
+        Number.isFinite(Number(price)) && Number(price) > 0
+            ? Number(price)
+            : isYearly
+              ? computedMonthlyRate * 12
+              : computedMonthlyRate;
+    const isPureFreeTrial = hasTrial && computedMonthlyRate <= 0;
 
     const maxStudents = pkg.max_students ?? pkg.maxStudents;
     const maxTeachers = pkg.max_teachers ?? pkg.maxTeachers;
@@ -71,50 +85,12 @@ export default function Package({
     const gracePeriod = Number(pkg.grace_period ?? pkg.gracePeriod ?? 0);
     const storageDisplay = formatPackageStorage(maxStorageMb);
 
-    const controlModulesCount = Array.isArray(pkg.control_modules) ? pkg.control_modules.length : 0;
-
-    const capabilityChecklist: Array<{ label: string; enabled: boolean }> = [
-        { label: 'Custom Domain Support', enabled: Boolean(pkg.is_available_custom_domain) },
-        { label: 'Payment Gateway Integration', enabled: pkg.is_payment_gateway_allowed !== false },
-        { label: 'Zoom Live Classes', enabled: pkg.has_zoom_module !== false && pkg.is_available_teacher_panel !== false },
-        { label: 'Visual Theme Builder', enabled: pkg.has_theme_builder !== false },
-        { label: 'Hostel, Exam & Library Modules', enabled: (pkg.has_hostel_module !== false) || (pkg.has_exam_module !== false) || (pkg.has_library_module !== false) },
-        { label: 'Course & LMS Portal', enabled: Boolean(pkg.is_course_allowed) },
-        { label: 'SMS Broadcasts & Alerts', enabled: smsAllowed },
-    ];
-
-    const customFeatures: string[] = Array.from(
-        new Set<string>(
-            [
-                ...(Array.isArray(pkg.package_features)
-                    ? pkg.package_features
-                          .filter((f: any) => f && f.is_active !== false && String(f.title || '').trim())
-                          .map((f: any) => String(f.title).trim())
-                    : []),
-                ...(Array.isArray(pkg.features)
-                    ? pkg.features
-                          .map((f: any) => (typeof f === 'string' ? f : f?.title || f?.name || ''))
-                          .filter((s: string) => s.trim().length > 0)
-                    : []),
-            ]
-        )
-    );
-
-    const panelBadges = [
-        { label: 'Admin', on: pkg.is_available_admin_panel !== false },
-        { label: 'Teacher', on: pkg.is_available_teacher_panel !== false },
-        { label: 'Student', on: pkg.is_available_student_panel !== false },
-        { label: 'Officer', on: pkg.is_available_officer_panel !== false },
-        { label: 'Applicant', on: pkg.is_available_applicant_panel !== false },
-        { label: 'Learner', on: pkg.is_available_learner_panel !== false },
-    ].filter((p) => p.on);
-
     const summaryText = pkg.tagline || pkg.short_description || pkg.description || '';
     const highlighted = isCurrentPlan || isSelected || isWishlisted || isPopular;
 
     return (
         <div
-            className={`relative h-full rounded-xl p-5 sm:p-6 flex flex-col justify-between transition-colors select-text bg-surface text-fg min-w-0 ${
+            className={`relative h-full rounded-xl p-5 sm:p-6 flex flex-col justify-between transition-colors select-text bg-surface text-fg min-w-0 overflow-hidden ${
                 highlighted
                     ? 'border-2 border-primary z-10'
                     : 'border border-border hover:border-border-hover'
@@ -130,13 +106,13 @@ export default function Package({
                     <BiSolidHeart className="text-xs" />
                     <span>{t('In Your Wishlist')}</span>
                 </div>
-            ) : isTrial ? (
-                <div className="magic-pill bg-secondary text-light border-secondary absolute -top-3 left-1/2 -translate-x-1/2 text-[10px] font-semibold uppercase tracking-wider z-20 whitespace-nowrap">
+            ) : hasTrial ? (
+                <div className="magic-pill bg-secondary text-light border-secondary absolute top-3 left-3 text-[10px] font-semibold uppercase tracking-wider z-20 whitespace-nowrap">
                     <BiTime className="text-xs" />
                     <span>{t('{{days}}-Day Free Trial', { days: trialDays })}</span>
                 </div>
             ) : isPopular ? (
-                <div className="magic-pill bg-primary text-light border-primary absolute -top-3 left-1/2 -translate-x-1/2 text-[10px] font-semibold uppercase tracking-wider z-20 whitespace-nowrap">
+                <div className="magic-pill bg-primary text-light border-primary absolute top-3 left-3 text-[10px] font-semibold uppercase tracking-wider z-20 whitespace-nowrap">
                     <BiStar className="text-xs fill-current" />
                     <span>{t('Most Popular')}</span>
                 </div>
@@ -167,11 +143,11 @@ export default function Package({
                 </button>
             )}
 
-            <div className="space-y-4">
+            <div className={`space-y-4 ${hasTrial || isPopular ? 'pt-7' : ''}`}>
                 {/* Header */}
                 <div className={mode === 'marketing' && !trialBlocked ? 'pr-10' : ''}>
                     <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <h3 className="text-lg sm:text-xl font-semibold text-fg tracking-tight">
+                        <h3 className="text-lg sm:text-xl font-semibold text-fg tracking-tight break-words">
                             {pkg.name}
                         </h3>
                         {gracePeriod > 0 && (
@@ -189,30 +165,54 @@ export default function Package({
                     )}
                 </div>
 
-                {/* Price */}
-                <div className="pt-3 border-t border-border">
-                    <div className="flex items-baseline gap-1.5 flex-wrap">
-                        <span className="text-3xl font-semibold text-fg font-mono tracking-tight tabular-nums">
-                            {isTrial ? t('Free') : `${symbol}${Number(price).toLocaleString()}`}
-                        </span>
-                        <span className="text-xs text-fg-muted font-medium">
-                            {isTrial
-                                ? `/ ${trialDays} ${t('days')}`
-                                : isYearly
-                                  ? t('/year')
-                                  : t('/month')}
-                        </span>
-                    </div>
-                    <p className="text-[11px] text-fg-subtle mt-1">
-                        {isTrial
-                            ? t('One-time starter trial period. Upgrade to any paid plan afterward.')
-                            : isYearly
-                              ? t('Billed annually with full feature access')
-                              : t('Billed monthly, cancel anytime')}
-                    </p>
+                {/* Pricing & Trial Post-Trial Transparency */}
+                <div className="pt-3 border-t border-border space-y-1.5">
+                    {hasTrial ? (
+                        <>
+                            <div className="flex items-baseline gap-1.5 flex-wrap">
+                                <span className="text-3xl font-semibold text-fg font-mono tracking-tight tabular-nums">
+                                    {t('Free')}
+                                </span>
+                                <span className="text-xs text-fg-muted font-medium">
+                                    / {trialDays} {t('days')}
+                                </span>
+                            </div>
+                            <p className="text-xs font-semibold text-primary leading-snug">
+                                {isPureFreeTrial
+                                    ? t('One-time {{days}}-day free trial. Upgrade to any paid plan afterward.', { days: trialDays })
+                                    : isYearly
+                                      ? t('Then {{symbol}}{{price}} / year after {{days}}-day trial', {
+                                            symbol,
+                                            price: displayPrice.toLocaleString(),
+                                            days: trialDays,
+                                        })
+                                      : t('Then {{symbol}}{{price}} / month after {{days}}-day trial', {
+                                            symbol,
+                                            price: computedMonthlyRate.toLocaleString(),
+                                            days: trialDays,
+                                        })}
+                            </p>
+                        </>
+                    ) : (
+                        <>
+                            <div className="flex items-baseline gap-1.5 flex-wrap">
+                                <span className="text-3xl font-semibold text-fg font-mono tracking-tight tabular-nums">
+                                    {`${symbol}${displayPrice.toLocaleString()}`}
+                                </span>
+                                <span className="text-xs text-fg-muted font-medium">
+                                    {isYearly ? t('/year') : t('/month')}
+                                </span>
+                            </div>
+                            <p className="text-[11px] text-fg-subtle">
+                                {isYearly
+                                    ? t('Billed annually with full plan access')
+                                    : t('Billed monthly, cancel anytime')}
+                            </p>
+                        </>
+                    )}
                 </div>
 
-                {/* Core Quotas Grid */}
+                {/* Core Quotas Grid (No Modules Checklist) */}
                 <div className="grid grid-cols-2 gap-2 text-[11px] sm:text-xs">
                     <div className="flex items-center gap-2 p-2 rounded-md bg-surface-muted border border-border min-w-0">
                         <BiMessageDetail className="text-sm text-primary shrink-0" />
@@ -279,13 +279,11 @@ export default function Package({
                     <div className="flex items-center gap-2 p-2 rounded-md bg-surface-muted border border-border min-w-0">
                         <BiBookOpen className="text-sm text-secondary shrink-0" />
                         <div className="min-w-0">
-                            <span className="block text-[10px] text-fg-subtle uppercase">{t('Courses / Modules')}</span>
+                            <span className="block text-[10px] text-fg-subtle uppercase">{t('Courses')}</span>
                             <span className="font-medium text-fg block truncate tabular-nums">
                                 {pkg.is_course_allowed
-                                    ? `${formatPackageLimitCount(maxCourses, t('Courses'))}${controlModulesCount > 0 ? ` · ${controlModulesCount}m` : ''}`
-                                    : controlModulesCount > 0
-                                      ? `${controlModulesCount} ${t('Modules')}`
-                                      : t('Core Modules')}
+                                    ? formatPackageLimitCount(maxCourses)
+                                    : t('Not Included')}
                             </span>
                         </div>
                     </div>
@@ -301,47 +299,6 @@ export default function Package({
                             </span>
                         </div>
                     </div>
-                </div>
-
-                {/* Portals Included */}
-                {panelBadges.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
-                        {panelBadges.map((p) => (
-                            <span key={p.label} className="magic-pill magic-pill-primary text-[10px]">
-                                {t(p.label)}
-                            </span>
-                        ))}
-                    </div>
-                )}
-
-                {/* Feature Checklist */}
-                <div className="border-t border-border pt-3.5 space-y-2">
-                    <span className="text-[11px] font-semibold text-fg-muted uppercase tracking-wider block">
-                        {t('Included Capabilities & Features')}
-                    </span>
-                    <ul className="space-y-1.5 text-xs">
-                        {capabilityChecklist.map((item) => (
-                            <li
-                                key={item.label}
-                                className={`flex items-start gap-2 leading-snug ${
-                                    item.enabled ? 'text-fg' : 'text-fg-subtle line-through'
-                                }`}
-                            >
-                                {item.enabled ? (
-                                    <BiCheckCircle className="text-base text-primary shrink-0 mt-0.5" />
-                                ) : (
-                                    <BiXCircle className="text-base text-fg-subtle shrink-0 mt-0.5" />
-                                )}
-                                <span>{t(item.label)}</span>
-                            </li>
-                        ))}
-                        {customFeatures.map((feat, fidx) => (
-                            <li key={`cf-${fidx}`} className="flex items-start gap-2 leading-snug text-fg-muted">
-                                <BiCheckCircle className="text-base text-secondary shrink-0 mt-0.5" />
-                                <span>{feat}</span>
-                            </li>
-                        ))}
-                    </ul>
                 </div>
             </div>
 
@@ -383,7 +340,7 @@ export default function Package({
                         }}
                         disabled={wishlistLoading}
                         className={`w-full text-xs cursor-pointer ${
-                            isPopular || isTrial ? 'magic-btn-primary' : 'magic-btn-secondary'
+                            isPopular || hasTrial ? 'magic-btn-primary' : 'magic-btn-secondary'
                         }`}
                     >
                         {wishlistLoading ? (
@@ -391,7 +348,7 @@ export default function Package({
                         ) : (
                             <>
                                 <BiHeart className="text-base" />
-                                <span>{isTrial ? t('Start Free Trial') : pkg.cta ? t(pkg.cta) : t('Select Plan')}</span>
+                                <span>{hasTrial ? t('Start Free Trial') : pkg.cta ? t(pkg.cta) : t('Select Plan')}</span>
                             </>
                         )}
                     </button>
