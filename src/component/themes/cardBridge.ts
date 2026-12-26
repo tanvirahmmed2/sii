@@ -25,7 +25,7 @@ export function renderStoredThemeCard(opts: {
     linkHref?: string;
     className?: string;
 }): React.ReactNode | null {
-    if (!activeRenderer || !hasLayoutContent(opts.card?.puck_data)) return null;
+    if (!activeRenderer || !opts.card || !hasLayoutContent(opts.card.puck_data)) return null;
     return activeRenderer({
         cardKey: opts.cardKey,
         card: opts.card,

@@ -32,9 +32,9 @@ function LayerNodeRow({
 
   const isSelected = selectedId === nodeId;
   const childIds = [
-    ...(node.data.nodes || []),
+    ...(Array.isArray(node.data.nodes) ? node.data.nodes : []),
     ...Object.values(node.data.linkedNodes || {}),
-  ];
+  ].filter((cid): cid is string => typeof cid === 'string' && Boolean(cid) && cid !== nodeId);
   const hasChildren = childIds.length > 0;
   const isSlot = Boolean(node.data.custom?.isSlot);
   const parentId = node.data.parent;

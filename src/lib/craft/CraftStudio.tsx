@@ -281,10 +281,26 @@ export function CraftStudio({
 }: CraftStudioProps) {
   const resolver = useMemo(() => getCraftResolverForConfig(config), [config]);
   const initialJson = useMemo(() => ensureCraftSerializedJson(data, config), [data, config]);
+  const [mounted, setMounted] = useState(false);
   const [leftTab, setLeftTab] = useState<'blocks' | 'layers' | 'extra'>('blocks');
   const [activeViewportIdx, setActiveViewportIdx] = useState(defaultViewportIndex);
   const [activeBreakpoint, setActiveBreakpoint] = useState<CraftBreakpoint>('base');
   const changeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  React.useEffect(() => {
+    setMounted(true);
+    return () => {
+      if (changeTimerRef.current) clearTimeout(changeTimerRef.current);
+    };
+  }, []);
+
+  if (!mounted) {
+    return (
+      <div className="w-full h-full min-h-[420px] flex items-center justify-center bg-bg text-fg-muted text-xs">
+        Initializing Craft.js Studio...
+      </div>
+    );
+  }
 
   const activeVp = viewports?.[activeViewportIdx];
   const frameWidthStyle = activeVp

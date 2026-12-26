@@ -32,6 +32,7 @@ import { useTenantTheme } from 'src/component/themes/TenantThemeContext';
 import { useSafeHomeRouteParams } from 'src/component/themes/TenantRouteParamsContext';
 import { fetchTenantPublicApiCached } from 'src/lib/themes/liveApiFetchCache';
 import { SCHOOL_NAME } from 'src/lib/database/secret';
+import { CARD_DOCUMENT_PRIMITIVES } from './CardDocumentPrimitives';
 
 /* -------------------------------------------------------------------------- */
 /* Data Binding Context                                                       */
@@ -687,6 +688,7 @@ export const DynamicList: ComponentConfig<any> = {
 };
 
 export const DataLoop = DynamicList;
+export const DataList = DynamicList;
 
 export const DynamicField: ComponentConfig<any> = {
   label: 'DynamicField',
@@ -826,6 +828,8 @@ export const DynamicField: ComponentConfig<any> = {
     );
   },
 };
+
+export const DataField = DynamicField;
 
 /* -------------------------------------------------------------------------- */
 /* Chrome Containers (Navbar, NavbarDropdown, Sidebar, Footer)                */
@@ -1270,10 +1274,13 @@ export const ATOMIC_COMPONENTS: Record<string, ComponentConfig<any>> = {
   Badge,
   Icon,
   DynamicList,
+  DataList,
   DataLoop,
   DynamicField,
+  DataField,
   Navbar,
   NavbarDropdown,
   Sidebar,
   Footer,
+  ...CARD_DOCUMENT_PRIMITIVES,
 };

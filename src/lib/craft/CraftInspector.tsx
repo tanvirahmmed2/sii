@@ -125,11 +125,10 @@ function renderFieldControl(opts: {
                 type="button"
                 disabled={readOnly}
                 onClick={() => onChange(opt.value)}
-                className={`px-2 py-1 rounded border text-[11px] font-medium cursor-pointer transition-colors ${
-                  active
+                className={`px-2 py-1 rounded border text-[11px] font-medium cursor-pointer transition-colors ${active
                     ? 'bg-primary text-light border-primary'
                     : 'bg-surface text-fg-muted border-border hover:bg-surface-hover hover:text-fg'
-                }`}
+                  }`}
               >
                 {opt.label}
               </button>
@@ -291,9 +290,8 @@ function RespInput({
         <span>{label}</span>
         {source && (
           <span
-            className={`px-1 rounded text-[9px] font-mono ${
-              isLocal ? 'bg-primary-soft text-primary' : 'text-fg-subtle'
-            }`}
+            className={`px-1 rounded text-[9px] font-mono ${isLocal ? 'bg-primary-soft text-primary' : 'text-fg-subtle'
+              }`}
           >
             {isLocal ? breakpoint : `←${source}`}
           </span>
@@ -305,9 +303,8 @@ function RespInput({
         value={isLocal ? String(value ?? '') : ''}
         placeholder={value !== undefined ? String(value) : placeholder || ''}
         onChange={(e) => onPatch({ [prop]: e.target.value })}
-        className={`w-full px-2 py-1 rounded border bg-surface text-fg text-[11px] font-mono focus:outline-none focus:border-primary ${
-          isLocal ? 'border-primary-border' : 'border-border'
-        }`}
+        className={`w-full px-2 py-1 rounded border bg-surface text-fg text-[11px] font-mono focus:outline-none focus:border-primary ${isLocal ? 'border-primary-border' : 'border-border'
+          }`}
       />
     </label>
   );
@@ -338,9 +335,8 @@ function RespSelect({
         <span>{label}</span>
         {source && (
           <span
-            className={`px-1 rounded text-[9px] font-mono ${
-              isLocal ? 'bg-primary-soft text-primary' : 'text-fg-subtle'
-            }`}
+            className={`px-1 rounded text-[9px] font-mono ${isLocal ? 'bg-primary-soft text-primary' : 'text-fg-subtle'
+              }`}
           >
             {isLocal ? breakpoint : `←${source}`}
           </span>
@@ -350,9 +346,8 @@ function RespSelect({
         disabled={readOnly}
         value={isLocal ? String(value ?? '') : ''}
         onChange={(e) => onPatch({ [prop]: e.target.value })}
-        className={`w-full px-2 py-1 rounded border bg-surface text-fg text-[11px] focus:outline-none focus:border-primary ${
-          isLocal ? 'border-primary-border' : 'border-border'
-        }`}
+        className={`w-full px-2 py-1 rounded border bg-surface text-fg text-[11px] focus:outline-none focus:border-primary ${isLocal ? 'border-primary-border' : 'border-border'
+          }`}
       >
         <option value="">
           {value !== undefined && !isLocal ? `Inherit (${value})` : 'Default'}
@@ -436,7 +431,7 @@ export function CraftInspector({
   const responsive = normalizeResponsiveStyles(selected.props.responsive);
   const patchResponsive = (patch: Record<string, string | number | undefined>) => {
     if (readOnly) return;
-    actions.setProp(selected.id, (props: Record<string, any>) => {
+    actions.history.throttle(500).setProp(selected.id, (props: Record<string, any>) => {
       props.responsive = mergeResponsivePatch(props.responsive, bp, patch);
     });
   };
@@ -560,11 +555,10 @@ export function CraftInspector({
               <button
                 type="button"
                 onClick={() => patchResponsive({ display: isHiddenAtBp ? '' : 'none' })}
-                className={`p-1 rounded border cursor-pointer ${
-                  isHiddenAtBp
+                className={`p-1 rounded border cursor-pointer ${isHiddenAtBp
                     ? 'border-secondary bg-secondary-soft text-secondary'
                     : 'border-border bg-surface text-fg-muted hover:text-fg'
-                }`}
+                  }`}
                 title={isHiddenAtBp ? `Show on ${bp}` : `Hide on ${bp}`}
               >
                 {isHiddenAtBp ? <FiEyeOff className="w-3 h-3" /> : <FiEye className="w-3 h-3" />}
@@ -604,18 +598,16 @@ export function CraftInspector({
           <button
             type="button"
             onClick={() => setInspectorTab('content')}
-            className={`flex-1 py-1 rounded font-semibold cursor-pointer transition-colors ${
-              inspectorTab === 'content' ? 'bg-primary text-light' : 'text-fg-muted hover:text-fg'
-            }`}
+            className={`flex-1 py-1 rounded font-semibold cursor-pointer transition-colors ${inspectorTab === 'content' ? 'bg-primary text-light' : 'text-fg-muted hover:text-fg'
+              }`}
           >
             Content
           </button>
           <button
             type="button"
             onClick={() => setInspectorTab('style')}
-            className={`flex-1 py-1 rounded font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
-              inspectorTab === 'style' ? 'bg-primary text-light' : 'text-fg-muted hover:text-fg'
-            }`}
+            className={`flex-1 py-1 rounded font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${inspectorTab === 'style' ? 'bg-primary text-light' : 'text-fg-muted hover:text-fg'
+              }`}
           >
             <FiSliders className="w-3 h-3" />
             <span>Responsive CSS</span>
@@ -635,9 +627,16 @@ export function CraftInspector({
                 value: selected.props[key],
                 readOnly,
                 onChange: (nextVal) => {
-                  actions.setProp(selected.id, (props: Record<string, any>) => {
-                    props[key] = nextVal;
-                  });
+                  const isDebounced = field.type === 'text' || field.type === 'textarea' || field.type === 'number';
+                  if (isDebounced) {
+                    actions.history.throttle(500).setProp(selected.id, (props: Record<string, any>) => {
+                      props[key] = nextVal;
+                    });
+                  } else {
+                    actions.setProp(selected.id, (props: Record<string, any>) => {
+                      props[key] = nextVal;
+                    });
+                  }
                 },
               })
             )
@@ -671,11 +670,10 @@ export function CraftInspector({
                     key={item.id}
                     type="button"
                     onClick={() => setBp(item.id)}
-                    className={`relative px-1.5 py-1.5 rounded border text-center cursor-pointer transition-colors ${
-                      active
+                    className={`relative px-1.5 py-1.5 rounded border text-center cursor-pointer transition-colors ${active
                         ? 'bg-primary text-light border-primary'
                         : 'bg-surface text-fg-muted border-border hover:text-fg'
-                    }`}
+                      }`}
                     title={item.hint}
                   >
                     <div className="flex items-center justify-center gap-1 text-[10px] font-semibold">

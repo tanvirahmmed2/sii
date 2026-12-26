@@ -19,6 +19,7 @@ import {
   FiXCircle,
 } from 'react-icons/fi';
 import LoadingScreen from 'src/component/common/LoadingScreen';
+import CraftEmailBuilder from 'src/component/developer/email/CraftEmailBuilder';
 
 const COMM_TABS = [
   { key: 'creators', label: 'Creators', href: '/developer/email-creators' },
@@ -71,6 +72,7 @@ export default function DeveloperEmailThemesPage() {
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [selectedPreviewTheme, setSelectedPreviewTheme] = useState<any | null>(null);
+  const [emailEditorMode, setEmailEditorMode] = useState<'visual' | 'html'>('visual');
 
   const [formState, setFormState] = useState({
     name: '',
@@ -457,15 +459,42 @@ export default function DeveloperEmailThemesPage() {
             </div>
           </div>
 
-          <div>
-            <label className="block text-[11px] font-medium text-fg-muted mb-1">HTML Template</label>
-            <textarea
-              rows={9}
-              required
-              value={formState.html_template}
-              onChange={(e) => setFormState((s) => ({ ...s, html_template: e.target.value }))}
-              className="w-full px-3 py-2 rounded-lg border border-border bg-surface-muted text-fg font-mono text-[11px] focus:outline-none focus:border-primary"
-            />
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <label className="block text-[11px] font-medium text-fg-muted">Email Template Body</label>
+              <div className="inline-flex rounded border border-border p-0.5 bg-bg-subtle text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setEmailEditorMode('visual')}
+                  className={`px-2.5 py-0.5 rounded font-medium cursor-pointer ${emailEditorMode === 'visual' ? 'bg-primary text-light' : 'text-fg-muted'}`}
+                >
+                  Visual (Craft.js)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEmailEditorMode('html')}
+                  className={`px-2.5 py-0.5 rounded font-medium cursor-pointer ${emailEditorMode === 'html' ? 'bg-primary text-light' : 'text-fg-muted'}`}
+                >
+                  HTML Code
+                </button>
+              </div>
+            </div>
+
+            {emailEditorMode === 'visual' ? (
+              <CraftEmailBuilder
+                onCompileHtml={(compiledHtml) =>
+                  setFormState((s) => ({ ...s, html_template: compiledHtml }))
+                }
+              />
+            ) : (
+              <textarea
+                rows={9}
+                required
+                value={formState.html_template}
+                onChange={(e) => setFormState((s) => ({ ...s, html_template: e.target.value }))}
+                className="w-full px-3 py-2 rounded-lg border border-border bg-surface-muted text-fg font-mono text-[11px] focus:outline-none focus:border-primary"
+              />
+            )}
           </div>
 
           <div className="flex items-center justify-end gap-2">

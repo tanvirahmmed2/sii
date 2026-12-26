@@ -176,7 +176,11 @@ export function getPuckConfigForSurface(
         ),
       },
       categories: {
-        data: { title: 'Data Binding', components: ['DynamicField', 'DynamicList', 'DataLoop'] },
+        cardPrimitives: {
+        title: 'Card & Document Layers',
+        components: ['CardCanvas', 'TextLayer', 'ImageLayer', 'QrLayer', 'BarcodeLayer', 'SignatureLayer', 'ShapeLayer'],
+      },
+      data: { title: 'Data Binding', components: ['DataList', 'DataField', 'DynamicField', 'DynamicList', 'DataLoop'] },
         layout: { title: 'Layout', components: ['Container', 'FlexBox', 'GridBox', 'Divider', 'Spacer'] },
         content: { title: 'Content', components: ['Heading', 'Text', 'Button', 'Link', 'Image', 'Badge', 'Icon'] },
       },
@@ -197,7 +201,11 @@ export function getPuckConfigForSurface(
       },
       data: {
         title: 'Dynamic Data Binding',
-        components: ['DynamicList', 'DataLoop', 'DynamicField'],
+        components: ['DataList', 'DataField', 'DynamicList', 'DynamicField'],
+      },
+      cardPrimitives: {
+        title: 'Card & Document Layers',
+        components: ['CardCanvas', 'TextLayer', 'ImageLayer', 'QrLayer', 'BarcodeLayer', 'SignatureLayer', 'ShapeLayer'],
       },
       chrome: {
         title: 'Chrome Containers',

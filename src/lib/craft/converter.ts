@@ -136,22 +136,47 @@ export function puckToCraftSerializedNodes(
 ): CraftSerializedNodes {
   const parsed = safeParseJson(raw);
 
-  // Already serialized by Craft.js
+  // Already serialized by Craft.js — validate every node against resolver & prune orphan references
   if (isCraftSerializedNodes(parsed)) {
-    const out: CraftSerializedNodes = {};
+    const allowedNames = config?.components
+      ? new Set(['CraftRootContainer', 'CraftSlotContainer', ...Object.keys(config.components)])
+      : null;
+
+    const validIds = new Set<string>(['ROOT']);
     for (const [id, node] of Object.entries(parsed)) {
-      if (!node || typeof node !== 'object') continue;
+      if (id === 'ROOT' || !node || typeof node !== 'object') continue;
       const resolvedName = node.type?.resolvedName;
       if (!resolvedName) continue;
-      // Ensure ROOT always points to CraftRootContainer
+      if (allowedNames && !allowedNames.has(resolvedName)) continue;
+      validIds.add(id);
+    }
+
+    const out: CraftSerializedNodes = {};
+    for (const [id, node] of Object.entries(parsed)) {
+      if (!validIds.has(id) || !node || typeof node !== 'object') continue;
+      const resolvedName = node.type?.resolvedName;
+      if (!resolvedName) continue;
+
+      const cleanNodes = Array.isArray(node.nodes)
+        ? node.nodes.filter((nid) => typeof nid === 'string' && validIds.has(nid))
+        : [];
+      const cleanLinked: Record<string, string> = {};
+      if (node.linkedNodes && typeof node.linkedNodes === 'object') {
+        for (const [lk, targetId] of Object.entries(node.linkedNodes)) {
+          if (typeof targetId === 'string' && validIds.has(targetId)) {
+            cleanLinked[lk] = targetId;
+          }
+        }
+      }
+
       if (id === 'ROOT') {
         out.ROOT = {
           ...node,
           type: { resolvedName: 'CraftRootContainer' },
           isCanvas: true,
           props: node.props && typeof node.props === 'object' ? { ...node.props } : {},
-          nodes: Array.isArray(node.nodes) ? node.nodes.filter((nid) => typeof nid === 'string' && nid in parsed) : [],
-          linkedNodes: node.linkedNodes && typeof node.linkedNodes === 'object' ? { ...node.linkedNodes } : {},
+          nodes: cleanNodes,
+          linkedNodes: cleanLinked,
           parent: null,
         };
       } else {
@@ -160,9 +185,9 @@ export function puckToCraftSerializedNodes(
           type: { resolvedName },
           isCanvas: Boolean(node.isCanvas),
           props: node.props && typeof node.props === 'object' ? { ...node.props } : {},
-          nodes: Array.isArray(node.nodes) ? node.nodes.filter((nid) => typeof nid === 'string' && nid in parsed) : [],
-          linkedNodes: node.linkedNodes && typeof node.linkedNodes === 'object' ? { ...node.linkedNodes } : {},
-          parent: node.parent || 'ROOT',
+          nodes: cleanNodes,
+          linkedNodes: cleanLinked,
+          parent: node.parent && validIds.has(node.parent) ? node.parent : 'ROOT',
         };
       }
     }

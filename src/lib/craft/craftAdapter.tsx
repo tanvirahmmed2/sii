@@ -317,6 +317,25 @@ export function getCraftResolverForConfig(config: Config): Record<string, React.
   return resolver;
 }
 
+class CraftErrorBoundary extends React.Component<
+  { fallback?: React.ReactNode; children: React.ReactNode },
+  { hasError: boolean }
+> {
+  constructor(props: { fallback?: React.ReactNode; children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  render() {
+    if (this.state.hasError) {
+      return this.props.fallback ?? null;
+    }
+    return this.props.children;
+  }
+}
+
 /**
  * Read-only Craft.js renderer (`<Editor enabled={false}>`).
  * Automatically converts legacy Puck JSONB trees OR renders native Craft.js serialized JSON.
@@ -344,12 +363,20 @@ export function CraftRender({
   }, [serializedJson]);
 
   return (
-    <CraftMetaContext.Provider value={{ isEditing: false, metadata, config, activeBreakpoint: 'base' }}>
-      {responsiveCss && <style data-craft-responsive="true">{responsiveCss}</style>}
-      <Editor enabled={false} resolver={resolver}>
-        <Frame key={frameKey} data={serializedJson} />
-      </Editor>
-    </CraftMetaContext.Provider>
+    <CraftErrorBoundary
+      fallback={
+        <div className="p-4 text-xs text-fg-muted text-center border border-border rounded-lg bg-surface">
+          Unable to render layout block safely.
+        </div>
+      }
+    >
+      <CraftMetaContext.Provider value={{ isEditing: false, metadata, config, activeBreakpoint: 'base' }}>
+        {responsiveCss && <style data-craft-responsive="true">{responsiveCss}</style>}
+        <Editor enabled={false} resolver={resolver}>
+          <Frame key={frameKey} data={serializedJson} />
+        </Editor>
+      </CraftMetaContext.Provider>
+    </CraftErrorBoundary>
   );
 }
 
