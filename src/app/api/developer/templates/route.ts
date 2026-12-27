@@ -3,8 +3,7 @@ import { queryDb } from 'src/lib/database/db';
 import { hasModulePermission } from 'src/lib/middleware/developer';
 import { ALL_TASKS, resolveTaskConfig } from 'src/lib/templates/templateTables';
 import { getDefaultMergeTagsForTask } from 'src/lib/templates/mergeTags';
-import { generateStarterDocumentPuckData } from 'src/lib/templates/documentPuckService';
-import { generateStarterIdCardPuckData, isIdCardTaskKey } from 'src/lib/templates/idCardPuckStarter';
+import { buildDemoTemplateGjs } from 'src/lib/templates/grapesTemplateDemos';
 function generateSlug(text: any) {
     return (text || '')
         .toString()
@@ -140,14 +139,10 @@ export async function POST(request: any) {
         const dimensionUnit = body.dimension_unit || (targetTask.category === 'poster' ? 'px' : 'mm');
         const fabricData = body.fabric_data || {};
         const fabricBackData = body.fabric_back_data || {};
-        const starterPuckFront = isIdCardTaskKey(targetTask.key)
-            ? generateStarterIdCardPuckData(targetTask.key, 'front', { width: dimensionWidth, height: dimensionHeight, unit: dimensionUnit })
-            : generateStarterDocumentPuckData(targetTask.key, 'front');
+        const starterPuckFront = buildDemoTemplateGjs(targetTask.key, 'front');
         const starterPuckBack = targetTask.supportsBackSide
-            ? (isIdCardTaskKey(targetTask.key)
-                ? generateStarterIdCardPuckData(targetTask.key, 'back', { width: dimensionWidth, height: dimensionHeight, unit: dimensionUnit })
-                : generateStarterDocumentPuckData(targetTask.key, 'back'))
-            : { root: { props: {} }, content: [], zones: {} };
+            ? buildDemoTemplateGjs(targetTask.key, 'back')
+            : { gjs: true, html: '', css: '' };
         const puckData = body.puck_data || starterPuckFront;
         const puckBackData = body.puck_back_data || starterPuckBack;
         const htmlContent = body.html_content || '';

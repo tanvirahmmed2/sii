@@ -14,6 +14,7 @@ import { getActiveTenantModularFiles } from 'src/lib/themes/engine/themeFilesSer
 import { hasPublishedModularHomepage, matchThemeRoute, normalizeStorefrontPath } from 'src/lib/themes/engine/routeMatcher';
 import { resolveDynamicBindings } from 'src/lib/themes/engine/dynamicDataBinder';
 import { renderModularPage } from 'src/lib/themes/engine/templateEngine';
+import { fetchWebsitePageCache } from 'src/lib/redis/redisClient';
 
 function pickLegacyHomepage(pages: any[]) {
     return (
@@ -216,22 +217,29 @@ export default async function DynamicStorefrontPage({ params }: any) {
     }
 
     if (resolved.mode === 'modular') {
-        const data = await resolveDynamicBindings({
-            website: resolved.website,
-            pageFile: resolved.modularMatch.file,
-            allFiles: resolved.modularFiles,
-            params: resolved.modularMatch.params,
-            isPreview: false,
-        });
+        const rendered = await fetchWebsitePageCache(
+            Number(resolved.website.id),
+            `modular:${resolved.requestPath || 'home'}`,
+            async () => {
+                const data = await resolveDynamicBindings({
+                    website: resolved.website,
+                    pageFile: resolved.modularMatch.file,
+                    allFiles: resolved.modularFiles,
+                    params: resolved.modularMatch.params,
+                    isPreview: false,
+                });
 
-        const rendered = renderModularPage({
-            pageFile: resolved.modularMatch.file,
-            allFiles: resolved.modularFiles,
-            data,
-            website: resolved.website,
-            params: resolved.modularMatch.params,
-            designTokens: resolved.activeTheme?.design_tokens || {},
-        });
+                return renderModularPage({
+                    pageFile: resolved.modularMatch.file,
+                    allFiles: resolved.modularFiles,
+                    data,
+                    website: resolved.website,
+                    params: resolved.modularMatch.params,
+                    designTokens: resolved.activeTheme?.design_tokens || {},
+                });
+            },
+            120
+        );
 
         return (
             <>
@@ -247,19 +255,31 @@ export default async function DynamicStorefrontPage({ params }: any) {
     if (resolved.mode === 'legacy-home') {
         const initialDataMap =
             resolved.website?.id && resolved.homepage?.puck_data
-                ? await resolvePageBatchData(Number(resolved.website.id), resolved.homepage.puck_data, [
-                      resolved.domain,
-                      String(resolved.website?.slug || ''),
-                  ])
+                ? await fetchWebsitePageCache(
+                      Number(resolved.website.id),
+                      `home-data:${resolved.homepage.slug || 'home'}`,
+                      () =>
+                          resolvePageBatchData(Number(resolved.website.id), resolved.homepage.puck_data, [
+                              resolved.domain,
+                              String(resolved.website?.slug || ''),
+                          ]),
+                      120
+                  )
                 : undefined;
 
         return <TenantThemedHomePage initialHomepage={resolved.homepage} initialDataMap={initialDataMap} />;
     }
 
-    const initialDataMap = await resolvePageBatchData(
+    const initialDataMap = await fetchWebsitePageCache(
         Number(resolved.website.id),
-        resolved.legacyMatch.page.puck_data,
-        [resolved.domain, String(resolved.website?.slug || '')]
+        `page-data:${resolved.pageSlug || resolved.legacyMatch.page.slug || 'home'}`,
+        () =>
+            resolvePageBatchData(
+                Number(resolved.website.id),
+                resolved.legacyMatch.page.puck_data,
+                [resolved.domain, String(resolved.website?.slug || '')]
+            ),
+        120
     );
 
     return (

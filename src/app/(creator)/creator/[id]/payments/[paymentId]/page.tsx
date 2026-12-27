@@ -87,7 +87,6 @@ export default function CreatorPaymentInvoicePage({ params }: any) {
   };
   const packageInfo = payment.package || {
     name: payment.package_name || 'Standard Subscription Plan',
-    max_websites: payment.max_websites || 1,
     max_teachers: payment.max_teachers || 'Unlimited',
     max_students: payment.max_students || 'Unlimited',
     max_storage_mb: payment.max_storage_mb,
@@ -324,11 +323,7 @@ export default function CreatorPaymentInvoicePage({ params }: any) {
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2">
-                      <div className="p-2 rounded bg-surface-muted border border-border">
-                        <span className="text-[10px] text-fg-subtle uppercase block font-semibold">{t("Websites Allowed")}</span>
-                        <strong className="text-xs text-fg font-mono tabular-nums">{packageInfo.max_websites || 1} Site(s)</strong>
-                      </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-2">
                       <div className="p-2 rounded bg-surface-muted border border-border">
                         <span className="text-[10px] text-fg-subtle uppercase block font-semibold">{t("Teacher Limit")}</span>
                         <strong className="text-xs text-fg tabular-nums">{packageInfo.max_teachers ?? 'Unlimited'}</strong>

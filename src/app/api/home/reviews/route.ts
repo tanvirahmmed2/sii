@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
+import { fetchMarketingHomeCache } from 'src/lib/redis/redisClient';
 
 export async function GET(request: any) {
     try {
@@ -7,6 +8,8 @@ export async function GET(request: any) {
         const pageParam = searchParams.get('page');
         const limitParam = searchParams.get('limit');
         const ratingParam = searchParams.get('rating');
+        const subKey = `list:p${pageParam || 'all'}:l${limitParam || 'all'}:r${ratingParam || 'ALL'}`;
+        const payload = await fetchMarketingHomeCache('reviews', subKey, async () => {
         const whereConditions = ['r.is_approved = TRUE'];
         const queryParams: any[] = [];
         if (ratingParam && ratingParam !== 'ALL') {
@@ -70,8 +73,7 @@ export async function GET(request: any) {
         }
         const res = await queryDb(selectQuery, queryParams).catch(() => ({ rows: [] }));
         const reviews = res.rows || [];
-        return NextResponse.json({
-            success: true,
+        return {
             reviews,
             pagination: {
                 page: page || 1,
@@ -85,7 +87,9 @@ export async function GET(request: any) {
                 averageRating,
                 ratingBreakdown,
             },
-        });
+        };
+        }, 300);
+        return NextResponse.json({ success: true, ...payload });
     } catch (error: any) {
         console.error('Error in GET /api/home/reviews:', error);
         return NextResponse.json({ success: false, error: error.message || 'Failed to fetch reviews' }, { status: 500 });

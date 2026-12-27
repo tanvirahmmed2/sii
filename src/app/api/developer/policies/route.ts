@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { requireDeveloperPermission } from 'src/lib/middleware/developer';
+import { invalidateMarketingHomeCache } from 'src/lib/redis/redisClient';
 function slugify(text: any) {
     return text
         .toString()
@@ -42,6 +43,7 @@ export async function GET(request: any) {
             if (res.rows.length === 0) {
                 return NextResponse.json({ success: false, error: 'Policy not found.' }, { status: 404 });
             }
+            await invalidateMarketingHomeCache('policies').catch(() => {});
             return NextResponse.json({ success: true, record: res.rows[0], policy: res.rows[0] });
         }
         if (slug) {
@@ -49,6 +51,7 @@ export async function GET(request: any) {
             if (res.rows.length === 0) {
                 return NextResponse.json({ success: false, error: 'Policy not found.' }, { status: 404 });
             }
+            await invalidateMarketingHomeCache('policies').catch(() => {});
             return NextResponse.json({ success: true, record: res.rows[0], policy: res.rows[0] });
         }
         const res = await queryDb('SELECT *, is_active AS is_published FROM policies ORDER BY id ASC').catch(() => ({ rows: [] }));
@@ -76,6 +79,7 @@ export async function POST(request: any) {
         const res = await queryDb(`INSERT INTO policies (title, slug, description, is_active) 
        VALUES ($1, $2, $3, $4) 
        RETURNING *, is_active AS is_published`, [title, slug, description, isActive]);
+        await invalidateMarketingHomeCache('policies').catch(() => {});
         return NextResponse.json({ success: true, record: res.rows[0], policy: res.rows[0], message: 'Policy created successfully.' }, { status: 201 });
     }
     catch (error: any) {
@@ -108,6 +112,7 @@ export async function PUT(request: any) {
         if (res.rows.length === 0) {
             return NextResponse.json({ success: false, error: 'Policy item not found.' }, { status: 404 });
         }
+        await invalidateMarketingHomeCache('policies').catch(() => {});
         return NextResponse.json({ success: true, record: res.rows[0], policy: res.rows[0], message: 'Policy updated successfully.' });
     }
     catch (error: any) {
@@ -132,6 +137,7 @@ export async function PATCH(request: any) {
             if (res.rows.length === 0) {
                 return NextResponse.json({ success: false, error: 'Policy not found.' }, { status: 404 });
             }
+            await invalidateMarketingHomeCache('policies').catch(() => {});
             return NextResponse.json({
                 success: true,
                 record: res.rows[0],
@@ -165,6 +171,7 @@ export async function DELETE(request: any) {
         if (res.rows.length === 0) {
             return NextResponse.json({ success: false, error: 'Policy not found or already deleted.' }, { status: 404 });
         }
+        await invalidateMarketingHomeCache('policies').catch(() => {});
         return NextResponse.json({
             success: true,
             message: `Policy "${res.rows[0].title}" deleted successfully.`,

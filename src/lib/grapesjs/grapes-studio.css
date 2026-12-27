@@ -95,6 +95,14 @@
 }
 .gjs-studio-root .gjs-sm-properties {
   padding: 8px 10px !important;
+  box-sizing: border-box !important;
+  max-width: 100% !important;
+  overflow-x: hidden !important;
+}
+.gjs-studio-root .gjs-sm-property {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
 }
 .gjs-studio-root .gjs-sm-label,
 .gjs-studio-root .gjs-trt-trait .gjs-label {
@@ -108,6 +116,29 @@
   border-radius: 6px !important;
   color: var(--fg, #0f172a) !important;
   box-shadow: none !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+.gjs-studio-root .gjs-radio-items {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  width: 100% !important;
+}
+.gjs-studio-root .gjs-radio-item {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+.gjs-studio-root .gjs-radio-item-label {
+  font-size: 10px !important;
+  padding: 4px 5px !important;
+  white-space: nowrap !important;
+}
+.gjs-studio-root .gjs-cv-canvas__frames {
+  overflow: auto !important;
+}
+.gjs-studio-root .gjs-frame-wrapper {
+  transform-origin: top center !important;
 }
 .gjs-studio-root .gjs-field input,
 .gjs-studio-root .gjs-field select,
@@ -146,4 +177,44 @@
 }
 .gjs-studio-root .gjs-pn-panels {
   display: none !important;
+}
+.gjs-studio-root .gjs-toolbar {
+  background-color: var(--primary, #2563eb) !important;
+  border-radius: 6px !important;
+  padding: 2px 4px !important;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.25) !important;
+}
+.gjs-studio-root .gjs-toolbar-item {
+  color: #ffffff !important;
+  padding: 3px 5px !important;
+}
+.gjs-studio-root .gjs-toolbar-item:hover {
+  background-color: rgba(255, 255, 255, 0.18) !important;
+  border-radius: 4px;
+}
+.gjs-studio-root .gjs-com-badge,
+.gjs-studio-root .gjs-badge {
+  background-color: var(--primary, #2563eb) !important;
+  color: #ffffff !important;
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  border-radius: 4px !important;
+  padding: 1px 6px !important;
+}
+.gjs-studio-root .gjs-resizer-h {
+  border-color: var(--primary, #2563eb) !important;
+}
+.gjs-studio-root .gjs-am-assets-cont {
+  background-color: var(--surface, #ffffff) !important;
+  color: var(--fg, #0f172a) !important;
+}
+.gjs-mdl-dialog {
+  background-color: var(--surface, #ffffff) !important;
+  color: var(--fg, #0f172a) !important;
+  border: 1px solid var(--border, #e2e8f0) !important;
+  border-radius: 12px !important;
+}
+.gjs-mdl-header {
+  background-color: var(--bg-subtle, #f8fafc) !important;
+  border-bottom: 1px solid var(--border, #e2e8f0) !important;
 }

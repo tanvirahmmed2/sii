@@ -3,13 +3,18 @@ import React, { useEffect, useRef, useState } from 'react';
 import 'grapesjs/dist/css/grapes.min.css';
 import './grapes-studio.css';
 import {
+  FiCheck,
   FiCode,
   FiDatabase,
+  FiDownload,
+  FiEye,
+  FiImage,
   FiLayers,
   FiLink,
   FiMaximize2,
   FiMonitor,
   FiPlusSquare,
+  FiRefreshCw,
   FiRotateCcw,
   FiRotateCw,
   FiSave,
@@ -22,10 +27,28 @@ import {
   FiX,
 } from 'react-icons/fi';
 import { MODULAR_API_CATALOG } from 'src/lib/themes/engine/apiCatalog';
+import { sanitizeHtml } from 'src/lib/security/sanitizeHtml';
+import { sanitizeCustomCss } from 'src/lib/themes/validation';
 import { getCatalogKeysForEndpoint, isAllowedPublicEndpoint } from './dataContext';
 import { toGrapesDocument } from './converter';
 import { getBlocksForPreset, GrapesStudioPreset } from './blocks';
+import { GrapesRender } from './GrapesRender';
 import { GrapesStoredDocument } from './types';
+
+export interface GrapesAssetItem {
+  id: number;
+  src: string;
+  name?: string;
+  isUsed?: boolean;
+}
+
+export interface GrapesAssetManagerConfig {
+  assets: GrapesAssetItem[];
+  canUpload?: boolean;
+  canDelete?: boolean;
+  onUpload?: (files: File[]) => Promise<GrapesAssetItem[]>;
+  onDelete?: (asset: GrapesAssetItem) => Promise<void>;
+}
 
 export interface GrapesStudioProps {
   data: any;
@@ -37,9 +60,12 @@ export interface GrapesStudioProps {
   readOnly?: boolean;
   themeCss?: string;
   canvasStyle?: React.CSSProperties;
+  canvasFrameCss?: string;
   headerActions?: React.ReactNode;
   extraLeftTab?: { label: string; content: React.ReactNode };
   extraRightPanel?: React.ReactNode;
+  assetManagerConfig?: GrapesAssetManagerConfig;
+  previewWebsites?: Array<{ id: number; name: string; slug?: string }>;
 }
 
 /**
@@ -61,9 +87,12 @@ export function GrapesStudio({
   readOnly = false,
   themeCss = '',
   canvasStyle,
+  canvasFrameCss = '',
   headerActions,
   extraLeftTab,
   extraRightPanel,
+  assetManagerConfig,
+  previewWebsites,
 }: GrapesStudioProps) {
   const editorRef = useRef<any>(null);
   const canvasRef = useRef<HTMLDivElement | null>(null);
@@ -74,23 +103,35 @@ export function GrapesStudio({
   const traitsRef = useRef<HTMLDivElement | null>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const assetCfgRef = useRef(assetManagerConfig);
+  assetCfgRef.current = assetManagerConfig;
 
   const [mounted, setMounted] = useState(false);
   const [activeDevice, setActiveDevice] = useState<'Desktop' | 'Tablet' | 'Mobile'>('Desktop');
   const [leftTab, setLeftTab] = useState<'blocks' | 'layers' | 'extra'>('blocks');
   const [rightTab, setRightTab] = useState<'styles' | 'traits' | 'data'>('styles');
   const [outlinesOn, setOutlinesOn] = useState(true);
+  const [livePreviewMode, setLivePreviewMode] = useState(false);
+  const [previewWebsiteId, setPreviewWebsiteId] = useState<number>(0);
+  const [previewDocSnap, setPreviewDocSnap] = useState<GrapesStoredDocument>(() => toGrapesDocument(data));
   const [showCodeModal, setShowCodeModal] = useState(false);
   const [codeSnapshot, setCodeSnapshot] = useState<{ html: string; css: string }>({ html: '', css: '' });
+  const [liveSampleKeys, setLiveSampleKeys] = useState<string[]>([]);
+  const [liveSampleSource, setLiveSampleSource] = useState<string>('');
+  const [loadingSampleKeys, setLoadingSampleKeys] = useState(false);
 
   // Selected component Data & Route state
   const [selectedEndpoint, setSelectedEndpoint] = useState('');
   const [selectedFilters, setSelectedFilters] = useState('');
+  const [selectedLimit, setSelectedLimit] = useState('6');
+  const [selectedSort, setSelectedSort] = useState('desc');
   const [selectedBindField, setSelectedBindField] = useState('');
   const [selectedFormatter, setSelectedFormatter] = useState('');
   const [selectedFallback, setSelectedFallback] = useState('');
   const [selectedHrefTpl, setSelectedHrefTpl] = useState('');
   const [selectedHideEmpty, setSelectedHideEmpty] = useState(false);
+  const onSaveRef = useRef(onSave);
+  onSaveRef.current = onSave;
 
   const exportDocument = (): GrapesStoredDocument => {
     const ed = editorRef.current;
@@ -118,6 +159,8 @@ export function GrapesStudio({
     const attrs = comp.getAttributes?.() || {};
     setSelectedEndpoint(String(attrs['data-gjs-api-endpoint'] || ''));
     setSelectedFilters(String(attrs['data-gjs-api-filters'] || ''));
+    setSelectedLimit(String(attrs['data-gjs-limit'] || '6'));
+    setSelectedSort(String(attrs['data-gjs-sort'] || 'desc'));
     setSelectedBindField(String(attrs['data-gjs-bind-field'] || ''));
     setSelectedFormatter(String(attrs['data-gjs-bind-formatter'] || ''));
     setSelectedFallback(String(attrs['data-gjs-bind-fallback'] || ''));
@@ -137,6 +180,12 @@ export function GrapesStudio({
     import('grapesjs').then((mod) => {
       if (disposed || !canvasRef.current) return;
       const grapesjs = mod.default || mod;
+
+      // Prevent duplicate managers ("Classes" twice) under React Strict Mode
+      for (const ref of [blocksRef, layersRef, selectorsRef, stylesRef, traitsRef]) {
+        if (ref.current) ref.current.innerHTML = '';
+      }
+      if (canvasRef.current) canvasRef.current.innerHTML = '';
 
       const editor = grapesjs.init({
         container: canvasRef.current,
@@ -167,6 +216,14 @@ export function GrapesStudio({
                 'flex-wrap',
                 'justify-content',
                 'align-items',
+                'align-self',
+                'grid-template-columns',
+                'grid-template-rows',
+                'grid-column',
+                'flex',
+                'flex-grow',
+                'flex-shrink',
+                'order',
                 'gap',
                 'overflow',
               ],
@@ -231,6 +288,39 @@ export function GrapesStudio({
         traitManager: {
           appendTo: traitsRef.current || undefined,
         },
+        assetManager: {
+          upload: false,
+          autoAdd: false,
+          dropzone: Boolean(assetCfgRef.current?.canUpload),
+          assets: (assetCfgRef.current?.assets || []).map((a) => ({
+            type: 'image',
+            src: a.src,
+            name: a.isUsed === false ? `[Unused] ${a.name || 'Theme Image'}` : a.name || 'Theme Image',
+            height: 0,
+            width: 0,
+            __metaId: a.id,
+            __isUsed: a.isUsed,
+          })),
+          uploadFile: async (ev: any) => {
+            const cfg = assetCfgRef.current;
+            if (!cfg?.onUpload || !cfg.canUpload) return;
+            const rawFiles = ev.dataTransfer ? ev.dataTransfer.files : ev.target?.files;
+            const files: File[] = rawFiles ? Array.from(rawFiles) : [];
+            if (files.length === 0) return;
+            const uploaded = await cfg.onUpload(files);
+            if (uploaded.length > 0 && editorRef.current) {
+              editorRef.current.AssetManager.add(
+                uploaded.map((a) => ({
+                  type: 'image',
+                  src: a.src,
+                  name: a.isUsed === false ? `[Unused] ${a.name || 'Theme Image'}` : a.name || 'Theme Image',
+                  __metaId: a.id,
+                  __isUsed: a.isUsed,
+                }))
+              );
+            }
+          },
+        },
         deviceManager: {
           devices: [
             { name: 'Desktop', width: '' },
@@ -260,16 +350,31 @@ export function GrapesStudio({
         const doc = editor.Canvas.getDocument();
         if (doc && doc.head) {
           const baseStyle = doc.createElement('style');
+          baseStyle.setAttribute('data-gjs-theme', 'true');
           baseStyle.innerHTML = `
             *, *::before, *::after { box-sizing: border-box; }
             html, body { margin: 0; padding: 0; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: #0f172a; background: #ffffff; }
             a { color: inherit; }
             img { max-width: 100%; }
             ${themeCss || ''}
+            ${canvasFrameCss || ''}
           `;
           doc.head.appendChild(baseStyle);
         }
         if (outlinesOn) editor.runCommand('sw-visibility');
+      });
+
+      // Sync safe deletion inside GrapesJS AssetManager back to Cloudinary / DB
+      editor.on('asset:remove', (asset: any) => {
+        const cfg = assetCfgRef.current;
+        if (!cfg?.onDelete || !cfg.canDelete) return;
+        const metaId = Number(asset?.get?.('__metaId') || 0);
+        const src = String(asset?.get?.('src') || '');
+        if (!metaId && !src) return;
+        const matched = cfg.assets.find((a) => (metaId && a.id === metaId) || a.src === src);
+        if (matched) {
+          cfg.onDelete(matched).catch(() => {});
+        }
       });
 
       // Load stored document (native GrapesJS OR auto-converted Puck/Craft.js)
@@ -283,6 +388,12 @@ export function GrapesStudio({
         editor.setStyle(docData.styles);
       } else if (docData.css) {
         editor.setStyle(docData.css);
+      }
+      if (canvasFrameCss) {
+        const firstChild = editor.getWrapper()?.components?.()?.at?.(0);
+        if (firstChild && !firstChild.getAttributes?.()['data-print-frame']) {
+          firstChild.addAttributes({ 'data-print-frame': 'true' });
+        }
       }
 
       // Prevent navigation inside the editing canvas
@@ -315,9 +426,62 @@ export function GrapesStudio({
         editorRef.current.destroy();
         editorRef.current = null;
       }
+      for (const ref of [blocksRef, layersRef, selectorsRef, stylesRef, traitsRef]) {
+        if (ref.current) ref.current.innerHTML = '';
+      }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mounted, preset, readOnly]);
+
+  useEffect(() => {
+    const ed = editorRef.current;
+    if (!ed || !assetManagerConfig?.assets) return;
+    const am = ed.AssetManager;
+    const existingSrcs = new Set<string>(
+      (am.getAll()?.models || []).map((m: any) => String(m.get('src') || ''))
+    );
+    const toAdd = assetManagerConfig.assets
+      .filter((a) => a.src && !existingSrcs.has(a.src))
+      .map((a) => ({
+        type: 'image',
+        src: a.src,
+        name: a.isUsed === false ? `[Unused] ${a.name || 'Theme Image'}` : a.name || 'Theme Image',
+        __metaId: a.id,
+        __isUsed: a.isUsed,
+      }));
+    if (toAdd.length > 0) am.add(toAdd);
+  }, [assetManagerConfig?.assets]);
+
+  useEffect(() => {
+    const ed = editorRef.current;
+    if (!ed) return;
+    const doc = ed.Canvas?.getDocument?.();
+    const styleEl = doc?.head?.querySelector?.('style[data-gjs-theme="true"]');
+    if (styleEl) {
+      styleEl.innerHTML = `
+        *, *::before, *::after { box-sizing: border-box; }
+        html, body { margin: 0; padding: 0; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: #0f172a; background: #ffffff; }
+        a { color: inherit; }
+        img { max-width: 100%; }
+        ${themeCss || ''}
+        ${canvasFrameCss || ''}
+      `;
+    }
+  }, [themeCss, canvasFrameCss]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        if (!readOnly && onSaveRef.current) {
+          e.preventDefault();
+          onSaveRef.current(exportDocument());
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [readOnly]);
 
   const handleSetDevice = (device: 'Desktop' | 'Tablet' | 'Mobile') => {
     setActiveDevice(device);
@@ -355,6 +519,56 @@ export function GrapesStudio({
     }
   };
 
+  const handleFetchLiveKeys = async () => {
+    const ep = selectedEndpoint.trim().replace(/^\/+/, '');
+    if (!ep || !isAllowedPublicEndpoint(ep)) return;
+    setLoadingSampleKeys(true);
+    try {
+      const qs = previewWebsiteId > 0 ? `?websiteId=${previewWebsiteId}&limit=1` : '?limit=1';
+      const cleanEp = ep.replace(/\[[^\]]+\]/g, 'sample');
+      const res = await fetch(`/api/preview/${cleanEp}${qs}`, { cache: 'no-store' });
+      const json = await res.json();
+      setLiveSampleSource(json?.source === 'live_db' ? `Live DB (#${previewWebsiteId})` : 'Demo Fixture');
+      const sampleObj = Array.isArray(json?.data) ? json.data[0] : json?.data || json?.item || json;
+      if (sampleObj && typeof sampleObj === 'object') {
+        setLiveSampleKeys(Object.keys(sampleObj).filter((k) => !['password_hash', 'password', 'secret_key'].includes(k)));
+      }
+    } catch {
+      setLiveSampleSource('Fetch failed');
+    } finally {
+      setLoadingSampleKeys(false);
+    }
+  };
+
+  const handleToggleLivePreview = () => {
+    if (!livePreviewMode) {
+      setPreviewDocSnap(exportDocument());
+    }
+    setLivePreviewMode((v) => !v);
+  };
+
+  const handleApplyCodeToCanvas = () => {
+    const ed = editorRef.current;
+    if (!ed || readOnly) return;
+    const safeHtml = sanitizeHtml(codeSnapshot.html || '');
+    const safeCss = sanitizeCustomCss(codeSnapshot.css || '');
+    ed.setComponents(safeHtml);
+    ed.setStyle(safeCss);
+    onChangeRef.current?.(exportDocument());
+    setShowCodeModal(false);
+  };
+
+  const handleDownloadJson = () => {
+    const doc = exportDocument();
+    const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `grapesjs-${preset}-${Date.now()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const handleOpenCode = () => {
     const snap = exportDocument();
     setCodeSnapshot({ html: snap.html, css: snap.css });
@@ -370,7 +584,9 @@ export function GrapesStudio({
   }
 
   const endpointValid = !selectedEndpoint || isAllowedPublicEndpoint(selectedEndpoint);
-  const availableKeys = getCatalogKeysForEndpoint(selectedEndpoint || undefined);
+  const availableKeys = Array.from(
+    new Set([...getCatalogKeysForEndpoint(selectedEndpoint || undefined), ...liveSampleKeys])
+  );
 
   return (
     <div className="gjs-studio-root flex flex-col w-full h-full min-h-0 overflow-hidden bg-bg text-fg">
@@ -417,6 +633,46 @@ export function GrapesStudio({
           >
             <FiCode className="w-3.5 h-3.5" />
           </button>
+          <button
+            type="button"
+            onClick={() => editorRef.current?.runCommand('open-assets')}
+            className="p-1.5 rounded-md border border-border bg-surface hover:bg-surface-hover text-fg-muted hover:text-fg cursor-pointer"
+            title="Open Asset Manager (Cloudinary Theme Images)"
+          >
+            <FiImage className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={handleToggleLivePreview}
+            className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-md border text-[11px] font-semibold cursor-pointer ${
+              livePreviewMode ? 'border-primary bg-primary text-light' : 'border-border bg-surface text-fg-muted hover:text-fg'
+            }`}
+            title="Toggle Live API Data Preview"
+          >
+            <FiEye className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">{livePreviewMode ? 'Exit Preview' : 'Live Preview'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleDownloadJson}
+            className="p-1.5 rounded-md border border-border bg-surface hover:bg-surface-hover text-fg-muted hover:text-fg cursor-pointer"
+            title="Export GrapesJS JSON"
+          >
+            <FiDownload className="w-3.5 h-3.5" />
+          </button>
+          {previewWebsites && previewWebsites.length > 0 && (
+            <select
+              value={previewWebsiteId}
+              onChange={(e) => setPreviewWebsiteId(Number(e.target.value) || 0)}
+              className="px-2 py-1 rounded-md border border-border bg-surface text-fg text-[11px] max-w-[140px]"
+              title="Data source for Live API Preview"
+            >
+              <option value={0}>Demo Data</option>
+              {previewWebsites.map((w) => (
+                <option key={w.id} value={w.id}>{w.name}</option>
+              ))}
+            </select>
+          )}
           <button
             type="button"
             onClick={() => editorRef.current?.runCommand('fullscreen')}
@@ -487,9 +743,9 @@ export function GrapesStudio({
       </div>
 
       {/* Main 3-Pane Studio Workspace */}
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
+      <div className="flex-1 min-h-0 flex w-full overflow-hidden">
         {/* LEFT: Blocks / Layers / Extra */}
-        <aside className="lg:col-span-2 border-r border-border bg-surface flex flex-col min-h-0 overflow-hidden">
+        <aside className="w-[228px] shrink-0 border-r border-border bg-surface flex flex-col min-h-0 overflow-hidden">
           <div className="flex border-b border-border bg-bg-subtle shrink-0 text-[11px]">
             <button
               type="button"
@@ -532,13 +788,26 @@ export function GrapesStudio({
           </div>
         </aside>
 
-        {/* CENTER: GrapesJS Iframe Canvas */}
-        <main className="lg:col-span-7 min-h-0 h-full overflow-hidden bg-bg-subtle relative" style={canvasStyle}>
-          <div ref={canvasRef} className="w-full h-full" />
+        {/* CENTER: GrapesJS Iframe Canvas OR Live API Preview */}
+        <main className="flex-1 min-w-0 min-h-0 h-full overflow-hidden bg-bg-subtle relative" style={canvasStyle}>
+          <div ref={canvasRef} className={`w-full h-full ${livePreviewMode ? 'hidden' : 'block'}`} />
+          {livePreviewMode && (
+            <div className="w-full h-full overflow-auto bg-bg flex justify-center p-3">
+              <div
+                className="bg-surface shadow-lg rounded-lg overflow-hidden transition-all w-full"
+                style={{
+                  maxWidth: activeDevice === 'Mobile' ? '390px' : activeDevice === 'Tablet' ? '768px' : '100%',
+                  minHeight: '100%',
+                }}
+              >
+                <GrapesRender data={previewDocSnap} previewWebsiteId={previewWebsiteId || undefined} />
+              </div>
+            </div>
+          )}
         </main>
 
         {/* RIGHT: Style Manager / Traits / Data & Route */}
-        <aside className="lg:col-span-3 border-l border-border bg-surface flex flex-col min-h-0 overflow-hidden">
+        <aside className="w-[280px] shrink-0 border-l border-border bg-surface flex flex-col min-h-0 overflow-hidden">
           {extraRightPanel}
           <div className="grid grid-cols-3 border-b border-border bg-bg-subtle shrink-0 text-[11px]">
             <button
@@ -631,6 +900,48 @@ export function GrapesStudio({
                     }}
                     className="w-full px-2 py-1 rounded border border-border bg-surface text-fg font-mono text-[11px]"
                   />
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="space-y-0.5">
+                      <span className="text-[10px] text-fg-muted">Limit</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={50}
+                        value={selectedLimit}
+                        onChange={(e) => {
+                          setSelectedLimit(e.target.value);
+                          updateSelectedAttr('data-gjs-limit', e.target.value);
+                        }}
+                        className="w-full px-2 py-1 rounded border border-border bg-surface text-fg font-mono text-[11px]"
+                      />
+                    </label>
+                    <label className="space-y-0.5">
+                      <span className="text-[10px] text-fg-muted">Sort</span>
+                      <select
+                        value={selectedSort}
+                        onChange={(e) => {
+                          setSelectedSort(e.target.value);
+                          updateSelectedAttr('data-gjs-sort', e.target.value);
+                        }}
+                        className="w-full px-2 py-1 rounded border border-border bg-surface text-fg text-[11px]"
+                      >
+                        <option value="desc">Newest first</option>
+                        <option value="asc">Oldest first</option>
+                      </select>
+                    </label>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!selectedEndpoint || !endpointValid || loadingSampleKeys}
+                    onClick={handleFetchLiveKeys}
+                    className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded border border-primary-border bg-primary-soft text-primary text-[11px] font-semibold hover:bg-primary hover:text-light transition-colors disabled:opacity-50 cursor-pointer"
+                  >
+                    <FiRefreshCw className={`w-3 h-3 ${loadingSampleKeys ? 'animate-spin' : ''}`} />
+                    <span>{loadingSampleKeys ? 'Fetching...' : 'Fetch Live API Keys'}</span>
+                  </button>
+                  {liveSampleSource && (
+                    <div className="text-[10px] text-fg-subtle">Source: <span className="font-semibold text-fg">{liveSampleSource}</span> ({liveSampleKeys.length} live keys)</div>
+                  )}
                 </div>
 
                 <div className="rounded-lg border border-border bg-bg-subtle p-2.5 space-y-2">
@@ -728,32 +1039,50 @@ export function GrapesStudio({
         </aside>
       </div>
 
-      {/* View Code Modal */}
+      {/* Editable Code Modal (Full HTML & CSS Control Inside GrapesJS) */}
       {showCodeModal && (
         <div className="fixed inset-0 z-50 bg-dark/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-surface text-fg border border-border rounded-xl shadow-2xl w-full max-w-4xl max-h-[82vh] flex flex-col overflow-hidden">
+          <div className="bg-surface text-fg border border-border rounded-xl shadow-2xl w-full max-w-5xl max-h-[85vh] flex flex-col overflow-hidden">
             <div className="px-4 py-2.5 border-b border-border flex items-center justify-between bg-bg-subtle">
-              <span className="text-xs font-semibold">Generated HTML & CSS</span>
-              <button
-                type="button"
-                onClick={() => setShowCodeModal(false)}
-                className="p-1 rounded hover:bg-surface-hover cursor-pointer"
-              >
-                <FiX className="w-4 h-4" />
-              </button>
+              <span className="text-xs font-semibold">Edit HTML & CSS (Sanitized on Apply)</span>
+              <div className="flex items-center gap-2">
+                {!readOnly && (
+                  <button
+                    type="button"
+                    onClick={handleApplyCodeToCanvas}
+                    className="inline-flex items-center gap-1 px-3 py-1 rounded-md bg-primary text-light text-[11px] font-semibold cursor-pointer"
+                  >
+                    <FiCheck className="w-3.5 h-3.5" />
+                    Apply to Canvas
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowCodeModal(false)}
+                  className="p-1 rounded hover:bg-surface-hover cursor-pointer"
+                >
+                  <FiX className="w-4 h-4" />
+                </button>
+              </div>
             </div>
             <div className="flex-1 overflow-y-auto p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 flex flex-col">
                 <span className="text-[11px] font-bold uppercase text-fg-muted">HTML</span>
-                <pre className="p-3 rounded-lg bg-bg-subtle border border-border text-[11px] font-mono overflow-auto max-h-[55vh] whitespace-pre-wrap break-all">
-                  {codeSnapshot.html}
-                </pre>
+                <textarea
+                  value={codeSnapshot.html}
+                  readOnly={readOnly}
+                  onChange={(e) => setCodeSnapshot((prev) => ({ ...prev, html: e.target.value }))}
+                  className="flex-1 min-h-[45vh] p-3 rounded-lg bg-bg-subtle border border-border text-[11px] font-mono resize-none focus:outline-none focus:border-primary"
+                />
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 flex flex-col">
                 <span className="text-[11px] font-bold uppercase text-fg-muted">CSS</span>
-                <pre className="p-3 rounded-lg bg-bg-subtle border border-border text-[11px] font-mono overflow-auto max-h-[55vh] whitespace-pre-wrap break-all">
-                  {codeSnapshot.css}
-                </pre>
+                <textarea
+                  value={codeSnapshot.css}
+                  readOnly={readOnly}
+                  onChange={(e) => setCodeSnapshot((prev) => ({ ...prev, css: e.target.value }))}
+                  className="flex-1 min-h-[45vh] p-3 rounded-lg bg-bg-subtle border border-border text-[11px] font-mono resize-none focus:outline-none focus:border-primary"
+                />
               </div>
             </div>
           </div>

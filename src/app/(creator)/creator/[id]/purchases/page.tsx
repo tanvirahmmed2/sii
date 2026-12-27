@@ -301,7 +301,7 @@ export default function CreatorPurchasesPage() {
         </div>
 
         {activeSubscription ? (
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-center">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
             <div className="space-y-1">
               <span className="text-fg-subtle text-[10px] uppercase font-semibold">
                 {t('Package')}
@@ -313,21 +313,6 @@ export default function CreatorPurchasesPage() {
                 {activeSubscription.package_description ||
                   'Website hosting & creator studio tools.'}
               </p>
-            </div>
-
-            <div className="space-y-1">
-              <span className="text-fg-subtle text-[10px] uppercase font-semibold">
-                {t('Websites Limit')}
-              </span>
-              <div className="text-sm font-semibold font-mono text-fg tabular-nums">
-                {activeSubscription.websitesAllowed ?? activeSubscription.max_websites ?? 1}{' '}
-                {(activeSubscription.websitesAllowed ?? activeSubscription.max_websites ?? 1) === 1
-                  ? 'Website'
-                  : 'Websites'}
-              </div>
-              <span className="text-[10px] text-fg-muted">
-                {t('Full subdomain & edge support')}
-              </span>
             </div>
 
             <div className="space-y-1">

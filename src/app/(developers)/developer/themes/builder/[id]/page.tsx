@@ -1,9 +1,8 @@
 'use client';
-import React, { useContext, useState } from 'react';
-import { useParams, useSearchParams } from 'next/navigation';
+import React, { useContext } from 'react';
+import { useParams } from 'next/navigation';
 import { Context } from 'src/component/helper/Context';
 import GrapesThemeStudio from 'src/component/themes/GrapesThemeStudio';
-import ModularThemeStudio from 'src/component/themes/ModularThemeStudio';
 import useTranslation from 'next-translate/useTranslation';
 
 function canEditThemes(user: any): boolean {
@@ -17,43 +16,17 @@ function canEditThemes(user: any): boolean {
 }
 
 export default function DeveloperThemeBuilderPage() {
-  const { t } = useTranslation('common');
+    const { t } = useTranslation('common');
     const params: any = useParams();
-    const searchParams = useSearchParams();
     const { user } = useContext<any>(Context) || {};
     const themeId = Number(params?.id);
-    const [studioMode, setStudioMode] = useState<'modular' | 'visual'>(
-        searchParams?.get('editor') === 'visual' ? 'visual' : 'modular'
-    );
 
     if (!themeId) {
-        return <div className="p-6 text-xs text-secondary">{t("Invalid Theme ID")}</div>;
-    }
-
-    if (studioMode === 'modular') {
-        return (
-            <ModularThemeStudio
-                mode="developer"
-                themeId={themeId}
-                backHref="/developer/themes"
-                canEdit={canEditThemes(user)}
-                onSwitchToVisual={() => setStudioMode('visual')}
-            />
-        );
+        return <div className="p-6 text-xs text-secondary">{t('Invalid Theme ID')}</div>;
     }
 
     return (
-        <div className="flex flex-col h-full overflow-hidden bg-bg text-fg">
-            <div className="px-4 py-1.5 bg-surface text-fg border-b border-border flex items-center justify-between text-xs shrink-0">
-                <span className="font-medium">Visual Theme Studio (GrapesJS)</span>
-                <button
-                    type="button"
-                    onClick={() => setStudioMode('modular')}
-                    className="magic-btn-primary px-2.5 py-1 text-xs font-semibold cursor-pointer"
-                >
-                    Switch to Modular Code IDE
-                </button>
-            </div>
+        <div className="flex flex-col h-full min-h-0 overflow-hidden bg-bg text-fg">
             <GrapesThemeStudio
                 mode="developer"
                 themeId={themeId}

@@ -8,7 +8,7 @@ import { SITE_MAIL, SITE_CONTACT } from 'src/lib/database/secret';
 import LoadingScreen from 'src/component/common/LoadingScreen';
 import { Context } from 'src/component/helper/Context';
 import useTranslation from 'next-translate/useTranslation';
-import { getPackageMonthlyRate } from 'src/lib/paystation/currencies';
+import { getPackageRegularMonthlyRate } from 'src/lib/paystation/currencies';
 
 export default function PackagesPage() {
   const { t } = useTranslation('common');
@@ -94,7 +94,7 @@ export default function PackagesPage() {
 
   const sortedPackages = useMemo(() => {
     const getPrice = (pkg: any) => {
-      const monthlyRate = getPackageMonthlyRate(pkg, currency);
+      const monthlyRate = getPackageRegularMonthlyRate(pkg, currency);
       return billingCycle === 'YEARLY' ? monthlyRate * 12 : monthlyRate;
     };
     return [...(packages || [])]
@@ -160,7 +160,7 @@ export default function PackagesPage() {
       <div className="grid gap-6 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 items-stretch">
         {sortedPackages.map((pkg: any, idx: any) => {
           const hasTrial = Boolean(pkg.is_trial) || Number(pkg.trial_days || 0) > 0;
-          const regularMonthlyRate = getPackageMonthlyRate(pkg, currency);
+          const regularMonthlyRate = getPackageRegularMonthlyRate(pkg, currency);
           const isFreeTrialOnly = Boolean(pkg.is_trial) && regularMonthlyRate <= 0;
           const monthlyRate = isFreeTrialOnly ? 0 : regularMonthlyRate;
           const price = !isFreeTrialOnly && billingCycle === 'YEARLY' ? monthlyRate * 12 : monthlyRate;

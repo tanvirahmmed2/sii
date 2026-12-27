@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { hasModulePermission } from 'src/lib/middleware/developer';
+import { invalidateMarketingHomeCache } from 'src/lib/redis/redisClient';
 export async function GET(request: any) {
     try {
         const auth = await hasModulePermission(request, 'reviews');
@@ -106,6 +107,7 @@ export async function PUT(request: any) {
         }
         const updatedRow = res.rows[0];
         const newStatus = updatedRow.is_approved ? 'APPROVED' : 'PENDING';
+        await invalidateMarketingHomeCache('reviews').catch(() => {});
         return NextResponse.json({
             success: true,
             message: `Review #${reviewId} has been successfully updated to ${newStatus}.`,
@@ -141,6 +143,7 @@ export async function DELETE(request: any) {
         if (res.rows.length === 0) {
             return NextResponse.json({ success: false, error: 'Review not found' }, { status: 404 });
         }
+        await invalidateMarketingHomeCache('reviews').catch(() => {});
         return NextResponse.json({
             success: true,
             message: 'Review permanently removed.',

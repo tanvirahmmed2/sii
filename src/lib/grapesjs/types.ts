@@ -149,6 +149,6 @@ export interface BuilderBlockSpec {
   id: string;
   label: string;
   category: string;
-  content: string;
+  content: string | Record<string, any>;
   media?: string;
 }

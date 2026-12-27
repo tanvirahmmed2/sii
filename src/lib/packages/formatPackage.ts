@@ -55,7 +55,6 @@ export function formatPackageRecord(p: any) {
   const maxOfficers = normalizePackageLimit(p.max_officers, 10);
   const maxStorageMb = normalizePackageLimit(p.max_storage_mb, 5120);
   const maxCourses = normalizePackageLimit(p.max_courses, 0);
-  const maxWebsites = normalizePackageLimit(p.max_websites, 1);
 
   const monthlySmsLimit = normalizePackageLimit(
     p.sms_credits_per_month ?? p.monthly_sms_limit,
@@ -108,7 +107,6 @@ export function formatPackageRecord(p: any) {
     max_storage_mb: maxStorageMb,
     max_storage: formatPackageStorage(maxStorageMb),
     max_courses: maxCourses,
-    max_websites: maxWebsites,
     is_sms_allowed: p.is_sms_allowed !== false,
     monthly_sms_limit: monthlySmsLimit,
     sms_credits_per_month: monthlySmsLimit,

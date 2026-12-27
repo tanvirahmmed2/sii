@@ -482,6 +482,8 @@ export default function DeveloperEmailThemesPage() {
 
             {emailEditorMode === 'visual' ? (
               <GrapesEmailBuilder
+                editorKey={editingId ?? 'new'}
+                initialHtml={formState.html_template}
                 onCompileHtml={(compiledHtml) =>
                   setFormState((s) => ({ ...s, html_template: compiledHtml }))
                 }

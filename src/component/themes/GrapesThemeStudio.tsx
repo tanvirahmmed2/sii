@@ -38,9 +38,9 @@ import { THEME_STARTER_BLUEPRINTS } from 'src/lib/themes/presets';
 import { TenantThemeContext, TenantThemeContextValue } from './TenantThemeContext';
 import { CardRecordContext } from './CardRecordContext';
 import { TenantWebsiteContext } from 'src/component/helper/WebsiteContext';
-import { getPuckConfigForSurface, PUCK_RESPONSIVE_VIEWPORTS } from './puckConfig';
 import { GrapesStudio } from 'src/lib/grapesjs/GrapesStudio';
 import { sanitizeCustomCss, sanitizeSafeUrl } from 'src/lib/themes/validation';
+import { toGrapesDocument } from 'src/lib/grapesjs/converter';
 import { calculateColorShades } from 'src/lib/utils/colors';
 import useTranslation from 'next-translate/useTranslation';
 
@@ -100,8 +100,9 @@ export default function GrapesThemeStudio({
     const [previewDarkMode, setPreviewDarkMode] = useState(false);
     const [canvasRevision, setCanvasRevision] = useState(0);
 
-    // Creator website assignment
+    // Creator website assignment & developer live API preview websites
     const [websites, setWebsites] = useState<any[]>([]);
+    const [previewWebsites, setPreviewWebsites] = useState<Array<{ id: number; name: string; slug?: string }>>([]);
     const [selectedWebsiteId, setSelectedWebsiteId] = useState('');
     const [isAppliedToWebsite, setIsAppliedToWebsite] = useState(false);
 
@@ -166,6 +167,9 @@ export default function GrapesThemeStudio({
                 prev && loadedCards.some((c) => Number(c.id) === Number(prev)) ? prev : (loadedCards[0]?.id ?? null)
             );
             setThemeImages(Array.isArray(th.images) ? th.images : []);
+            if (Array.isArray(json.websites)) {
+                setPreviewWebsites(json.websites.map((w: any) => ({ id: Number(w.id), name: String(w.name || w.slug || `Site #${w.id}`), slug: w.slug })));
+            }
             if (th.website_id) setSelectedWebsiteId(String(th.website_id));
             setIsAppliedToWebsite(Boolean(th.is_active && th.website_id));
         } catch (err: any) {
@@ -405,8 +409,9 @@ export default function GrapesThemeStudio({
         if (!canEdit || !activePage) return;
         const bp = (THEME_STARTER_BLUEPRINTS as Record<string, any>)[blueprintKey];
         if (!bp?.puck_data) return;
-        currentDraftRef.current = bp.puck_data;
-        setPages((prev) => prev.map((p) => (Number(p.id) === Number(activePage.id) ? { ...p, puck_data: bp.puck_data } : p)));
+        const gjsDoc = toGrapesDocument(bp.puck_data);
+        currentDraftRef.current = gjsDoc;
+        setPages((prev) => prev.map((p) => (Number(p.id) === Number(activePage.id) ? { ...p, puck_data: gjsDoc as any } : p)));
         setCanvasRevision((v) => v + 1);
         flash(`Applied blueprint "${bp.label || blueprintKey}" — click Save to persist`);
     };
@@ -500,7 +505,29 @@ export default function GrapesThemeStudio({
         }
     };
 
-    const activeSurfaceConfig = useMemo(() => getPuckConfigForSurface(activeSurface), [activeSurface]);
+    const handleSeedDemoCards = async () => {
+        if (!canEdit || saving) return;
+        setSaving(true);
+        setError('');
+        try {
+            const res = await fetch(cardsApi, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'seed_cards' }),
+            });
+            const json = await res.json();
+            if (!res.ok || !json?.success) throw new Error(json?.error || 'Failed to seed demo cards');
+            if (Array.isArray(json.cards)) {
+                setCards(json.cards);
+                setSelectedCardId((prev) => prev || (json.cards[0]?.id ?? null));
+            }
+            flash(`Seeded ${Number(json.added || 0)} demo card(s)`);
+        } catch (err: any) {
+            setError(err?.message || 'Seed cards failed');
+        } finally {
+            setSaving(false);
+        }
+    };
 
     const activeSurfaceData = useMemo(() => {
         if (activeSurface === 'navbar') return navbarData;
@@ -664,6 +691,15 @@ export default function GrapesThemeStudio({
                         <FiSliders className="w-3.5 h-3.5" />
                         <span className="hidden sm:inline">Tokens</span>
                     </button>
+                    <Link
+                        href={`/themes/${themeId}/preview`}
+                        target="_blank"
+                        className="magic-btn-secondary px-2.5 py-1.5 text-xs"
+                        title="Open storefront preview"
+                    >
+                        <FiGlobe className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">Preview</span>
+                    </Link>
                     {imagesApi && (
                         <button
                             type="button"
@@ -846,14 +882,25 @@ export default function GrapesThemeStudio({
                         );
                     })}
                     {canEdit && (
-                        <button
-                            type="button"
-                            onClick={() => setShowNewCardBar((v) => !v)}
-                            className="magic-btn-primary px-2 py-1 text-[11px] cursor-pointer"
-                        >
-                            <FiPlus className="w-3 h-3" />
-                            New Card
-                        </button>
+                        <>
+                            <button
+                                type="button"
+                                onClick={() => setShowNewCardBar((v) => !v)}
+                                className="magic-btn-primary px-2 py-1 text-[11px] cursor-pointer"
+                            >
+                                <FiPlus className="w-3 h-3" />
+                                New Card
+                            </button>
+                            <button
+                                type="button"
+                                disabled={saving}
+                                onClick={handleSeedDemoCards}
+                                className="magic-btn-secondary px-2 py-1 text-[11px] cursor-pointer"
+                            >
+                                <FiRefreshCw className="w-3 h-3" />
+                                Seed Demo Cards
+                            </button>
+                        </>
                     )}
                 </div>
             )}
@@ -1075,6 +1122,49 @@ export default function GrapesThemeStudio({
                     saving={saving}
                     saveLabel={`Save ${activeSurface === 'pages' ? 'Page' : activeSurface === 'cards' ? 'Card' : activeSurface}`}
                     readOnly={!canEdit}
+                    previewWebsites={previewWebsites}
+                    assetManagerConfig={
+                        imagesApi
+                            ? {
+                                  assets: themeImages.map((img) => ({
+                                      id: Number(img.id),
+                                      src: String(img.image || ''),
+                                      name: img.title || 'Theme Image',
+                                      isUsed: !unusedImageIds.has(Number(img.id)),
+                                  })),
+                                  canUpload: Boolean(canEdit),
+                                  canDelete: Boolean(canEdit),
+                                  onUpload: async (files) => {
+                                      const uploaded: Array<{ id: number; src: string; name?: string; isUsed?: boolean }> = [];
+                                      for (const file of files) {
+                                          const fd = new FormData();
+                                          fd.append('file', file);
+                                          fd.append('title', file.name.replace(/\.[^.]+$/, ''));
+                                          const res = await fetch(imagesApi, { method: 'POST', body: fd });
+                                          const json = await res.json();
+                                          if (res.ok && json?.success && json.image) {
+                                              setThemeImages((prev) => [json.image, ...prev]);
+                                              uploaded.push({
+                                                  id: Number(json.image.id),
+                                                  src: String(json.image.image || ''),
+                                                  name: json.image.title || file.name,
+                                                  isUsed: false,
+                                              });
+                                          }
+                                      }
+                                      if (uploaded.length > 0) {
+                                          flash(`Uploaded ${uploaded.length} image(s) to Cloudinary`);
+                                          loadThemeImages();
+                                      }
+                                      return uploaded;
+                                  },
+                                  onDelete: async (asset) => {
+                                      const match = themeImages.find((img) => Number(img.id) === Number(asset.id));
+                                      if (match) await handleDeleteThemeAsset(match);
+                                  },
+                              }
+                            : undefined
+                    }
                 />
             </div>
         </div>

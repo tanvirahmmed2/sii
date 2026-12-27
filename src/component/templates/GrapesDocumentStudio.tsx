@@ -2,11 +2,12 @@
 import React, { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'react-hot-toast';
-import { FiArrowLeft, FiCopy, FiEye, FiRefreshCw, FiSave, FiTag } from 'react-icons/fi';
-import { GrapesStudio } from 'src/lib/grapesjs/GrapesStudio';
+import { FiArrowLeft, FiEye, FiRefreshCw, FiSave } from 'react-icons/fi';
+import { PrintTemplateCanvas } from 'src/lib/grapesjs/PrintTemplateCanvas';
 import { hasLayoutContent, interpolateLayoutData, toGrapesDocument } from 'src/lib/grapesjs/converter';
-import { generateStarterDocumentPuckData } from 'src/lib/templates/documentPuckStarter';
+import { buildDemoTemplateGjs } from 'src/lib/templates/grapesTemplateDemos';
 import { toCardPixels } from 'src/lib/templates/idCardPuckStarter';
+import { getStrictPrintSpec, validateTemplateMetadata } from 'src/lib/templates/printSpecs';
 import { getDefaultMergeTagsForTask } from 'src/lib/templates/mergeTags';
 import { CanvasSizeBoxes } from './puckCanvasControls';
 import useTranslation from 'next-translate/useTranslation';
@@ -34,17 +35,9 @@ const EXTRA_DOCUMENT_SAMPLES: Record<string, string> = {
     '{{due_balance}}': '৳ 0',
 };
 
-function defaultDimensionsForTask(taskKey: string, initialTemplate: any): { w: number; h: number; u: 'mm' | 'px' | 'in' } {
-    const rawW = Number(initialTemplate?.dimension_width);
-    const rawH = Number(initialTemplate?.dimension_height);
-    const rawU = initialTemplate?.dimension_unit;
-    if (rawW > 0 && rawH > 0 && (rawU === 'mm' || rawU === 'px' || rawU === 'in')) {
-        return { w: rawW, h: rawH, u: rawU };
-    }
-    const clean = String(taskKey || '').toLowerCase();
-    if (clean.includes('certificate')) return { w: 297, h: 210, u: 'mm' };
-    if (clean.includes('poster')) return { w: 1080, h: 1350, u: 'px' };
-    return { w: 210, h: 297, u: 'mm' };
+function defaultDimensionsForTask(taskKey: string): { w: number; h: number; u: 'mm' | 'px' | 'in' } {
+    const spec = getStrictPrintSpec(taskKey);
+    return { w: spec.widthMm, h: spec.heightMm, u: 'mm' };
 }
 
 export interface GrapesDocumentStudioProps {
@@ -65,7 +58,7 @@ export default function GrapesDocumentStudio({
 }: GrapesDocumentStudioProps) {
     const { t } = useTranslation('common');
     const hasBack = supportsBackSide ?? String(taskKey || '').toLowerCase().includes('id');
-    const initialDims = useMemo(() => defaultDimensionsForTask(taskKey, initialTemplate), [taskKey, initialTemplate]);
+    const initialDims = useMemo(() => defaultDimensionsForTask(taskKey), [taskKey]);
 
     const [name, setName] = useState<string>(initialTemplate?.name || 'Untitled Template');
     const [description] = useState<string>(initialTemplate?.description || '');
@@ -80,14 +73,14 @@ export default function GrapesDocumentStudio({
     const frontDataRef = useRef<any>(
         (() => {
             const raw = initialTemplate?.custom_puck_data || initialTemplate?.puck_data;
-            return toGrapesDocument(hasLayoutContent(raw) ? raw : generateStarterDocumentPuckData(taskKey, 'front'));
+            return toGrapesDocument(hasLayoutContent(raw) ? raw : buildDemoTemplateGjs(taskKey, 'front'));
         })()
     );
     const backDataRef = useRef<any>(
         (() => {
             if (!hasBack) return { gjs: true, html: '', css: '' };
             const raw = initialTemplate?.custom_puck_back_data || initialTemplate?.puck_back_data;
-            return toGrapesDocument(hasLayoutContent(raw) ? raw : generateStarterDocumentPuckData(taskKey, 'back'));
+            return toGrapesDocument(hasLayoutContent(raw) ? raw : buildDemoTemplateGjs(taskKey, 'back'));
         })()
     );
 
@@ -105,6 +98,8 @@ export default function GrapesDocumentStudio({
         return useLivePreview ? interpolateLayoutData(base, sampleReplacements) : base;
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [activeSide, useLivePreview, sampleReplacements, canvasRev]);
+
+    const metaCheck = useMemo(() => validateTemplateMetadata(taskKey, activeData?.html || ''), [taskKey, activeData]);
 
     const handleSaveAll = async (currentDoc?: any) => {
         if (currentDoc) {
@@ -133,8 +128,8 @@ export default function GrapesDocumentStudio({
     };
 
     return (
-        <div className="h-screen overflow-hidden flex flex-col bg-bg text-fg">
-            <header className="px-3 sm:px-4 py-2 border-b border-border bg-surface flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="h-full w-full min-h-0 overflow-hidden flex flex-col bg-bg text-fg">
+            <header className="px-3 py-1.5 border-b border-border bg-surface flex flex-wrap items-center justify-between gap-2 shrink-0 min-w-0">
                 <div className="flex items-center gap-2 min-w-0">
                     <Link href={onExitUrl} className="magic-btn-secondary px-2.5 py-1.5 text-xs font-medium">
                         <FiArrowLeft className="w-3.5 h-3.5" />
@@ -146,7 +141,23 @@ export default function GrapesDocumentStudio({
                         onChange={(e) => setName(e.target.value)}
                         className="input-style py-1 px-2.5 text-xs font-semibold w-48 sm:w-64"
                     />
-                    <span className="magic-pill magic-pill-primary text-[10px] font-mono uppercase">GrapesJS Doc</span>
+                    <span className="magic-pill magic-pill-primary text-[10px] font-mono uppercase">
+                        Print Studio • {dimWidth}×{dimHeight}{dimUnit}
+                    </span>
+                    <span
+                        className={`text-[10px] px-2 py-0.5 rounded-full border font-medium ${
+                            metaCheck.complete
+                                ? 'border-primary-border bg-primary-soft text-primary'
+                                : 'border-secondary-border bg-secondary-soft text-secondary'
+                        }`}
+                        title={
+                            metaCheck.complete
+                                ? 'All required document fields present'
+                                : `Missing: ${metaCheck.missing.map((m) => m.label).join(', ')}`
+                        }
+                    >
+                        {metaCheck.complete ? 'Fields OK' : `${metaCheck.missing.length} missing`}
+                    </span>
                 </div>
 
                 <div className="flex items-center gap-2 flex-wrap">
@@ -193,13 +204,13 @@ export default function GrapesDocumentStudio({
                     <button
                         type="button"
                         onClick={() => {
-                            const fresh = toGrapesDocument(generateStarterDocumentPuckData(taskKey, activeSide));
+                            const fresh = buildDemoTemplateGjs(taskKey, activeSide);
                             if (activeSide === 'back') backDataRef.current = fresh;
                             else frontDataRef.current = fresh;
                             setCanvasRev((v) => v + 1);
                         }}
                         className="magic-btn-secondary px-2.5 py-1.5 text-xs cursor-pointer"
-                        title="Reset to starter layout"
+                        title="Reset to official demo layout"
                     >
                         <FiRefreshCw className="w-3.5 h-3.5" />
                     </button>
@@ -217,10 +228,15 @@ export default function GrapesDocumentStudio({
             </header>
 
             <div className="flex-1 min-h-0 overflow-hidden">
-                <GrapesStudio
+                <PrintTemplateCanvas
                     key={`${activeSide}-${canvasRev}-${useLivePreview ? 'sample' : 'edit'}`}
-                    preset="document"
+                    kind="document"
                     data={activeData}
+                    dimWidth={dimWidth}
+                    dimHeight={dimHeight}
+                    dimUnit={dimUnit}
+                    safeMarginMm={10}
+                    mergeTags={mergeTags}
                     onChange={(nextDoc) => {
                         if (useLivePreview) return;
                         if (activeSide === 'back') backDataRef.current = nextDoc;
@@ -230,31 +246,6 @@ export default function GrapesDocumentStudio({
                     saving={saving}
                     saveLabel="Save Document"
                     readOnly={useLivePreview}
-                    extraLeftTab={{
-                        label: 'Tags',
-                        content: (
-                            <div className="p-2.5 space-y-1.5">
-                                <div className="flex items-center gap-1 text-[10px] font-bold uppercase text-fg-subtle pb-1">
-                                    <FiTag className="w-3 h-3" />
-                                    <span>Merge Tags</span>
-                                </div>
-                                {mergeTags.map((mt) => (
-                                    <button
-                                        key={mt.tag}
-                                        type="button"
-                                        onClick={() => {
-                                            navigator.clipboard?.writeText(mt.tag);
-                                            toast.success(`Copied ${mt.tag}`);
-                                        }}
-                                        className="w-full text-left px-2 py-1.5 rounded border border-border bg-surface hover:bg-surface-hover text-[11px] flex items-center justify-between gap-1 cursor-pointer"
-                                    >
-                                        <span className="truncate font-mono text-primary">{mt.tag}</span>
-                                        <FiCopy className="w-3 h-3 text-fg-subtle shrink-0" />
-                                    </button>
-                                ))}
-                            </div>
-                        ),
-                    }}
                 />
             </div>
         </div>

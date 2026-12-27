@@ -16,6 +16,8 @@ import {
     BiEnvelope,
     BiBookOpen,
     BiGlobe,
+    BiShieldQuarter,
+    BiCreditCard,
 } from 'react-icons/bi';
 import useTranslation from 'next-translate/useTranslation';
 import {
@@ -23,7 +25,12 @@ import {
     formatPackageStorage,
     isUnlimitedLimit,
 } from 'src/lib/packages/formatPackage';
-import { getPackageMonthlyRate } from 'src/lib/paystation/currencies';
+import { getPackageRegularMonthlyRate } from 'src/lib/paystation/currencies';
+
+function isVisibleQuota(val: any): boolean {
+    if (isUnlimitedLimit(val)) return true;
+    return Number(val || 0) > 0;
+}
 
 export default function Package({
     pkg,
@@ -63,27 +70,108 @@ export default function Package({
     const computedMonthlyRate =
         Number.isFinite(Number(postTrialPrice)) && Number(postTrialPrice) > 0
             ? Number(postTrialPrice)
-            : Number(getPackageMonthlyRate(pkg, upperCurrency) || 0);
+            : Number(getPackageRegularMonthlyRate(pkg, upperCurrency) || 0);
     const displayPrice =
         Number.isFinite(Number(price)) && Number(price) > 0
             ? Number(price)
             : isYearly
               ? computedMonthlyRate * 12
               : computedMonthlyRate;
-    const isPureFreeTrial = hasTrial && computedMonthlyRate <= 0;
 
     const maxStudents = pkg.max_students ?? pkg.maxStudents;
     const maxTeachers = pkg.max_teachers ?? pkg.maxTeachers;
     const maxAdmins = pkg.max_admins ?? pkg.maxAdmins;
-    const maxOfficers = pkg.max_officers ?? pkg.maxOfficers ?? 10;
+    const maxOfficers = pkg.max_officers ?? pkg.maxOfficers;
     const maxStorageMb = pkg.max_storage_mb ?? pkg.maxStorageMb;
-    const maxCourses = pkg.max_courses ?? pkg.maxCourses ?? 0;
-    const maxWebsites = pkg.max_websites ?? pkg.maxWebsites ?? 1;
+    const maxCourses = pkg.max_courses ?? pkg.maxCourses;
     const smsAllowed = pkg.is_sms_allowed !== false;
-    const smsLimit = pkg.sms_credits_per_month ?? pkg.monthly_sms_limit ?? 200;
-    const emailLimit = pkg.email_credits_per_month ?? pkg.monthly_mail_limit ?? 1000;
+    const smsLimit = pkg.sms_credits_per_month ?? pkg.monthly_sms_limit;
+    const emailLimit = pkg.email_credits_per_month ?? pkg.monthly_mail_limit;
     const gracePeriod = Number(pkg.grace_period ?? pkg.gracePeriod ?? 0);
-    const storageDisplay = formatPackageStorage(maxStorageMb);
+
+    // Strictly show ONLY available panels (never show unavailable ones)
+    const availablePanels = [
+        pkg.is_available_admin_panel !== false ? t('Admin Panel') : null,
+        pkg.is_available_teacher_panel !== false ? t('Teacher Panel') : null,
+        pkg.is_available_student_panel !== false ? t('Student Panel') : null,
+        pkg.is_available_officer_panel !== false ? t('Officer Panel') : null,
+        pkg.is_available_applicant_panel !== false ? t('Applicant Panel') : null,
+        pkg.is_available_learner_panel !== false ? t('Learner Panel') : null,
+    ].filter(Boolean) as string[];
+
+    // Strictly show ONLY included platform capabilities (never show unavailable items or module counts)
+    const includedCapabilities: Array<{ label: string; icon: React.ReactNode }> = [];
+    if (pkg.is_available_custom_domain) {
+        includedCapabilities.push({ label: t('Custom Domain'), icon: <BiGlobe className="text-xs text-primary shrink-0" /> });
+    }
+    if (pkg.is_payment_gateway_allowed !== false) {
+        includedCapabilities.push({ label: t('Payment Gateway'), icon: <BiCreditCard className="text-xs text-primary shrink-0" /> });
+    }
+    if (pkg.is_course_allowed) {
+        includedCapabilities.push({ label: t('Online Courses'), icon: <BiBookOpen className="text-xs text-primary shrink-0" /> });
+    }
+
+    // Strictly show ONLY available quotas (no "Not Included" tiles)
+    const quotaTiles: Array<{ label: string; value: string; icon: React.ReactNode }> = [];
+    if (smsAllowed && isVisibleQuota(smsLimit)) {
+        quotaTiles.push({
+            label: t('SMS Credits'),
+            value: `${formatPackageLimitCount(smsLimit, 'SMS')} ${t('/ mo')}`,
+            icon: <BiMessageDetail className="text-sm text-primary shrink-0" />,
+        });
+    }
+    if (isVisibleQuota(emailLimit)) {
+        quotaTiles.push({
+            label: t('Email Credits'),
+            value: `${formatPackageLimitCount(emailLimit, 'Emails')} ${t('/ mo')}`,
+            icon: <BiEnvelope className="text-sm text-primary shrink-0" />,
+        });
+    }
+    if (isVisibleQuota(maxStudents)) {
+        quotaTiles.push({
+            label: t('Students'),
+            value: formatPackageLimitCount(maxStudents),
+            icon: <BiUser className="text-sm text-secondary shrink-0" />,
+        });
+    }
+    if (isVisibleQuota(maxTeachers)) {
+        quotaTiles.push({
+            label: t('Teachers'),
+            value: formatPackageLimitCount(maxTeachers),
+            icon: <BiIdCard className="text-sm text-secondary shrink-0" />,
+        });
+    }
+    if (isVisibleQuota(maxAdmins) || isVisibleQuota(maxOfficers)) {
+        const parts: string[] = [];
+        if (isVisibleQuota(maxAdmins)) parts.push(`${formatPackageLimitCount(maxAdmins)} ${t('Admin')}`);
+        if (isVisibleQuota(maxOfficers)) parts.push(`${formatPackageLimitCount(maxOfficers)} ${t('Staff')}`);
+        quotaTiles.push({
+            label: t('Admins / Staff'),
+            value: parts.join(' · '),
+            icon: <BiGroup className="text-sm text-secondary shrink-0" />,
+        });
+    }
+    if (isVisibleQuota(maxStorageMb)) {
+        quotaTiles.push({
+            label: t('Storage'),
+            value: formatPackageStorage(maxStorageMb),
+            icon: <BiCloud className="text-sm text-secondary shrink-0" />,
+        });
+    }
+    if (pkg.is_course_allowed && isVisibleQuota(maxCourses)) {
+        quotaTiles.push({
+            label: t('Courses'),
+            value: formatPackageLimitCount(maxCourses),
+            icon: <BiBookOpen className="text-sm text-secondary shrink-0" />,
+        });
+    }
+
+    // Curated marketing highlights from `package_features` (NOT control_modules or module counts)
+    const packageHighlights: string[] = Array.isArray(pkg.package_features)
+        ? pkg.package_features
+              .filter((f: any) => f && f.is_active !== false && String(f.title || '').trim())
+              .map((f: any) => String(f.title).trim())
+        : [];
 
     const summaryText = pkg.tagline || pkg.short_description || pkg.description || '';
     const highlighted = isCurrentPlan || isSelected || isWishlisted || isPopular;
@@ -165,7 +253,7 @@ export default function Package({
                     )}
                 </div>
 
-                {/* Pricing & Trial Post-Trial Transparency */}
+                {/* Pricing & Post-Trial Transparency */}
                 <div className="pt-3 border-t border-border space-y-1.5">
                     {hasTrial ? (
                         <>
@@ -177,21 +265,25 @@ export default function Package({
                                     / {trialDays} {t('days')}
                                 </span>
                             </div>
-                            <p className="text-xs font-semibold text-primary leading-snug">
-                                {isPureFreeTrial
-                                    ? t('One-time {{days}}-day free trial. Upgrade to any paid plan afterward.', { days: trialDays })
-                                    : isYearly
-                                      ? t('Then {{symbol}}{{price}} / year after {{days}}-day trial', {
-                                            symbol,
-                                            price: displayPrice.toLocaleString(),
-                                            days: trialDays,
-                                        })
-                                      : t('Then {{symbol}}{{price}} / month after {{days}}-day trial', {
-                                            symbol,
-                                            price: computedMonthlyRate.toLocaleString(),
-                                            days: trialDays,
-                                        })}
-                            </p>
+                            {computedMonthlyRate > 0 ? (
+                                <div className="space-y-0.5">
+                                    <div className="flex items-baseline gap-1 flex-wrap text-primary">
+                                        <span className="text-base font-bold font-mono tabular-nums">
+                                            {`${symbol}${(isYearly ? displayPrice : computedMonthlyRate).toLocaleString()}`}
+                                        </span>
+                                        <span className="text-xs font-medium text-fg-muted">
+                                            {isYearly ? t('/year') : t('/month')}
+                                        </span>
+                                    </div>
+                                    <p className="text-[11px] text-fg-subtle">
+                                        {t('Regular price after {{days}}-day free trial', { days: trialDays })}
+                                    </p>
+                                </div>
+                            ) : (
+                                <p className="text-xs font-medium text-fg-muted leading-snug">
+                                    {t('One-time {{days}}-day free trial. Upgrade to any paid plan afterward.', { days: trialDays })}
+                                </p>
+                            )}
                         </>
                     ) : (
                         <>
@@ -212,94 +304,73 @@ export default function Package({
                     )}
                 </div>
 
-                {/* Core Quotas Grid (No Modules Checklist) */}
-                <div className="grid grid-cols-2 gap-2 text-[11px] sm:text-xs">
-                    <div className="flex items-center gap-2 p-2 rounded-md bg-surface-muted border border-border min-w-0">
-                        <BiMessageDetail className="text-sm text-primary shrink-0" />
-                        <div className="min-w-0">
-                            <span className="block text-[10px] text-fg-subtle uppercase">{t('SMS Credits')}</span>
-                            <span className="font-semibold text-fg block truncate tabular-nums">
-                                {!smsAllowed
-                                    ? t('Not Included')
-                                    : `${formatPackageLimitCount(smsLimit, 'SMS')} ${t('/ month')}`}
-                            </span>
-                        </div>
+                {/* Available Quotas (Strictly Only Included Items) */}
+                {quotaTiles.length > 0 && (
+                    <div className="grid grid-cols-2 gap-2 text-[11px] sm:text-xs">
+                        {quotaTiles.map((item) => (
+                            <div
+                                key={item.label}
+                                className="flex items-center gap-2 p-2 rounded-md bg-surface-muted border border-border min-w-0"
+                            >
+                                {item.icon}
+                                <div className="min-w-0">
+                                    <span className="block text-[10px] text-fg-subtle uppercase">{item.label}</span>
+                                    <span className="font-semibold text-fg block truncate tabular-nums">
+                                        {item.value}
+                                    </span>
+                                </div>
+                            </div>
+                        ))}
                     </div>
+                )}
 
-                    <div className="flex items-center gap-2 p-2 rounded-md bg-surface-muted border border-border min-w-0">
-                        <BiEnvelope className="text-sm text-primary shrink-0" />
-                        <div className="min-w-0">
-                            <span className="block text-[10px] text-fg-subtle uppercase">{t('Email Credits')}</span>
-                            <span className="font-semibold text-fg block truncate tabular-nums">
-                                {`${formatPackageLimitCount(emailLimit, 'Emails')} ${t('/ month')}`}
-                            </span>
+                {/* Available Panels (Strictly Only Enabled Panels) */}
+                {availablePanels.length > 0 && (
+                    <div className="space-y-1.5 pt-2 border-t border-border">
+                        <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-fg-subtle">
+                            <BiShieldQuarter className="text-xs text-primary" />
+                            <span>{t('Available Panels')}</span>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                            {availablePanels.map((panelLabel) => (
+                                <span
+                                    key={panelLabel}
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-primary-border bg-primary-soft text-primary text-[10px] font-medium whitespace-nowrap"
+                                >
+                                    <BiCheckCircle className="text-[11px] shrink-0" />
+                                    <span>{panelLabel}</span>
+                                </span>
+                            ))}
                         </div>
                     </div>
+                )}
 
-                    <div className="flex items-center gap-2 p-2 rounded-md bg-surface-muted border border-border min-w-0">
-                        <BiUser className="text-sm text-secondary shrink-0" />
-                        <div className="min-w-0">
-                            <span className="block text-[10px] text-fg-subtle uppercase">{t('Students')}</span>
-                            <span className="font-medium text-fg block truncate tabular-nums">
-                                {formatPackageLimitCount(maxStudents)}
+                {/* Included Capabilities (Strictly Only Enabled Capabilities) */}
+                {includedCapabilities.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                        {includedCapabilities.map((cap) => (
+                            <span
+                                key={cap.label}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-border bg-surface-muted text-fg text-[10px] font-medium whitespace-nowrap"
+                            >
+                                {cap.icon}
+                                <span>{cap.label}</span>
                             </span>
-                        </div>
+                        ))}
                     </div>
+                )}
 
-                    <div className="flex items-center gap-2 p-2 rounded-md bg-surface-muted border border-border min-w-0">
-                        <BiIdCard className="text-sm text-secondary shrink-0" />
-                        <div className="min-w-0">
-                            <span className="block text-[10px] text-fg-subtle uppercase">{t('Teachers')}</span>
-                            <span className="font-medium text-fg block truncate tabular-nums">
-                                {formatPackageLimitCount(maxTeachers)}
-                            </span>
-                        </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 p-2 rounded-md bg-surface-muted border border-border min-w-0">
-                        <BiGroup className="text-sm text-secondary shrink-0" />
-                        <div className="min-w-0">
-                            <span className="block text-[10px] text-fg-subtle uppercase">{t('Admins / Staff')}</span>
-                            <span className="font-medium text-fg block truncate tabular-nums">
-                                {formatPackageLimitCount(maxAdmins)} / {formatPackageLimitCount(maxOfficers)}
-                            </span>
-                        </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 p-2 rounded-md bg-surface-muted border border-border min-w-0">
-                        <BiCloud className="text-sm text-secondary shrink-0" />
-                        <div className="min-w-0">
-                            <span className="block text-[10px] text-fg-subtle uppercase">{t('Storage')}</span>
-                            <span className="font-medium text-fg block truncate tabular-nums">
-                                {storageDisplay}
-                            </span>
-                        </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 p-2 rounded-md bg-surface-muted border border-border min-w-0">
-                        <BiBookOpen className="text-sm text-secondary shrink-0" />
-                        <div className="min-w-0">
-                            <span className="block text-[10px] text-fg-subtle uppercase">{t('Courses')}</span>
-                            <span className="font-medium text-fg block truncate tabular-nums">
-                                {pkg.is_course_allowed
-                                    ? formatPackageLimitCount(maxCourses)
-                                    : t('Not Included')}
-                            </span>
-                        </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 p-2 rounded-md bg-surface-muted border border-border min-w-0">
-                        <BiGlobe className="text-sm text-secondary shrink-0" />
-                        <div className="min-w-0">
-                            <span className="block text-[10px] text-fg-subtle uppercase">{t('Websites')}</span>
-                            <span className="font-medium text-fg block truncate tabular-nums">
-                                {isUnlimitedLimit(maxWebsites)
-                                    ? t('Unlimited')
-                                    : `${Number(maxWebsites)} ${Number(maxWebsites) === 1 ? t('Website') : t('Websites')}`}
-                            </span>
-                        </div>
-                    </div>
-                </div>
+                {/* Curated Package Highlights (No Module Checklists or Module Counts) */}
+                {packageHighlights.length > 0 && (
+                    <ul className="space-y-1.5 pt-2 border-t border-border text-xs text-fg-muted">
+                        {packageHighlights.map((highlight) => (
+                            <li key={highlight} className="flex items-start gap-2 min-w-0">
+                                <BiCheckCircle className="text-sm text-primary shrink-0 mt-0.5" />
+                                <span className="leading-snug break-words">{highlight}</span>
+                            </li>
+                        ))}
+                    </ul>
+                )}
             </div>
 
             {/* Footer CTA */}

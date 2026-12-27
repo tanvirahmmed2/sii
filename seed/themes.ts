@@ -1,969 +1,1055 @@
+import path from 'path';
+import { fileURLToPath } from 'url';
 import { pool } from './db.ts';
 
-/* -------------------------------------------------------------------------- */
-/* Atomic Craft.js Serialized Node Builder                                    */
-/* -------------------------------------------------------------------------- */
-
-interface NodeSpec {
-  type: string;
-  props?: Record<string, any>;
-  slots?: Record<string, NodeSpec[]>;
+interface GjsDoc {
+  gjs: true;
+  html: string;
+  css: string;
 }
 
-function buildCraftDoc(rootChildren: NodeSpec[]): Record<string, any> {
-  const nodes: Record<string, any> = {};
-  let seq = 0;
-
-  const nextId = (prefix: string) => `${prefix.replace(/[^a-zA-Z0-9]/g, '').slice(0, 12)}_${++seq}`;
-
-  const addList = (list: NodeSpec[], parentId: string): string[] => {
-    const ids: string[] = [];
-    for (const spec of list) {
-      const id = nextId(spec.type);
-      const linkedNodes: Record<string, string> = {};
-      if (spec.slots) {
-        for (const [slotName, children] of Object.entries(spec.slots)) {
-          const slotId = nextId(`${id}_${slotName}`);
-          nodes[slotId] = {
-            type: { resolvedName: 'CraftSlotContainer' },
-            isCanvas: true,
-            props: { slotName },
-            displayName: slotName,
-            custom: { isSlot: true },
-            hidden: false,
-            nodes: [],
-            linkedNodes: {},
-            parent: id,
-          };
-          nodes[slotId].nodes = addList(children, slotId);
-          linkedNodes[slotName] = slotId;
-        }
-      }
-      nodes[id] = {
-        type: { resolvedName: spec.type },
-        isCanvas: Object.keys(linkedNodes).length > 0,
-        props: spec.props || {},
-        displayName: spec.type,
-        custom: {},
-        hidden: false,
-        nodes: [],
-        linkedNodes,
-        parent: parentId,
-      };
-      ids.push(id);
-    }
-    return ids;
-  };
-
-  nodes.ROOT = {
-    type: { resolvedName: 'CraftRootContainer' },
-    isCanvas: true,
-    props: {},
-    displayName: 'Page Root',
-    custom: {},
-    hidden: false,
-    nodes: [],
-    linkedNodes: {},
-    parent: null,
-  };
-  nodes.ROOT.nodes = addList(rootChildren, 'ROOT');
-  return nodes;
+interface ThemeSpec {
+  name: string;
+  slug: string;
+  category: string;
+  description: string;
+  is_default: boolean;
+  primary: string;
+  secondary: string;
+  accent: string;
+  bg: string;
+  surface: string;
+  text: string;
+  muted: string;
+  border: string;
+  radius: string;
+  btnRadius: string;
+  headingFont: string;
+  bodyFont: string;
+  styleVariant: 'minimal' | 'heritage' | 'vanguard';
 }
 
-const el = (type: string, props: Record<string, any> = {}, slots?: Record<string, NodeSpec[]>): NodeSpec => ({
-  type,
-  props,
-  slots,
+const gjs = (html: string, css: string): GjsDoc => ({
+  gjs: true,
+  html: html.trim(),
+  css: css.trim(),
 });
 
-const section = (
-  bgClass: string,
-  paddingClass: string,
-  children: NodeSpec[],
-  extraClass = ''
-): NodeSpec =>
-  el('Section', { bgClass, paddingClass, className: extraClass }, {
-    content: [el('Container', { maxWidth: 'max-w-7xl mx-auto w-full', paddingClass: 'px-4 sm:px-6 lg:px-8' }, { content: children })],
-  });
+function buildThemeCss(t: ThemeSpec): string {
+  const cardBorder =
+    t.styleVariant === 'heritage'
+      ? `2px solid ${t.border}; box-shadow: 0 2px 10px rgba(16, 27, 63, 0.06);`
+      : t.styleVariant === 'vanguard'
+        ? `1px solid ${t.border}; box-shadow: 0 12px 28px rgba(124, 58, 237, 0.08);`
+        : `1px solid ${t.border}; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);`;
 
-const pageHeader = (eyebrow: string, title: string, subtitle: string, theme: ThemePalette): NodeSpec =>
-  section(
-    theme.heroBg,
-    'py-12 sm:py-16 border-b border-border',
-    [
-      el('Badge', { label: eyebrow, variant: 'primary' }),
-      el('Spacer', { height: '12px' }),
-      el('Heading', { text: title, level: 'h1', className: `${theme.h1Class} text-3xl sm:text-4xl font-bold tracking-tight` }),
-      el('Spacer', { height: '10px' }),
-      el('Text', { text: subtitle, className: `${theme.mutedClass} max-w-2xl text-sm sm:text-base` }),
-    ]
+  const navBg =
+    t.styleVariant === 'minimal'
+      ? 'rgba(255, 255, 255, 0.88); backdrop-filter: blur(12px);'
+      : t.styleVariant === 'heritage'
+        ? t.primary
+        : 'rgba(255, 255, 255, 0.94); backdrop-filter: blur(14px);';
+
+  const navFg = t.styleVariant === 'heritage' ? '#f8fafc' : t.text;
+
+  return `
+:root {
+  --primary: ${t.primary};
+  --secondary: ${t.secondary};
+  --accent: ${t.accent};
+  --bg: ${t.bg};
+  --surface: ${t.surface};
+  --fg: ${t.text};
+  --muted: ${t.muted};
+  --border: ${t.border};
+  --radius: ${t.radius};
+  --btn-radius: ${t.btnRadius};
+  --font-heading: ${t.headingFont};
+  --font-body: ${t.bodyFont};
+}
+.gt-page { background: var(--bg); color: var(--fg); font-family: var(--font-body); width: 100%; overflow-x: hidden; }
+.gt-container { max-width: 1240px; margin: 0 auto; padding: 0 20px; width: 100%; box-sizing: border-box; }
+.gt-section { padding: 48px 0; width: 100%; }
+.gt-section-alt { padding: 48px 0; width: 100%; background: var(--surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.gt-hero { padding: 64px 0 56px; border-bottom: 1px solid var(--border); background: ${
+    t.styleVariant === 'vanguard'
+      ? `linear-gradient(135deg, ${t.primary}14 0%, ${t.secondary}12 55%, ${t.accent}10 100%)`
+      : t.styleVariant === 'heritage'
+        ? `linear-gradient(180deg, ${t.primary} 0%, #172554 100%)`
+        : `radial-gradient(circle at top right, ${t.accent}18, transparent 48%), var(--surface)`
+  }; color: ${t.styleVariant === 'heritage' ? '#f8fafc' : 'var(--fg)'}; }
+.gt-hero-grid { display: grid; grid-template-columns: ${t.styleVariant === 'vanguard' ? '1.35fr 0.65fr' : '1.15fr 0.85fr'}; gap: 28px; align-items: center; }
+.gt-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; background: ${t.styleVariant === 'heritage' ? 'rgba(217,119,6,0.2)' : `${t.primary}14`}; color: ${t.styleVariant === 'heritage' ? '#fbbf24' : 'var(--primary)'}; border: 1px solid ${t.styleVariant === 'heritage' ? 'rgba(251,191,36,0.4)' : `${t.primary}30`}; }
+.gt-h1 { font-family: var(--font-heading); font-size: 44px; line-height: 1.12; font-weight: 800; letter-spacing: -0.025em; margin: 14px 0 14px; }
+.gt-h2 { font-family: var(--font-heading); font-size: 28px; line-height: 1.2; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 8px; }
+.gt-h3 { font-family: var(--font-heading); font-size: 17px; line-height: 1.3; font-weight: 700; margin: 0; color: var(--fg); }
+.gt-lead { font-size: 15px; line-height: 1.65; color: ${t.styleVariant === 'heritage' ? '#cbd5e1' : 'var(--muted)'}; margin: 0; max-width: 640px; }
+.gt-muted { font-size: 13px; line-height: 1.55; color: var(--muted); margin: 0; }
+.gt-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
+.gt-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 20px; border-radius: var(--btn-radius); font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; transition: transform 150ms ease, opacity 150ms ease; border: 1px solid transparent; }
+.gt-btn:hover { transform: translateY(-1px); opacity: 0.94; }
+.gt-btn-primary { background: ${t.styleVariant === 'heritage' ? 'var(--accent)' : 'var(--primary)'}; color: #ffffff; }
+.gt-btn-outline { background: var(--surface); color: var(--fg); border-color: var(--border); }
+.gt-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.gt-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.gt-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.gt-card { background: var(--surface); border-radius: var(--radius); border: ${cardBorder} padding: 20px; display: flex; flex-direction: column; gap: 10px; min-width: 0; transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease; }
+.gt-card:hover { transform: translateY(-2px); border-color: var(--primary); }
+.gt-card-media { width: 100%; height: 170px; object-fit: cover; border-radius: calc(var(--radius) - 4px); background: var(--bg); }
+.gt-card-link { font-size: 12px; font-weight: 700; color: var(--primary); text-decoration: none; margin-top: auto; display: inline-flex; align-items: center; gap: 4px; }
+.gt-card-link:hover { text-decoration: underline; }
+.gt-section-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 24px; }
+.gt-stat-num { font-family: var(--font-heading); font-size: 30px; font-weight: 800; color: var(--primary); line-height: 1; }
+.gt-meta { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.gt-page-header { padding: 48px 0 36px; border-bottom: 1px solid var(--border); background: ${t.styleVariant === 'heritage' ? t.primary : 'var(--surface)'}; color: ${t.styleVariant === 'heritage' ? '#f8fafc' : 'var(--fg)'}; }
+.gt-navbar { position: sticky; top: 0; z-index: 40; width: 100%; background: ${navBg} color: ${navFg}; border-bottom: 1px solid ${t.styleVariant === 'heritage' ? 'rgba(255,255,255,0.12)' : 'var(--border)'}; }
+.gt-nav-inner { max-width: 1240px; margin: 0 auto; padding: 0 20px; height: 66px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.gt-nav-links { display: flex; align-items: center; gap: 6px; }
+.gt-nav-link { padding: 7px 11px; border-radius: 8px; font-size: 13px; font-weight: 600; text-decoration: none; color: inherit; white-space: nowrap; }
+.gt-nav-link:hover { background: ${t.styleVariant === 'heritage' ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.06)'}; }
+.gt-dd { position: relative; }
+.gt-dd-menu { position: absolute; top: 100%; left: 0; padding-top: 6px; min-width: 210px; z-index: 50; }
+.gt-dd-panel { background: var(--surface); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius); padding: 6px; box-shadow: 0 12px 30px rgba(15,23,42,0.16); display: flex; flex-direction: column; gap: 2px; }
+.gt-dd-item { padding: 8px 12px; border-radius: 6px; font-size: 12px; font-weight: 500; text-decoration: none; color: var(--fg); }
+.gt-dd-item:hover { background: var(--bg); color: var(--primary); }
+.gt-footer { background: var(--secondary); color: #f8fafc; padding: 48px 0 28px; width: 100%; }
+.gt-footer-grid { display: grid; grid-template-columns: 1.5fr repeat(3, 1fr); gap: 28px; }
+.gt-footer a { color: #cbd5e1; text-decoration: none; font-size: 13px; }
+.gt-footer a:hover { color: #ffffff; text-decoration: underline; }
+.gt-table-wrap { width: 100%; overflow-x: auto; }
+.gt-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.gt-table th, .gt-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.gt-table th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); background: var(--bg); }
+.gt-input { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); font-size: 13px; box-sizing: border-box; }
+.gt-detail-card { background: var(--surface); border-radius: var(--radius); border: ${cardBorder} padding: 32px; display: flex; flex-direction: column; gap: 16px; }
+@media (max-width: 1024px) {
+  .gt-hero-grid { grid-template-columns: 1fr; }
+  .gt-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gt-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gt-footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gt-nav-links { display: none; }
+  .gt-h1 { font-size: 36px; }
+}
+@media (max-width: 640px) {
+  .gt-section, .gt-section-alt { padding: 32px 0; }
+  .gt-hero { padding: 40px 0 36px; }
+  .gt-h1 { font-size: 28px; }
+  .gt-h2 { font-size: 22px; }
+  .gt-grid-4, .gt-grid-3, .gt-grid-2, .gt-footer-grid { grid-template-columns: 1fr; }
+  .gt-detail-card { padding: 20px; }
+}
+`.trim();
+}
+
+function buildNavbarDoc(t: ThemeSpec, css: string): GjsDoc {
+  return gjs(
+    `<header class="gt-navbar">
+  <div class="gt-nav-inner">
+    <a href="/" data-gjs-site-brand="true" style="font-weight:800;font-size:17px;text-decoration:none;color:inherit;letter-spacing:-0.02em;">Campus Portal</a>
+    <nav class="gt-nav-links">
+      <a href="/" class="gt-nav-link">Home</a>
+      <div class="gt-dd" data-gjs-nav-dropdown="true">
+        <button type="button" data-gjs-dropdown-toggle="true" class="gt-nav-link" style="background:transparent;border:0;cursor:pointer;">Academics ▾</button>
+        <div data-gjs-dropdown-menu="true" class="gt-dd-menu hidden">
+          <div class="gt-dd-panel">
+            <a href="/academic" class="gt-dd-item">Academic Overview</a>
+            <a href="/department-info" class="gt-dd-item">Departments</a>
+            <a href="/class-info" class="gt-dd-item">Classes</a>
+            <a href="/courses" class="gt-dd-item">Courses</a>
+            <a href="/admissions" class="gt-dd-item">Admissions</a>
+          </div>
+        </div>
+      </div>
+      <div class="gt-dd" data-gjs-nav-dropdown="true">
+        <button type="button" data-gjs-dropdown-toggle="true" class="gt-nav-link" style="background:transparent;border:0;cursor:pointer;">Campus ▾</button>
+        <div data-gjs-dropdown-menu="true" class="gt-dd-menu hidden">
+          <div class="gt-dd-panel">
+            <a href="/teachers" class="gt-dd-item">Faculty</a>
+            <a href="/officers" class="gt-dd-item">Officers</a>
+            <a href="/clubs" class="gt-dd-item">Clubs & Societies</a>
+            <a href="/facilities" class="gt-dd-item">Facilities</a>
+            <a href="/hostels" class="gt-dd-item">Hostels</a>
+            <a href="/gallery" class="gt-dd-item">Gallery</a>
+          </div>
+        </div>
+      </div>
+      <div class="gt-dd" data-gjs-nav-dropdown="true">
+        <button type="button" data-gjs-dropdown-toggle="true" class="gt-nav-link" style="background:transparent;border:0;cursor:pointer;">Bulletins ▾</button>
+        <div data-gjs-dropdown-menu="true" class="gt-dd-menu hidden">
+          <div class="gt-dd-panel">
+            <a href="/notices" class="gt-dd-item">Official Notices</a>
+            <a href="/news" class="gt-dd-item">News & Press</a>
+            <a href="/events" class="gt-dd-item">Events</a>
+            <a href="/awards" class="gt-dd-item">Awards</a>
+          </div>
+        </div>
+      </div>
+      <a href="/contact" class="gt-nav-link">Contact</a>
+    </nav>
+    <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+      <a href="/auth/access" class="gt-btn gt-btn-outline" style="padding:7px 14px;font-size:12px;">Portal</a>
+      <a href="/pay" class="gt-btn gt-btn-primary" style="padding:7px 14px;font-size:12px;">Pay Fees</a>
+      <button type="button" data-gjs-sidebar-toggle="true" style="padding:7px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--fg);cursor:pointer;" aria-label="Open menu">☰</button>
+    </div>
+  </div>
+</header>`,
+    css
   );
+}
 
-const dataListSection = (opts: {
+function buildSidebarDoc(css: string): GjsDoc {
+  const linkGroups = [
+    ['Core', [['Home', '/'], ['About', '/about'], ['Admissions', '/admissions'], ['Pay Fees', '/pay']]],
+    ['Academics', [['Academic Overview', '/academic'], ['Departments', '/department-info'], ['Classes', '/class-info'], ['Courses', '/courses']]],
+    ['People', [['Faculty', '/teachers'], ['Officers', '/officers'], ['Board Members', '/board-members'], ['Institution Heads', '/institution-heads'], ['Alumni', '/alumni']]],
+    ['Bulletins', [['Notices', '/notices'], ['News', '/news'], ['Events', '/events'], ['Awards', '/awards']]],
+    ['Campus Life', [['Clubs', '/clubs'], ['Club News', '/club-news'], ['Facilities', '/facilities'], ['Hostels', '/hostels'], ['Infrastructure', '/infrastructure'], ['Gallery', '/gallery']]],
+    ['Support', [['FAQs', '/faqs'], ['Policies', '/policies'], ['Contact', '/contact']]],
+  ] as const;
+
+  const groupsHtml = linkGroups
+    .map(
+      ([grp, items]) =>
+        `<div style="margin-bottom:14px;"><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted);padding:0 10px 6px;">${grp}</div>${items
+          .map(
+            ([label, href]) =>
+              `<a href="${href}" style="display:block;padding:8px 10px;border-radius:8px;font-size:13px;font-weight:500;color:var(--fg);text-decoration:none;">${label}</a>`
+          )
+          .join('')}</div>`
+    )
+    .join('');
+
+  return gjs(
+    `<aside data-position="right" style="width:100%;height:100%;display:flex;flex-direction:column;background:var(--surface);color:var(--fg);">
+  <div style="padding:14px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;">
+    <span data-gjs-site-brand="true" style="font-weight:800;font-size:15px;">Campus Portal</span>
+    <button type="button" data-gjs-sidebar-close="true" style="padding:4px 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--fg);cursor:pointer;">✕</button>
+  </div>
+  <div style="flex:1;overflow-y:auto;padding:12px;">${groupsHtml}</div>
+</aside>`,
+    css
+  );
+}
+
+function buildFooterDoc(t: ThemeSpec, css: string): GjsDoc {
+  return gjs(
+    `<footer class="gt-footer">
+  <div class="gt-container">
+    <div class="gt-footer-grid">
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div data-gjs-site-brand="true" style="font-size:20px;font-weight:800;">Campus Portal</div>
+        <p style="font-size:13px;color:#cbd5e1;margin:0;line-height:1.6;">Official digital academic portal delivering transparent notices, courses, admissions, and campus services.</p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:${t.accent};">Academics</div>
+        <a href="/academic">Academic Config</a>
+        <a href="/department-info">Departments</a>
+        <a href="/courses">Courses</a>
+        <a href="/admissions">Admissions</a>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:${t.accent};">Campus</div>
+        <a href="/notices">Notices</a>
+        <a href="/events">Events</a>
+        <a href="/news">News</a>
+        <a href="/teachers">Faculty</a>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:${t.accent};">Support</div>
+        <a href="/faqs">FAQs</a>
+        <a href="/policies">Policies</a>
+        <a href="/contact">Contact</a>
+        <a href="/pay">Pay Fees</a>
+      </div>
+    </div>
+    <div style="margin-top:32px;padding-top:18px;border-top:1px solid rgba(255,255,255,0.12);display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;font-size:12px;color:#94a3b8;">
+      <span>© ${new Date().getFullYear()} All rights reserved.</span>
+      <span>Powered by Cricen Campus Cloud</span>
+    </div>
+  </div>
+</footer>`,
+    css
+  );
+}
+
+const pageHead = (eyebrow: string, title: string, desc: string) => `
+<section class="gt-page-header">
+  <div class="gt-container">
+    <span class="gt-badge">${eyebrow}</span>
+    <h1 class="gt-h1">${title}</h1>
+    <p class="gt-lead">${desc}</p>
+  </div>
+</section>`;
+
+const dynamicCardSection = (opts: {
+  id?: string;
+  alt?: boolean;
+  eyebrow?: string;
   heading: string;
   subtitle?: string;
   endpoint: string;
   limit?: number;
-  search?: boolean;
-  layoutClass?: string;
-  cardClass: string;
-  itemTemplate: NodeSpec[];
-  emptyText?: string;
-  bgClass?: string;
+  cols?: 'gt-grid-2' | 'gt-grid-3' | 'gt-grid-4';
   viewAllHref?: string;
   viewAllLabel?: string;
-  theme: ThemePalette;
-}): NodeSpec =>
-  section(
-    opts.bgClass || 'bg-transparent',
-    'py-10 sm:py-14',
-    [
-      el(
-        'FlexBox',
-        { direction: 'flex-col sm:flex-row', justify: 'justify-between', align: 'items-start sm:items-end', gapClass: 'gap-3 mb-6' },
-        {
-          content: [
-            el('FlexBox', { direction: 'flex-col', align: 'items-start', gapClass: 'gap-1' }, {
-              content: [
-                el('Heading', { text: opts.heading, level: 'h2', className: `${opts.theme.h2Class} text-xl sm:text-2xl font-bold tracking-tight` }),
-                ...(opts.subtitle ? [el('Text', { text: opts.subtitle, className: `${opts.theme.mutedClass} text-xs sm:text-sm` })] : []),
-              ],
-            }),
-            ...(opts.viewAllHref
-              ? [el('Link', { label: opts.viewAllLabel || 'View All →', href: opts.viewAllHref, className: 'text-xs font-semibold text-primary hover:underline whitespace-nowrap' })]
-              : []),
-          ],
-        }
-      ),
-      el(
-        'DynamicList',
-        {
-          endpoint: opts.endpoint,
-          limit: opts.limit ?? 12,
-          sort: 'desc',
-          searchEnabled: opts.search ? 'yes' : 'no',
-          searchPlaceholder: `Search ${opts.heading.toLowerCase()}...`,
-          layoutClass: opts.layoutClass || 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5',
-          itemClassName: opts.cardClass,
-          emptyText: opts.emptyText || `No ${opts.heading.toLowerCase()} published yet.`,
-        },
-        { itemTemplate: opts.itemTemplate }
-      ),
-    ]
-  );
+  emptyText: string;
+  cardHtml: string;
+}) => `
+<section${opts.id ? ` id="${opts.id}"` : ''} class="${opts.alt ? 'gt-section-alt' : 'gt-section'}">
+  <div class="gt-container">
+    <div class="gt-section-head">
+      <div>
+        ${opts.eyebrow ? `<span class="gt-badge">${opts.eyebrow}</span>` : ''}
+        <h2 class="gt-h2" style="margin-top:${opts.eyebrow ? '8px' : '0'};">${opts.heading}</h2>
+        ${opts.subtitle ? `<p class="gt-muted">${opts.subtitle}</p>` : ''}
+      </div>
+      ${opts.viewAllHref ? `<a href="${opts.viewAllHref}" class="gt-btn gt-btn-outline" style="padding:8px 14px;font-size:12px;">${opts.viewAllLabel || 'View All'} →</a>` : ''}
+    </div>
+    <div data-gjs-dynamic-list="true" data-gjs-api-endpoint="${opts.endpoint}" data-gjs-limit="${opts.limit ?? 6}" data-gjs-sort="desc" data-gjs-empty-text="${opts.emptyText}">
+      <div data-gjs-item-template="true" class="${opts.cols || 'gt-grid-3'}">
+        <article class="gt-card">
+          ${opts.cardHtml}
+        </article>
+      </div>
+    </div>
+  </div>
+</section>`;
 
-/* -------------------------------------------------------------------------- */
-/* 3 Distinct Theme Design Systems                                            */
-/* -------------------------------------------------------------------------- */
+const detailViewPage = (eyebrow: string, endpoint: string, backHref: string, backLabel: string, extraHtml = '') => `
+<div class="gt-page">
+  <section class="gt-section">
+    <div class="gt-container" style="max-width:860px;">
+      <a href="${backHref}" class="gt-btn gt-btn-outline" style="padding:7px 14px;font-size:12px;margin-bottom:20px;">← ${backLabel}</a>
+      <article class="gt-detail-card" data-gjs-api-endpoint="${endpoint}">
+        <span class="gt-badge">${eyebrow}</span>
+        <h1 class="gt-h1" style="font-size:32px;margin:4px 0;" data-gjs-bind-field="title" data-gjs-bind-fallback="Loading record...">{{ data.title }}</h1>
+        <span class="gt-meta" data-gjs-bind-field="published_date" data-gjs-bind-formatter="date" data-gjs-hide-empty="yes">{{ data.published_date }}</span>
+        <p class="gt-muted" style="font-size:15px;line-height:1.75;white-space:pre-line;" data-gjs-bind-field="description" data-gjs-bind-fallback="Details are synced live from your campus portal.">{{ data.description }}</p>
+        ${extraHtml}
+      </article>
+    </div>
+  </section>
+</div>`;
 
-interface ThemePalette {
+function buildAll30Pages(t: ThemeSpec, css: string): Array<{
+  title: string;
   slug: string;
-  name: string;
-  category: string;
-  description: string;
-  isDefault: boolean;
-  heroBg: string;
-  altBg: string;
-  cardClass: string;
-  h1Class: string;
-  h2Class: string;
-  mutedClass: string;
-  navbarClass: string;
-  announcementClass: string;
-  announcementText: string;
-  footerClass: string;
-  sidebarClass: string;
-  ctaSectionBg: string;
-  heroLayout: 'minimal' | 'heritage' | 'vanguard';
-  tokens: Record<string, any>;
-  cardStyles: Record<string, any>;
-  announcementCard: Record<string, any>;
-}
-
-const THEMES: ThemePalette[] = [
-  {
-    slug: 'modern-academy',
-    name: 'Modern Academy',
-    category: 'Academic',
-    description:
-      'Minimal precision theme inspired by modern UI systems: crisp light/dark surface contrast, 1px borders, clean sans typography, glassmorphic sticky navbar, and refined pill badges.',
-    isDefault: true,
-    heroBg: 'bg-surface',
-    altBg: 'bg-bg-subtle',
-    cardClass: 'rounded-xl border border-border bg-surface p-5 flex flex-col gap-2.5 transition-colors hover:border-primary/40 min-w-0',
-    h1Class: 'text-fg',
-    h2Class: 'text-fg',
-    mutedClass: 'text-fg-muted',
-    navbarClass: 'bg-surface/85 backdrop-blur-md border-b border-border text-fg',
-    announcementClass: 'bg-primary text-light text-[11px] font-medium py-1.5 px-4 text-center',
-    announcementText: 'Admissions Open — Browse published circulars and apply online.',
-    footerClass: 'bg-surface border-t border-border text-fg',
-    sidebarClass: 'bg-surface text-fg',
-    ctaSectionBg: 'bg-bg-subtle border-y border-border',
-    heroLayout: 'minimal',
-    tokens: {
-      primaryColor: '#2563EB',
-      secondaryColor: '#0F172A',
-      accentColor: '#06B6D4',
-      backgroundColor: '#F8FAFC',
-      surfaceColor: '#FFFFFF',
-      textColor: '#0F172A',
-      mutedTextColor: '#475569',
-      borderColor: '#E2E8F0',
-      headingFont: 'sans',
-      bodyFont: 'sans',
-      containerMaxWidth: '1280px',
-      borderRadius: '12px',
-      buttonRadius: '10px',
-      customCss: '',
-    },
-    cardStyles: { variant: 'bordered', borderRadius: '12px', shadow: 'none', padding: 'normal', hoverEffect: 'border' },
-    announcementCard: { variant: 'minimal', borderRadius: '16px', accentColor: '#2563EB', showCloseButton: true },
-  },
-  {
-    slug: 'royal-heritage',
-    name: 'Royal Heritage',
-    category: 'Institution',
-    description:
-      'Classic institutional theme pairing authoritative serif headings with clean sans body text, navy/gold/slate tokens, framed card borders, formal announcement ticker, and multi-column footer.',
-    isDefault: false,
-    heroBg: 'bg-bg-subtle',
-    altBg: 'bg-surface',
-    cardClass: 'rounded-lg border-2 border-border bg-surface p-5 flex flex-col gap-2.5 shadow-xs hover:border-secondary/60 min-w-0',
-    h1Class: 'text-fg font-serif',
-    h2Class: 'text-fg font-serif',
-    mutedClass: 'text-fg-muted',
-    navbarClass: 'bg-surface border-b-2 border-primary/30 text-fg',
-    announcementClass: 'bg-secondary text-light text-[11px] font-semibold tracking-wide py-1.5 px-4 text-center uppercase',
-    announcementText: 'Official Institutional Circulars & Examination Updates Available Online',
-    footerClass: 'bg-secondary text-light border-t-4 border-primary',
-    sidebarClass: 'bg-surface text-fg border-l-2 border-primary/30',
-    ctaSectionBg: 'bg-primary-soft border-y border-primary-border',
-    heroLayout: 'heritage',
-    tokens: {
-      primaryColor: '#101B3F',
-      secondaryColor: '#1E293B',
-      accentColor: '#D97706',
-      backgroundColor: '#FAF8F5',
-      surfaceColor: '#FFFFFF',
-      textColor: '#0F172A',
-      mutedTextColor: '#475569',
-      borderColor: '#CBD5E1',
-      headingFont: 'serif',
-      bodyFont: 'sans',
-      containerMaxWidth: '1280px',
-      borderRadius: '8px',
-      buttonRadius: '6px',
-      customCss: '',
-    },
-    cardStyles: { variant: 'editorial', borderRadius: '8px', shadow: 'sm', padding: 'spacious', hoverEffect: 'lift' },
-    announcementCard: { variant: 'framed', borderRadius: '8px', accentColor: '#D97706', showCloseButton: true },
-  },
-  {
-    slug: 'vanguard-campus',
-    name: 'Vanguard Campus',
-    category: 'Contemporary',
-    description:
-      'Bold contemporary theme featuring asymmetric hero grids, vibrant gradient accent tokens, layered media cards, crisp typographic hierarchy, and interactive mobile drawer navigation.',
-    isDefault: false,
-    heroBg: 'bg-bg',
-    altBg: 'bg-surface',
-    cardClass: 'rounded-2xl border border-border bg-surface p-5 flex flex-col gap-3 shadow-sm hover:shadow-md transition-shadow min-w-0',
-    h1Class: 'text-fg font-extrabold',
-    h2Class: 'text-fg font-extrabold',
-    mutedClass: 'text-fg-muted',
-    navbarClass: 'bg-surface/90 backdrop-blur-lg border-b border-border text-fg',
-    announcementClass: 'bg-gradient-to-r from-primary to-secondary text-light text-[11px] font-semibold py-1.5 px-4 text-center',
-    announcementText: 'Explore Live Courses, Admissions & Campus Highlights',
-    footerClass: 'bg-surface border-t border-border text-fg',
-    sidebarClass: 'bg-surface text-fg',
-    ctaSectionBg: 'bg-primary text-light',
-    heroLayout: 'vanguard',
-    tokens: {
-      primaryColor: '#7C3AED',
-      secondaryColor: '#0EA5E9',
-      accentColor: '#F43F5E',
-      backgroundColor: '#F4F4F5',
-      surfaceColor: '#FFFFFF',
-      textColor: '#09090B',
-      mutedTextColor: '#52525B',
-      borderColor: '#E4E4E7',
-      headingFont: 'sans',
-      bodyFont: 'sans',
-      containerMaxWidth: '1440px',
-      borderRadius: '18px',
-      buttonRadius: '999px',
-      customCss: '',
-    },
-    cardStyles: { variant: 'elevated', borderRadius: '18px', shadow: 'md', padding: 'normal', hoverEffect: 'glow' },
-    announcementCard: { variant: 'bold', borderRadius: '20px', accentColor: '#F43F5E', showCloseButton: true },
-  },
-];
-
-/* -------------------------------------------------------------------------- */
-/* Chrome Builders (Atomic Navbar, Sidebar, Footer)                           */
-/* -------------------------------------------------------------------------- */
-
-const SHARED_NAV_LINKS = [
-  { type: 'link', label: 'Home', href: '/' },
-  {
-    type: 'dropdown',
-    label: 'Academics',
-    children: [
-      { label: 'Academic Overview', href: '/academic' },
-      { label: 'Departments', href: '/department-info' },
-      { label: 'Classes & Fees', href: '/class-info' },
-      { label: 'Courses', href: '/courses' },
-      { label: 'Admissions', href: '/admissions' },
-    ],
-  },
-  {
-    type: 'dropdown',
-    label: 'People',
-    children: [
-      { label: 'Faculty & Teachers', href: '/teachers' },
-      { label: 'Officers & Staff', href: '/officers' },
-      { label: 'Governing Board', href: '/board-members' },
-      { label: 'Institution Head', href: '/institution-heads' },
-      { label: 'Alumni', href: '/alumni' },
-    ],
-  },
-  {
-    type: 'dropdown',
-    label: 'Bulletins',
-    children: [
-      { label: 'Official Notices', href: '/notices' },
-      { label: 'News & Press', href: '/news' },
-      { label: 'Events', href: '/events' },
-    ],
-  },
-  {
-    type: 'dropdown',
-    label: 'Campus',
-    children: [
-      { label: 'About', href: '/about' },
-      { label: 'Clubs', href: '/clubs' },
-      { label: 'Club News', href: '/club-news' },
-      { label: 'Facilities', href: '/facilities' },
-      { label: 'Hostels', href: '/hostels' },
-      { label: 'Infrastructure', href: '/infrastructure' },
-      { label: 'Gallery', href: '/gallery' },
-      { label: 'Awards', href: '/awards' },
-    ],
-  },
-  { type: 'link', label: 'Contact', href: '/contact' },
-];
-
-const SHARED_SIDEBAR_LINKS = [
-  { group: 'Main', label: 'Home', href: '/' },
-  { group: 'Main', label: 'About', href: '/about' },
-  { group: 'Academics', label: 'Academic Overview', href: '/academic' },
-  { group: 'Academics', label: 'Departments', href: '/department-info' },
-  { group: 'Academics', label: 'Classes', href: '/class-info' },
-  { group: 'Academics', label: 'Courses', href: '/courses' },
-  { group: 'Academics', label: 'Admissions', href: '/admissions' },
-  { group: 'People', label: 'Teachers', href: '/teachers' },
-  { group: 'People', label: 'Officers', href: '/officers' },
-  { group: 'People', label: 'Board Members', href: '/board-members' },
-  { group: 'People', label: 'Institution Heads', href: '/institution-heads' },
-  { group: 'People', label: 'Alumni', href: '/alumni' },
-  { group: 'Bulletins', label: 'Notices', href: '/notices' },
-  { group: 'Bulletins', label: 'News', href: '/news' },
-  { group: 'Bulletins', label: 'Events', href: '/events' },
-  { group: 'Campus Life', label: 'Clubs', href: '/clubs' },
-  { group: 'Campus Life', label: 'Club News', href: '/club-news' },
-  { group: 'Campus Life', label: 'Facilities', href: '/facilities' },
-  { group: 'Campus Life', label: 'Hostels', href: '/hostels' },
-  { group: 'Campus Life', label: 'Infrastructure', href: '/infrastructure' },
-  { group: 'Campus Life', label: 'Gallery', href: '/gallery' },
-  { group: 'Campus Life', label: 'Awards', href: '/awards' },
-  { group: 'Support', label: 'FAQs', href: '/faqs' },
-  { group: 'Support', label: 'Policies', href: '/policies' },
-  { group: 'Support', label: 'Contact', href: '/contact' },
-  { group: 'Support', label: 'Pay Fees', href: '/pay' },
-];
-
-const SHARED_FOOTER_COLUMNS = [
-  {
-    heading: 'Academics',
-    linksText: 'About|/about\nAcademic Overview|/academic\nDepartments|/department-info\nClasses|/class-info\nCourses|/courses\nAdmissions|/admissions',
-  },
-  {
-    heading: 'People & Life',
-    linksText: 'Teachers|/teachers\nOfficers|/officers\nBoard Members|/board-members\nClubs|/clubs\nFacilities|/facilities\nGallery|/gallery',
-  },
-  {
-    heading: 'Bulletins & Portals',
-    linksText: 'Notices|/notices\nNews|/news\nEvents|/events\nAwards|/awards\nPay Fees|/pay\nPortal Login|/auth/access',
-  },
-];
-
-/* -------------------------------------------------------------------------- */
-/* Full Page Suite Builder (30 Complete Pages Per Theme)                      */
-/* -------------------------------------------------------------------------- */
-
-function buildThemePages(theme: ThemePalette) {
-  const c = theme.cardClass;
-
-  const heroSection: NodeSpec =
-    theme.heroLayout === 'vanguard'
-      ? section(
-          theme.heroBg,
-          'py-16 sm:py-24 border-b border-border',
-          [
-            el(
-              'GridBox',
-              { columns: 'grid-cols-1 lg:grid-cols-3', gapClass: 'gap-8 items-center' },
-              {
-                content: [
-                  el('FlexBox', { direction: 'flex-col', align: 'items-start', gapClass: 'gap-4 lg:col-span-2' }, {
-                    content: [
-                      el('Badge', { label: 'Modern Digital Campus', variant: 'primary' }),
-                      el('Heading', { text: 'Empowering Inquiry, Scholarship & Future Leadership', level: 'h1', className: `${theme.h1Class} text-4xl sm:text-5xl lg:text-6xl tracking-tight leading-tight` }),
-                      el('Text', { text: 'Access live academic programs, official circulars, faculty profiles, admissions, and student services in one unified portal.', className: `${theme.mutedClass} text-base sm:text-lg max-w-2xl` }),
-                      el('FlexBox', { direction: 'flex-row', wrap: 'flex-wrap', gapClass: 'gap-3 pt-2' }, {
-                        content: [
-                          el('Button', { label: 'Explore Admissions', href: '/admissions', variant: 'primary', size: 'lg' }),
-                          el('Button', { label: 'Browse Courses', href: '/courses', variant: 'outline', size: 'lg' }),
-                        ],
-                      }),
-                    ],
-                  }),
-                  el('FlexBox', { direction: 'flex-col', gapClass: 'gap-3' }, {
-                    content: [
-                      el('DynamicList', {
-                        endpoint: 'home/stats',
-                        limit: 1,
-                        layoutClass: 'grid grid-cols-1 gap-3',
-                        itemClassName: c,
-                        emptyText: 'Live campus metrics load automatically.',
-                      }, {
-                        itemTemplate: [
-                          el('Badge', { label: 'Live Campus Stats', variant: 'secondary' }),
-                          el('DynamicField', { field: 'totalStudents', prefix: 'Students: ', className: 'text-lg font-bold text-fg tabular-nums' }),
-                          el('DynamicField', { field: 'totalTeachers', prefix: 'Faculty: ', className: 'text-lg font-bold text-fg tabular-nums' }),
-                          el('DynamicField', { field: 'totalDepartments', prefix: 'Departments: ', className: 'text-sm font-semibold text-fg-muted tabular-nums' }),
-                        ],
-                      }),
-                    ],
-                  }),
-                ],
-              }
-            ),
-          ]
-        )
-      : section(
-          theme.heroBg,
-          theme.heroLayout === 'heritage' ? 'py-16 sm:py-24 border-b-2 border-primary/20' : 'py-16 sm:py-24 border-b border-border',
-          [
-            el(
-              'FlexBox',
-              {
-                direction: 'flex-col',
-                align: theme.heroLayout === 'heritage' ? 'items-center text-center' : 'items-start',
-                gapClass: 'gap-5 max-w-3xl ' + (theme.heroLayout === 'heritage' ? 'mx-auto' : ''),
-              },
-              {
-                content: [
-                  el('Badge', { label: theme.heroLayout === 'heritage' ? 'Official Institutional Portal' : 'Academic Excellence', variant: 'primary' }),
-                  el('Heading', {
-                    text: theme.heroLayout === 'heritage'
-                      ? 'Tradition of Integrity, Scholarship & Service'
-                      : 'Clarity-First Academic Portal for Modern Institutions',
-                    level: 'h1',
-                    className: `${theme.h1Class} text-3xl sm:text-5xl font-bold tracking-tight leading-tight`,
-                  }),
-                  el('Text', {
-                    text: 'Explore verified notices, live academic schedules, faculty directories, courses, events, and transparent online services.',
-                    className: `${theme.mutedClass} text-sm sm:text-base max-w-2xl`,
-                  }),
-                  el('FlexBox', { direction: 'flex-row', wrap: 'flex-wrap', justify: theme.heroLayout === 'heritage' ? 'justify-center' : 'justify-start', gapClass: 'gap-3 pt-1' }, {
-                    content: [
-                      el('Button', { label: 'Apply for Admission', href: '/admissions', variant: 'primary', size: 'lg' }),
-                      el('Button', { label: 'Official Notices', href: '/notices', variant: 'outline', size: 'lg' }),
-                      el('Button', { label: 'Pay Fees', href: '/pay', variant: 'secondary', size: 'lg' }),
-                    ],
-                  }),
-                ],
-              }
-            ),
-          ]
-        );
-
-  const pages: Array<{
-    title: string;
-    slug: string;
-    page_type: string;
-    is_homepage: boolean;
-    meta_title: string;
-    meta_description: string;
-    puck_data: Record<string, any>;
-  }> = [
-    // 1. Home
-    {
-      title: 'Home',
-      slug: 'home',
-      page_type: 'home',
-      is_homepage: true,
-      meta_title: 'Official Campus Portal',
-      meta_description: 'Home portal with notices, events, news, academic programs, courses, faculty, and admissions.',
-      puck_data: buildCraftDoc([
-        heroSection,
-        dataListSection({
-          heading: 'Campus Snapshot',
-          endpoint: 'home/stats',
-          limit: 1,
-          layoutClass: 'grid grid-cols-1 gap-4',
-          cardClass: c,
-          theme,
-          itemTemplate: [
-            el('GridBox', { columns: 'grid-cols-2 lg:grid-cols-4', gapClass: 'gap-4' }, {
-              content: [
-                el('DynamicField', { field: 'totalStudents', prefix: 'Students: ', className: 'text-base sm:text-lg font-bold text-fg tabular-nums' }),
-                el('DynamicField', { field: 'totalTeachers', prefix: 'Faculty: ', className: 'text-base sm:text-lg font-bold text-fg tabular-nums' }),
-                el('DynamicField', { field: 'totalDepartments', prefix: 'Departments: ', className: 'text-base sm:text-lg font-bold text-fg tabular-nums' }),
-                el('DynamicField', { field: 'totalClasses', prefix: 'Classes: ', className: 'text-base sm:text-lg font-bold text-fg tabular-nums' }),
-              ],
-            }),
-          ],
-        }),
-        dataListSection({
-          heading: 'Message from the Institution Head',
-          endpoint: 'home/institution-heads',
-          limit: 1,
-          bgClass: theme.altBg,
-          layoutClass: 'grid grid-cols-1',
-          cardClass: c,
-          viewAllHref: '/institution-heads',
-          theme,
-          itemTemplate: [
-            el('DynamicField', { field: 'title', renderAs: 'badge' }),
-            el('DynamicField', { field: 'name', renderAs: 'heading' }),
-            el('DynamicField', { field: 'designation', className: 'text-xs font-medium text-primary' }),
-            el('DynamicField', { field: 'message', className: `${theme.mutedClass} text-sm leading-relaxed` }),
-          ],
-        }),
-        dataListSection({
-          heading: 'Latest Notices',
-          subtitle: 'Official circulars and academic bulletins',
-          endpoint: 'home/notices',
-          limit: 6,
-          cardClass: c,
-          viewAllHref: '/notices',
-          theme,
-          itemTemplate: [
-            el('DynamicField', { field: 'published_date', dateFormat: 'short', renderAs: 'badge' }),
-            el('DynamicField', { field: 'title', renderAs: 'heading' }),
-            el('DynamicField', { field: 'description', className: `${theme.mutedClass} text-xs line-clamp-2` }),
-            el('DynamicField', { field: 'title', renderAs: 'link', hrefTemplate: '/notices/{{slug}}', fallback: 'Read Notice →', className: 'text-xs font-semibold text-primary hover:underline mt-auto' }),
-          ],
-        }),
-        dataListSection({
-          heading: 'Upcoming Events',
-          endpoint: 'home/events',
-          limit: 3,
-          bgClass: theme.altBg,
-          cardClass: c,
-          viewAllHref: '/events',
-          theme,
-          itemTemplate: [
-            el('DynamicField', { field: 'image', renderAs: 'image', className: 'w-full h-40 object-cover rounded-lg' }),
-            el('DynamicField', { field: 'event_date', dateFormat: 'short', renderAs: 'badge' }),
-            el('DynamicField', { field: 'title', renderAs: 'heading' }),
-            el('DynamicField', { field: 'location', className: 'text-xs text-fg-muted' }),
-            el('DynamicField', { field: 'title', renderAs: 'link', hrefTemplate: '/events/{{slug}}', fallback: 'Event Details →', className: 'text-xs font-semibold text-primary hover:underline' }),
-          ],
-        }),
-        dataListSection({
-          heading: 'Featured News',
-          endpoint: 'home/news',
-          limit: 3,
-          cardClass: c,
-          viewAllHref: '/news',
-          theme,
-          itemTemplate: [
-            el('DynamicField', { field: 'image', renderAs: 'image', className: 'w-full h-40 object-cover rounded-lg' }),
-            el('DynamicField', { field: 'category', renderAs: 'badge' }),
-            el('DynamicField', { field: 'title', renderAs: 'heading' }),
-            el('DynamicField', { field: 'summary', className: `${theme.mutedClass} text-xs line-clamp-2` }),
-            el('DynamicField', { field: 'title', renderAs: 'link', hrefTemplate: '/news/{{slug}}', fallback: 'Read Article →', className: 'text-xs font-semibold text-primary hover:underline' }),
-          ],
-        }),
-        dataListSection({
-          heading: 'Courses Preview',
-          endpoint: 'home/courses',
-          limit: 6,
-          bgClass: theme.altBg,
-          cardClass: c,
-          viewAllHref: '/courses',
-          theme,
-          itemTemplate: [
-            el('DynamicField', { field: 'thumbnail_url', renderAs: 'image', className: 'w-full h-40 object-cover rounded-lg' }),
-            el('DynamicField', { field: 'subject_name', renderAs: 'badge' }),
-            el('DynamicField', { field: 'title', renderAs: 'heading' }),
-            el('DynamicField', { field: 'primary_teacher_name', prefix: 'Mentor: ', className: 'text-xs text-fg-muted' }),
-            el('DynamicField', { field: 'title', renderAs: 'link', hrefTemplate: '/courses/{{slug}}', fallback: 'View Course →', className: 'text-xs font-semibold text-primary hover:underline' }),
-          ],
-        }),
-        dataListSection({
-          heading: 'Awards & Honors',
-          endpoint: 'home/awards',
-          limit: 3,
-          cardClass: c,
-          viewAllHref: '/awards',
-          theme,
-          itemTemplate: [
-            el('DynamicField', { field: 'year', renderAs: 'badge' }),
-            el('DynamicField', { field: 'title', renderAs: 'heading' }),
-            el('DynamicField', { field: 'issuer', className: 'text-xs font-medium text-primary' }),
-            el('DynamicField', { field: 'description', className: `${theme.mutedClass} text-xs line-clamp-2` }),
-          ],
-        }),
-        section(theme.ctaSectionBg, 'py-12 sm:py-16', [
-          el('FlexBox', { direction: 'flex-col md:flex-row', justify: 'justify-between', align: 'items-center', gapClass: 'gap-5' }, {
-            content: [
-              el('FlexBox', { direction: 'flex-col', align: 'items-start', gapClass: 'gap-1' }, {
-                content: [
-                  el('Heading', { text: 'Ready to Join Our Campus Community?', level: 'h2', className: theme.heroLayout === 'vanguard' ? 'text-2xl sm:text-3xl font-bold text-light' : `${theme.h2Class} text-2xl sm:text-3xl font-bold` }),
-                  el('Text', { text: 'Check open admission windows, review program expenses, and submit your application online.', className: theme.heroLayout === 'vanguard' ? 'text-sm text-light/85' : `${theme.mutedClass} text-sm` }),
-                ],
-              }),
-              el('FlexBox', { direction: 'flex-row', gapClass: 'gap-3', wrap: 'flex-wrap' }, {
-                content: [
-                  el('Button', { label: 'Admissions', href: '/admissions', variant: theme.heroLayout === 'vanguard' ? 'secondary' : 'primary', size: 'lg' }),
-                  el('Button', { label: 'Contact Office', href: '/contact', variant: 'outline', size: 'lg' }),
-                ],
-              }),
-            ],
-          }),
-        ]),
-      ]),
-    },
-    // 2. About
-    {
-      title: 'About',
-      slug: 'about',
-      page_type: 'page',
-      is_homepage: false,
-      meta_title: 'About Our Institution',
-      meta_description: 'History, mission, vision, milestones, campus overview, and collaborations.',
-      puck_data: buildCraftDoc([
-        pageHeader('Institution Profile', 'About Our Campus', 'History, mission, vision, milestones, and institutional partnerships.', theme),
-        dataListSection({ heading: 'Overview', endpoint: 'home/abouts', cardClass: c, layoutClass: 'grid grid-cols-1 md:grid-cols-2 gap-5', theme, itemTemplate: [el('DynamicField', { field: 'title', renderAs: 'heading' }), el('DynamicField', { field: 'description', className: `${theme.mutedClass} text-sm` })] }),
-        dataListSection({ heading: 'Mission', endpoint: 'home/missions', bgClass: theme.altBg, cardClass: c, layoutClass: 'grid grid-cols-1 md:grid-cols-2 gap-5', theme, itemTemplate: [el('DynamicField', { field: 'title', renderAs: 'heading' }), el('DynamicField', { field: 'description', className: `${theme.mutedClass} text-sm` })] }),
-        dataListSection({ heading: 'Vision', endpoint: 'home/visions', cardClass: c, layoutClass: 'grid grid-cols-1 md:grid-cols-2 gap-5', theme, itemTemplate: [el('DynamicField', { field: 'title', renderAs: 'heading' }), el('DynamicField', { field: 'description', className: `${theme.mutedClass} text-sm` })] }),
-        dataListSection({ heading: 'History', endpoint: 'home/histories', bgClass: theme.altBg, cardClass: c, theme, itemTemplate: [el('DynamicField', { field: 'title', renderAs: 'heading' }), el('DynamicField', { field: 'description', className: `${theme.mutedClass} text-sm` })] }),
-        dataListSection({ heading: 'Milestones', endpoint: 'home/milestones', cardClass: c, theme, itemTemplate: [el('DynamicField', { field: 'year', renderAs: 'badge' }), el('DynamicField', { field: 'title', renderAs: 'heading' }), el('DynamicField', { field: 'description', className: `${theme.mutedClass} text-xs` })] }),
-        dataListSection({ heading: 'Collaborations & Partners', endpoint: 'home/collaborations', bgClass: theme.altBg, cardClass: c, theme, itemTemplate: [el('DynamicField', { field: 'title', renderAs: 'heading' }), el('DynamicField', { field: 'description', className: `${theme.mutedClass} text-xs` })] }),
-      ]),
-    },
-    // 3. Academic
-    {
-      title: 'Academic Overview',
-      slug: 'academic',
-      page_type: 'page',
-      is_homepage: false,
-      meta_title: 'Academic Programs & Expenses',
-      meta_description: 'Structured primary academic hierarchy and published academic expense schedule.',
-      puck_data: buildCraftDoc([
-        pageHeader('Academics', 'Academic Structure & Fees', 'Explore active academic structure driven directly by live configuration.', theme),
-        dataListSection({ heading: 'Academic Configuration', endpoint: 'home/academic-config', limit: 1, layoutClass: 'grid grid-cols-1', cardClass: c, theme, itemTemplate: [el('DynamicField', { field: 'hierarchy_type', prefix: 'Structure: ', renderAs: 'badge' }), el('DynamicField', { field: 'primary_col', prefix: 'Primary Division: ', className: 'text-sm font-semibold text-fg' })] }),
-        dataListSection({ heading: 'Academic Expenses Schedule', endpoint: 'home/academic-expenses', bgClass: theme.altBg, limit: 50, layoutClass: 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4', cardClass: c, theme, itemTemplate: [el('DynamicField', { field: 'expense_type', renderAs: 'badge' }), el('DynamicField', { field: 'title', renderAs: 'heading' }), el('DynamicField', { field: 'amount', prefix: 'Amount: ', className: 'text-base font-bold text-primary tabular-nums' }), el('DynamicField', { field: 'frequency', prefix: 'Frequency: ', className: 'text-xs text-fg-muted' })] }),
-      ]),
-    },
-    // 4. Department Info
-    {
-      title: 'Departments',
-      slug: 'department-info',
-      page_type: 'page',
-      is_homepage: false,
-      meta_title: 'Academic Departments',
-      meta_description: 'Directory of academic departments and tuition schedules.',
-      puck_data: buildCraftDoc([
-        pageHeader('Primary Division', 'Academic Departments', 'Published departments and associated academic expenses.', theme),
-        dataListSection({ heading: 'Departments', endpoint: 'home/departments', limit: 50, search: true, cardClass: c, theme, itemTemplate: [el('DynamicField', { field: 'code', renderAs: 'badge' }), el('DynamicField', { field: 'name', renderAs: 'heading' }), el('DynamicField', { field: 'description', className: `${theme.mutedClass} text-xs` })] }),
-        dataListSection({ heading: 'Department Fee Schedule', endpoint: 'home/academic-expenses', bgClass: theme.altBg, limit: 50, cardClass: c, theme, itemTemplate: [el('DynamicField', { field: 'title', renderAs: 'heading' }), el('DynamicField', { field: 'amount', className: 'text-sm font-bold text-primary tabular-nums' }), el('DynamicField', { field: 'frequency', className: 'text-xs text-fg-muted' })] }),
-      ]),
-    },
-    // 5. Class Info
-    {
-      title: 'Classes',
-      slug: 'class-info',
-      page_type: 'page',
-      is_homepage: false,
-      meta_title: 'Academic Classes',
-      meta_description: 'Directory of academic classes and published fee schedules.',
-      puck_data: buildCraftDoc([
-        pageHeader('Primary Division', 'Academic Classes', 'Published classes and associated academic expenses.', theme),
-        dataListSection({ heading: 'Classes', endpoint: 'home/classes', limit: 50, search: true, cardClass: c, theme, itemTemplate: [el('DynamicField', { field: 'code', renderAs: 'badge' }), el('DynamicField', { field: 'name', renderAs: 'heading' }), el('DynamicField', { field: 'description', className: `${theme.mutedClass} text-xs` })] }),
-        dataListSection({ heading: 'Class Fee Schedule', endpoint: 'home/academic-expenses', bgClass: theme.altBg, limit: 50, cardClass: c, theme, itemTemplate: [el('DynamicField', { field: 'title', renderAs: 'heading' }), el('DynamicField', { field: 'amount', className: 'text-sm font-bold text-primary tabular-nums' }), el('DynamicField', { field: 'frequency', className: 'text-xs text-fg-muted' })] }),
-      ]),
-    },
-    // 6-10. People Directories
-    {
-      title: 'Faculty & Teachers',
-      slug: 'teachers',
-      page_type: 'page',
-      is_homepage: false,
-      meta_title: 'Faculty Directory',
-      meta_description: 'Active faculty and instructors directory.',
-      puck_data: buildCraftDoc([
-        pageHeader('People', 'Faculty & Teachers', 'Search and explore active faculty members ordered by rank.', theme),
-        dataListSection({ heading: 'Faculty Directory', endpoint: 'home/teachers', limit: 50, search: true, layoutClass: 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5', cardClass: c, theme, itemTemplate: [el('DynamicField', { field: 'image', renderAs: 'image', className: 'w-full h-44 object-cover rounded-lg' }), el('DynamicField', { field: 'name', renderAs: 'heading' }), el('DynamicField', { field: 'designation', className: 'text-xs font-medium text-primary' })] }),
-      ]),
-    },
-    {
-      title: 'Officers & Staff',
-      slug: 'officers',
-      page_type: 'page',
-      is_homepage: false,
-      meta_title: 'Officers & Administration',
-      meta_description: 'Administrative officers and campus support staff.',
-      puck_data: buildCraftDoc([
-        pageHeader('People', 'Officers & Staff', 'Meet our campus administrative leadership and support officers.', theme),
-        dataListSection({ heading: 'Officers Directory', endpoint: 'home/officers', limit: 50, search: true, layoutClass: 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5', cardClass: c, theme, itemTemplate: [el('DynamicField', { field: 'image', renderAs: 'image', className: 'w-full h-40 object-cover rounded-lg' }), el('DynamicField', { field: 'name', renderAs: 'heading' }), el('DynamicField', { field: 'designation', className: 'text-xs text-primary' }), el('DynamicField', { field: 'department', className: 'text-xs text-fg-muted' })] }),
-      ]),
-    },
-    {
-      title: 'Governing Board',
-      slug: 'board-members',
-      page_type: 'page',
-      is_homepage: false,
-      meta_title: 'Governing Board',
-      meta_description: 'Members of the governing board and trustees.',
-      puck_data: buildCraftDoc([
-        pageHeader('Governance', 'Governing Board Members', 'Leadership guiding institutional policy and long-term vision.', theme),
-        dataListSection({ heading: 'Board Members', endpoint: 'home/board-members', limit: 50, layoutClass: 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5', cardClass: c, theme, itemTemplate: [el('DynamicField', { field: 'image', renderAs: 'image', className: 'w-full h-44 object-cover rounded-lg' }), el('DynamicField', { field: 'name', renderAs: 'heading' }), el('DynamicField', { field: 'designation', className: 'text-xs font-medium text-primary' }), el('DynamicField', { field: 'bio', className: `${theme.mutedClass} text-xs` })] }),
-      ]),
-    },
-    {
-      title: 'Institution Heads',
-      slug: 'institution-heads',
-      page_type: 'page',
-      is_homepage: false,
-      meta_title: 'Institution Head & Principal',
-      meta_description: 'Message and profile from the active institution head.',
-      puck_data: buildCraftDoc([
-        pageHeader('Leadership', 'Institution Head & Principal', 'Official address and profile from campus leadership.', theme),
-        dataListSection({ heading: 'Active Leadership', endpoint: 'home/institution-heads', limit: 10, layoutClass: 'grid grid-cols-1 gap-5', cardClass: c, theme, itemTemplate: [el('DynamicField', { field: 'title', renderAs: 'badge' }), el('DynamicField', { field: 'name', renderAs: 'heading' }), el('DynamicField', { field: 'designation', className: 'text-xs text-primary' }), el('DynamicField', { field: 'message', className: `${theme.mutedClass} text-sm leading-relaxed` })] }),
-      ]),
-    },
-    {
-      title: 'Alumni',
-      slug: 'alumni',
-      page_type: 'page',
-      is_homepage: false,
-      meta_title: 'Alumni Network',
-      meta_description: 'Directory of distinguished graduated alumni.',
-      puck_data: buildCraftDoc([
-        pageHeader('Community', 'Alumni Directory', 'Celebrating graduates making an impact across industries.', theme),
-        dataListSection({ heading: 'Alumni', endpoint: 'home/alumni', limit: 50, search: true, layoutClass: 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5', cardClass: c, theme, itemTemplate: [el('DynamicField', { field: 'batch', renderAs: 'badge' }), el('DynamicField', { field: 'name', renderAs: 'heading' }), el('DynamicField', { field: 'department', className: 'text-xs text-fg-muted' })] }),
-      ]),
-    },
-    // 11-16. Bulletins (Lists + Detail Views)
-    {
-      title: 'Notices',
-      slug: 'notices',
-      page_type: 'page',
-      is_homepage: false,
-      meta_title: 'Official Notices',
-      meta_description: 'Searchable archive of official campus notices and circulars.',
-      puck_data: buildCraftDoc([
-        pageHeader('Bulletins', 'Official Notices & Circulars', 'Stay updated with verified academic and administrative circulars.', theme),
-        dataListSection({ heading: 'All Notices', endpoint: 'home/notices', limit: 50, search: true, cardClass: c, theme, itemTemplate: [el('DynamicField', { field: 'published_date', dateFormat: 'short', renderAs: 'badge' }), el('DynamicField', { field: 'title', renderAs: 'heading' }), el('DynamicField', { field: 'description', className: `${theme.mutedClass} text-xs line-clamp-3` }), el('DynamicField', { field: 'title', renderAs: 'link', hrefTemplate: '/notices/{{slug}}', fallback: 'Open Notice & PDF →', className: 'text-xs font-semibold text-primary hover:underline mt-auto' })] }),
-      ]),
-    },
-    {
-      title: 'Notice Detail',
-      slug: 'notices/[slug]',
-      page_type: 'detail',
-      is_homepage: false,
-      meta_title: 'Notice Details',
-      meta_description: 'Full notice view with inline PDF preview and download.',
-      puck_data: buildCraftDoc([
-        section(theme.heroBg, 'py-10 sm:py-14', [
-          el('Link', { label: '← Back to Notices', href: '/notices', className: 'text-xs font-semibold text-primary hover:underline' }),
-          el('Spacer', { height: '14px' }),
-          el('DynamicField', { endpoint: 'home/notices/{{params.slug}}', field: 'published_date', dateFormat: 'short', renderAs: 'badge' }),
-          el('Spacer', { height: '10px' }),
-          el('DynamicField', { endpoint: 'home/notices/{{params.slug}}', field: 'title', renderAs: 'heading', className: `${theme.h1Class} text-2xl sm:text-4xl font-bold` }),
-          el('Spacer', { height: '12px' }),
-          el('DynamicField', { endpoint: 'home/notices/{{params.slug}}', field: 'description', className: `${theme.mutedClass} text-sm sm:text-base leading-relaxed` }),
-          el('Spacer', { height: '20px' }),
-          el('DynamicField', { endpoint: 'home/notices/{{params.slug}}', field: 'file_url', renderAs: 'pdf' }),
-        ]),
-      ]),
-    },
-    {
-      title: 'News',
-      slug: 'news',
-      page_type: 'page',
-      is_homepage: false,
-      meta_title: 'Campus News & Press',
-      meta_description: 'Latest news articles and announcements.',
-      puck_data: buildCraftDoc([
-        pageHeader('Bulletins', 'Campus News & Press', 'Achievements, research milestones, and press updates.', theme),
-        dataListSection({ heading: 'News Archive', endpoint: 'home/news', limit: 50, search: true, cardClass: c, theme, itemTemplate: [el('DynamicField', { field: 'image', renderAs: 'image', className: 'w-full h-44 object-cover rounded-lg' }), el('DynamicField', { field: 'category', renderAs: 'badge' }), el('DynamicField', { field: 'title', renderAs: 'heading' }), el('DynamicField', { field: 'summary', className: `${theme.mutedClass} text-xs line-clamp-2` }), el('DynamicField', { field: 'title', renderAs: 'link', hrefTemplate: '/news/{{slug}}', fallback: 'Read Full Article →', className: 'text-xs font-semibold text-primary hover:underline' })] }),
-      ]),
-    },
-    {
-      title: 'News Detail',
-      slug: 'news/[slug]',
-      page_type: 'detail',
-      is_homepage: false,
-      meta_title: 'News Article',
-      meta_description: 'Full campus news article.',
-      puck_data: buildCraftDoc([
-        section(theme.heroBg, 'py-10 sm:py-14', [
-          el('Link', { label: '← Back to News', href: '/news', className: 'text-xs font-semibold text-primary hover:underline' }),
-          el('Spacer', { height: '14px' }),
-          el('DynamicField', { endpoint: 'home/news/{{params.slug}}', field: 'category', renderAs: 'badge' }),
-          el('Spacer', { height: '10px' }),
-          el('DynamicField', { endpoint: 'home/news/{{params.slug}}', field: 'title', renderAs: 'heading', className: `${theme.h1Class} text-2xl sm:text-4xl font-bold` }),
-          el('Spacer', { height: '14px' }),
-          el('DynamicField', { endpoint: 'home/news/{{params.slug}}', field: 'image', renderAs: 'image', className: 'w-full max-h-96 object-cover rounded-xl' }),
-          el('Spacer', { height: '14px' }),
-          el('DynamicField', { endpoint: 'home/news/{{params.slug}}', field: 'content', className: `${theme.mutedClass} text-sm sm:text-base leading-relaxed` }),
-        ]),
-      ]),
-    },
-    {
-      title: 'Events',
-      slug: 'events',
-      page_type: 'page',
-      is_homepage: false,
-      meta_title: 'Campus Events',
-      meta_description: 'Upcoming and archived campus events.',
-      puck_data: buildCraftDoc([
-        pageHeader('Bulletins', 'Campus Events', 'Seminars, exhibitions, competitions, and cultural highlights.', theme),
-        dataListSection({ heading: 'Events Calendar', endpoint: 'home/events', limit: 50, search: true, cardClass: c, theme, itemTemplate: [el('DynamicField', { field: 'image', renderAs: 'image', className: 'w-full h-44 object-cover rounded-lg' }), el('DynamicField', { field: 'event_date', dateFormat: 'short', renderAs: 'badge' }), el('DynamicField', { field: 'title', renderAs: 'heading' }), el('DynamicField', { field: 'location', className: 'text-xs text-fg-muted' }), el('DynamicField', { field: 'title', renderAs: 'link', hrefTemplate: '/events/{{slug}}', fallback: 'View Event →', className: 'text-xs font-semibold text-primary hover:underline' })] }),
-      ]),
-    },
-    {
-      title: 'Event Detail',
-      slug: 'events/[slug]',
-      page_type: 'detail',
-      is_homepage: false,
-      meta_title: 'Event Details',
-      meta_description: 'Full event venue, schedule, and overview.',
-      puck_data: buildCraftDoc([
-        section(theme.heroBg, 'py-10 sm:py-14', [
-          el('Link', { label: '← Back to Events', href: '/events', className: 'text-xs font-semibold text-primary hover:underline' }),
-          el('Spacer', { height: '14px' }),
-          el('DynamicField', { endpoint: 'home/events/{{params.slug}}', field: 'event_date', dateFormat: 'short', renderAs: 'badge' }),
-          el('Spacer', { height: '10px' }),
-          el('DynamicField', { endpoint: 'home/events/{{params.slug}}', field: 'title', renderAs: 'heading', className: `${theme.h1Class} text-2xl sm:text-4xl font-bold` }),
-          el('Spacer', { height: '8px' }),
-          el('DynamicField', { endpoint: 'home/events/{{params.slug}}', field: 'location', prefix: 'Venue: ', className: 'text-sm font-medium text-primary' }),
-          el('Spacer', { height: '14px' }),
-          el('DynamicField', { endpoint: 'home/events/{{params.slug}}', field: 'description', className: `${theme.mutedClass} text-sm sm:text-base leading-relaxed` }),
-        ]),
-      ]),
-    },
-    // 17-18. Courses
-    {
-      title: 'Courses',
-      slug: 'courses',
-      page_type: 'page',
-      is_homepage: false,
-      meta_title: 'Courses Catalog',
-      meta_description: 'Browse published courses with mentors, pricing, and enrollment links.',
-      puck_data: buildCraftDoc([
-        pageHeader('Learning', 'Courses Catalog', 'Structured online and hybrid programs led by experienced mentors.', theme),
-        dataListSection({ heading: 'Available Courses', endpoint: 'home/courses', limit: 50, search: true, cardClass: c, theme, itemTemplate: [el('DynamicField', { field: 'thumbnail_url', renderAs: 'image', className: 'w-full h-44 object-cover rounded-lg' }), el('DynamicField', { field: 'subject_name', renderAs: 'badge' }), el('DynamicField', { field: 'title', renderAs: 'heading' }), el('DynamicField', { field: 'primary_teacher_name', prefix: 'Mentor: ', className: 'text-xs text-fg-muted' }), el('DynamicField', { field: 'price', prefix: 'Fee: ', className: 'text-sm font-bold text-primary tabular-nums' }), el('DynamicField', { field: 'title', renderAs: 'link', hrefTemplate: '/courses/{{slug}}', fallback: 'View Syllabus & Enroll →', className: 'text-xs font-semibold text-primary hover:underline' })] }),
-      ]),
-    },
-    {
-      title: 'Course Detail',
-      slug: 'courses/[slug]',
-      page_type: 'detail',
-      is_homepage: false,
-      meta_title: 'Course Overview',
-      meta_description: 'Course syllabus, mentor details, and enrollment action.',
-      puck_data: buildCraftDoc([
-        section(theme.heroBg, 'py-10 sm:py-14', [
-          el('Link', { label: '← Back to Courses', href: '/courses', className: 'text-xs font-semibold text-primary hover:underline' }),
-          el('Spacer', { height: '14px' }),
-          el('DynamicField', { endpoint: 'home/courses?slug={{params.slug}}', field: 'title', renderAs: 'heading', className: `${theme.h1Class} text-2xl sm:text-4xl font-bold` }),
-          el('Spacer', { height: '10px' }),
-          el('DynamicField', { endpoint: 'home/courses?slug={{params.slug}}', field: 'description', className: `${theme.mutedClass} text-sm sm:text-base` }),
-          el('Spacer', { height: '16px' }),
-          el('Button', { label: 'Enroll via Portal', href: '/auth/learner', variant: 'primary', size: 'lg' }),
-        ]),
-      ]),
-    },
-    // 19. Admissions
-    {
-      title: 'Admissions',
-      slug: 'admissions',
-      page_type: 'page',
-      is_homepage: false,
-      meta_title: 'Admissions & Circulars',
-      meta_description: 'Open admission windows, eligibility timelines, and online application.',
-      puck_data: buildCraftDoc([
-        pageHeader('Admissions', 'Admissions & Application Portal', 'Review active admission windows, timelines, and online application steps.', theme),
-        dataListSection({ heading: 'Open & Upcoming Windows', endpoint: 'home/admission-status', limit: 10, cardClass: c, theme, itemTemplate: [el('DynamicField', { field: 'status', renderAs: 'badge' }), el('DynamicField', { field: 'title', renderAs: 'heading' }), el('DynamicField', { field: 'end_date', prefix: 'Deadline: ', dateFormat: 'short', className: 'text-xs font-medium text-primary' }), el('DynamicField', { field: 'description', className: `${theme.mutedClass} text-xs` }), el('Button', { label: 'Apply Online', href: '/admission/apply', variant: 'primary', size: 'sm' })] }),
-      ]),
-    },
-    // 20-26. Campus Life
-    { title: 'Clubs', slug: 'clubs', page_type: 'page', is_homepage: false, meta_title: 'Student Clubs', meta_description: 'Active student clubs and societies.', puck_data: buildCraftDoc([pageHeader('Campus Life', 'Clubs & Societies', 'Student-led organizations fostering leadership and innovation.', theme), dataListSection({ heading: 'Clubs', endpoint: 'home/clubs', limit: 50, search: true, cardClass: c, theme, itemTemplate: [el('DynamicField', { field: 'image', renderAs: 'image', className: 'w-full h-36 object-cover rounded-lg' }), el('DynamicField', { field: 'category', renderAs: 'badge' }), el('DynamicField', { field: 'name', renderAs: 'heading' }), el('DynamicField', { field: 'motto', className: 'text-xs italic text-primary' }), el('DynamicField', { field: 'description', className: `${theme.mutedClass} text-xs` })] })]) },
-    { title: 'Club News', slug: 'club-news', page_type: 'page', is_homepage: false, meta_title: 'Club News', meta_description: 'Announcements and activities from student clubs.', puck_data: buildCraftDoc([pageHeader('Campus Life', 'Club News & Updates', 'Workshops, meets, and announcements across student clubs.', theme), dataListSection({ heading: 'Latest Club Updates', endpoint: 'home/club-news', limit: 50, search: true, cardClass: c, theme, itemTemplate: [el('DynamicField', { field: 'title', renderAs: 'heading' }), el('DynamicField', { field: 'description', className: `${theme.mutedClass} text-xs` })] })]) },
-    { title: 'Facilities', slug: 'facilities', page_type: 'page', is_homepage: false, meta_title: 'Campus Facilities', meta_description: 'Laboratories, libraries, auditoriums, and campus services.', puck_data: buildCraftDoc([pageHeader('Campus Life', 'Facilities & Labs', 'Explore modern academic labs, libraries, and campus amenities.', theme), dataListSection({ heading: 'Facilities', endpoint: 'home/facilities', limit: 50, cardClass: c, theme, itemTemplate: [el('DynamicField', { field: 'title', renderAs: 'heading' }), el('DynamicField', { field: 'description', className: `${theme.mutedClass} text-xs` })] })]) },
-    { title: 'Hostels', slug: 'hostels', page_type: 'page', is_homepage: false, meta_title: 'Hostels & Residences', meta_description: 'Public residence overview and seat capacities (no occupant PII).', puck_data: buildCraftDoc([pageHeader('Campus Life', 'Hostels & Residences', 'Public hostel capacity overview — occupant records remain private.', theme), dataListSection({ heading: 'Residence Halls', endpoint: 'home/hostels', limit: 30, cardClass: c, theme, itemTemplate: [el('DynamicField', { field: 'name', renderAs: 'heading' }), el('DynamicField', { field: 'capacity', prefix: 'Capacity: ', className: 'text-sm font-semibold text-primary tabular-nums' })] })]) },
-    { title: 'Infrastructure', slug: 'infrastructure', page_type: 'page', is_homepage: false, meta_title: 'Campus Infrastructure', meta_description: 'Academic buildings, blocks, and campus grounds.', puck_data: buildCraftDoc([pageHeader('Campus Life', 'Infrastructure', 'Buildings, grounds, and smart classroom facilities.', theme), dataListSection({ heading: 'Campus Blocks', endpoint: 'home/infrastructure', limit: 30, cardClass: c, theme, itemTemplate: [el('DynamicField', { field: 'title', renderAs: 'heading' }), el('DynamicField', { field: 'description', className: `${theme.mutedClass} text-xs` })] })]) },
-    { title: 'Gallery', slug: 'gallery', page_type: 'page', is_homepage: false, meta_title: 'Photo Gallery', meta_description: 'Moments and highlights from across campus.', puck_data: buildCraftDoc([pageHeader('Media', 'Campus Gallery', 'Highlights from convocations, labs, sports, and campus life.', theme), dataListSection({ heading: 'Photos', endpoint: 'home/gallery', limit: 50, layoutClass: 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4', cardClass: c, theme, itemTemplate: [el('DynamicField', { field: 'image_url', renderAs: 'image', className: 'w-full h-56 object-cover rounded-lg' }), el('DynamicField', { field: 'title', className: 'text-xs font-semibold text-fg' })] })]) },
-    { title: 'Awards', slug: 'awards', page_type: 'page', is_homepage: false, meta_title: 'Awards & Honors', meta_description: 'Institutional recognitions and accreditations.', puck_data: buildCraftDoc([pageHeader('Recognition', 'Awards & Honors', 'National and international institutional distinctions.', theme), dataListSection({ heading: 'Recognitions', endpoint: 'home/awards', limit: 50, search: true, cardClass: c, theme, itemTemplate: [el('DynamicField', { field: 'year', renderAs: 'badge' }), el('DynamicField', { field: 'title', renderAs: 'heading' }), el('DynamicField', { field: 'issuer', className: 'text-xs font-medium text-primary' }), el('DynamicField', { field: 'description', className: `${theme.mutedClass} text-xs` })] })]) },
-    // 27-29. Support & Info
-    { title: 'FAQs', slug: 'faqs', page_type: 'page', is_homepage: false, meta_title: 'Frequently Asked Questions', meta_description: 'Answers to common academic and admission questions.', puck_data: buildCraftDoc([pageHeader('Support', 'Frequently Asked Questions', 'Quick answers for students, parents, and prospective applicants.', theme), dataListSection({ heading: 'FAQs', endpoint: 'home/faqs', limit: 50, search: true, layoutClass: 'grid grid-cols-1 gap-3', cardClass: c, theme, itemTemplate: [el('DynamicField', { field: 'category', renderAs: 'badge' }), el('DynamicField', { field: 'question', renderAs: 'heading' }), el('DynamicField', { field: 'answer', className: `${theme.mutedClass} text-sm` })] })]) },
-    { title: 'Policies', slug: 'policies', page_type: 'page', is_homepage: false, meta_title: 'Campus Policies', meta_description: 'Published institutional policies and code of conduct.', puck_data: buildCraftDoc([pageHeader('Governance', 'Institutional Policies', 'Academic integrity, conduct, and operational guidelines.', theme), dataListSection({ heading: 'Published Policies', endpoint: 'home/policies', limit: 50, layoutClass: 'grid grid-cols-1 gap-4', cardClass: c, theme, itemTemplate: [el('DynamicField', { field: 'category', renderAs: 'badge' }), el('DynamicField', { field: 'title', renderAs: 'heading' }), el('DynamicField', { field: 'content', className: `${theme.mutedClass} text-sm leading-relaxed` })] })]) },
-    { title: 'Contact', slug: 'contact', page_type: 'page', is_homepage: false, meta_title: 'Contact Office', meta_description: 'Campus address, telephone, email, and office inquiries.', puck_data: buildCraftDoc([pageHeader('Support', 'Contact Campus Office', 'Reach our administrative and admissions desk.', theme), dataListSection({ heading: 'Official Directory', endpoint: 'home/contact', limit: 1, layoutClass: 'grid grid-cols-1 md:grid-cols-2 gap-5', cardClass: c, theme, itemTemplate: [el('DynamicField', { field: 'school_name', renderAs: 'heading' }), el('DynamicField', { field: 'address', prefix: 'Address: ', className: 'text-sm text-fg-muted' }), el('DynamicField', { field: 'phone', prefix: 'Phone: ', className: 'text-sm text-fg-muted' }), el('DynamicField', { field: 'email', prefix: 'Email: ', className: 'text-sm text-primary font-medium' })] })]) },
-    // 30. Fee Payment
-    {
-      title: 'Pay Fees',
-      slug: 'pay',
-      page_type: 'page',
-      is_homepage: false,
-      meta_title: 'Online Fee Payment',
-      meta_description: 'Secure public fee lookup and server-verified payment gateway portal.',
-      puck_data: buildCraftDoc([
-        pageHeader('Payments', 'Online Fee Payment Portal', 'All payable amounts are calculated and verified strictly server-side.', theme),
-        section(theme.altBg, 'py-10 sm:py-14', [
-          el('GridBox', { columns: 'grid-cols-1 md:grid-cols-2', gapClass: 'gap-6' }, {
-            content: [
-              el('FlexBox', { direction: 'flex-col', align: 'items-start', gapClass: 'gap-3', className: c }, {
-                content: [
-                  el('Badge', { label: 'Student Portal', variant: 'primary' }),
-                  el('Heading', { text: 'Pay Tuition & Dues Securely', level: 'h2', className: `${theme.h2Class} text-xl font-bold` }),
-                  el('Text', { text: 'Sign in with your verified student credentials to view server-computed invoices and complete payment via active gateways.', className: `${theme.mutedClass} text-sm` }),
-                  el('Button', { label: 'Open Student Fee Portal', href: '/auth/student', variant: 'primary', size: 'md' }),
-                ],
-              }),
-              el('FlexBox', { direction: 'flex-col', align: 'items-start', gapClass: 'gap-3', className: c }, {
-                content: [
-                  el('Badge', { label: 'Fee Schedule', variant: 'secondary' }),
-                  el('Heading', { text: 'Published Academic Expenses', level: 'h2', className: `${theme.h2Class} text-xl font-bold` }),
-                  el('Text', { text: 'Review transparent tuition, semester, and examination fee schedules published by the institution.', className: `${theme.mutedClass} text-sm` }),
-                  el('Button', { label: 'View Fee Schedule', href: '/academic', variant: 'outline', size: 'md' }),
-                ],
-              }),
-            ],
-          }),
-        ]),
-      ]),
-    },
-  ];
-
-  return pages;
-}
-
-/* -------------------------------------------------------------------------- */
-/* Idempotent Seed Function                                                   */
-/* -------------------------------------------------------------------------- */
-
-export async function seedThemes(): Promise<{
-  themes_seeded: number;
-  pages_seeded: number;
+  page_type: string;
+  is_homepage: boolean;
+  sort_order: number;
+  puck_data: GjsDoc;
 }> {
+  const mk = (
+    title: string,
+    slug: string,
+    page_type: string,
+    sort_order: number,
+    html: string,
+    is_homepage = false
+  ) => ({
+    title,
+    slug,
+    page_type,
+    is_homepage,
+    sort_order,
+    puck_data: gjs(html, css),
+  });
+
+  return [
+    // 1. Home
+    mk(
+      'Home',
+      'home',
+      'homepage',
+      1,
+      `<div class="gt-page">
+  <section class="gt-hero">
+    <div class="gt-container">
+      <div class="gt-hero-grid">
+        <div>
+          <span class="gt-badge">Official Digital Campus</span>
+          <h1 class="gt-h1" data-gjs-site-brand="true">Welcome to Our Campus</h1>
+          <p class="gt-lead">Transparent academic operations, live notices, faculty directories, courses, admissions, and secure online fee payment.</p>
+          <div class="gt-actions">
+            <a href="/admissions" class="gt-btn gt-btn-primary">Apply for Admission</a>
+            <a href="/notices" class="gt-btn gt-btn-outline">Official Notices</a>
+            <a href="/pay" class="gt-btn gt-btn-outline">Pay Fees</a>
+          </div>
+        </div>
+        <div class="gt-card" style="color:var(--fg);">
+          <span class="gt-meta">Quick Highlights</span>
+          <div class="gt-grid-2" data-gjs-api-endpoint="home/stats">
+            <div><div class="gt-stat-num" data-gjs-bind-field="total_students" data-gjs-bind-fallback="1,200+">1,200+</div><div class="gt-muted">Students</div></div>
+            <div><div class="gt-stat-num" data-gjs-bind-field="total_teachers" data-gjs-bind-fallback="85+">85+</div><div class="gt-muted">Faculty</div></div>
+            <div><div class="gt-stat-num" data-gjs-bind-field="total_courses" data-gjs-bind-fallback="40+">40+</div><div class="gt-muted">Courses</div></div>
+            <div><div class="gt-stat-num" data-gjs-bind-field="total_awards" data-gjs-bind-fallback="25+">25+</div><div class="gt-muted">Awards</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+  ${dynamicCardSection({
+    alt: true,
+    eyebrow: 'Bulletins',
+    heading: 'Latest Official Notices',
+    subtitle: 'Pinned circulars and time-sensitive directives from the Registrar.',
+    endpoint: 'home/notices',
+    limit: 3,
+    cols: 'gt-grid-3',
+    viewAllHref: '/notices',
+    emptyText: 'No published notices at the moment.',
+    cardHtml: `<span class="gt-meta" data-gjs-bind-field="published_date" data-gjs-bind-formatter="date">{{ item.published_date }}</span>
+<h3 class="gt-h3" data-gjs-bind-field="title">{{ item.title }}</h3>
+<p class="gt-muted" data-gjs-bind-field="description" data-gjs-bind-formatter="truncate">{{ item.description }}</p>
+<a href="/notices/{{ item.slug }}" data-gjs-href-template="/notices/{{ item.slug }}" class="gt-card-link">Read Notice →</a>`,
+  })}
+  ${dynamicCardSection({
+    eyebrow: 'Courses',
+    heading: 'Featured Academic Courses',
+    subtitle: 'Publicly open programs guided by campus faculty.',
+    endpoint: 'home/courses',
+    limit: 3,
+    cols: 'gt-grid-3',
+    viewAllHref: '/courses',
+    emptyText: 'No public courses available yet.',
+    cardHtml: `<span class="gt-badge" data-gjs-bind-field="level" data-gjs-bind-fallback="Program">{{ item.level }}</span>
+<h3 class="gt-h3" data-gjs-bind-field="title">{{ item.title }}</h3>
+<p class="gt-muted" data-gjs-bind-field="description" data-gjs-bind-formatter="truncate">{{ item.description }}</p>
+<div style="display:flex;justify-content:space-between;align-items:center;margin-top:auto;">
+  <span class="gt-meta" data-gjs-bind-field="price" data-gjs-bind-formatter="currency">{{ item.price }}</span>
+  <a href="/courses/{{ item.slug }}" data-gjs-href-template="/courses/{{ item.slug }}" class="gt-card-link">Details →</a>
+</div>`,
+  })}
+  ${dynamicCardSection({
+    alt: true,
+    eyebrow: 'Events',
+    heading: 'Upcoming Campus Events',
+    endpoint: 'home/events',
+    limit: 3,
+    cols: 'gt-grid-3',
+    viewAllHref: '/events',
+    emptyText: 'No upcoming events scheduled.',
+    cardHtml: `<span class="gt-meta" data-gjs-bind-field="event_date" data-gjs-bind-formatter="date">{{ item.event_date }}</span>
+<h3 class="gt-h3" data-gjs-bind-field="title">{{ item.title }}</h3>
+<p class="gt-muted" data-gjs-bind-field="location" data-gjs-bind-fallback="Main Campus">{{ item.location }}</p>
+<a href="/events/{{ item.slug }}" data-gjs-href-template="/events/{{ item.slug }}" class="gt-card-link">Event Details →</a>`,
+  })}
+  ${dynamicCardSection({
+    eyebrow: 'Leadership',
+    heading: 'Message from Institution Head',
+    endpoint: 'home/institution-heads',
+    limit: 2,
+    cols: 'gt-grid-2',
+    viewAllHref: '/institution-heads',
+    emptyText: 'Leadership message coming soon.',
+    cardHtml: `<span class="gt-badge" data-gjs-bind-field="title" data-gjs-bind-fallback="Principal">{{ item.title }}</span>
+<h3 class="gt-h3" data-gjs-bind-field="full_name">{{ item.full_name }}</h3>
+<p class="gt-muted" data-gjs-bind-field="message" data-gjs-bind-formatter="truncate">{{ item.message }}</p>`,
+  })}
+  ${dynamicCardSection({
+    alt: true,
+    eyebrow: 'Press',
+    heading: 'Latest News & Stories',
+    endpoint: 'home/news',
+    limit: 3,
+    cols: 'gt-grid-3',
+    viewAllHref: '/news',
+    emptyText: 'No news stories published yet.',
+    cardHtml: `<img class="gt-card-media" src="" alt="" data-gjs-bind-field="image" data-gjs-hide-empty="yes" />
+<span class="gt-meta" data-gjs-bind-field="category" data-gjs-bind-fallback="Campus">{{ item.category }}</span>
+<h3 class="gt-h3" data-gjs-bind-field="title">{{ item.title }}</h3>
+<p class="gt-muted" data-gjs-bind-field="summary" data-gjs-bind-formatter="truncate">{{ item.summary }}</p>
+<a href="/news/{{ item.slug }}" data-gjs-href-template="/news/{{ item.slug }}" class="gt-card-link">Read Story →</a>`,
+  })}
+  <section class="gt-section">
+    <div class="gt-container">
+      <div class="gt-card" style="background:var(--primary);color:#ffffff;padding:36px;text-align:center;align-items:center;">
+        <h2 class="gt-h2" style="color:#ffffff;">Ready to Join Our Academic Community?</h2>
+        <p style="font-size:14px;opacity:0.92;max-width:560px;margin:0;">Explore admission guidelines, fee schedules, and online application steps for the upcoming session.</p>
+        <div class="gt-actions" style="justify-content:center;">
+          <a href="/admissions" class="gt-btn" style="background:#ffffff;color:var(--primary);">Start Application</a>
+          <a href="/contact" class="gt-btn" style="border:1px solid rgba(255,255,255,0.4);color:#ffffff;">Contact Office</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>`,
+      true
+    ),
+
+    // 2. About
+    mk(
+      'About',
+      'about',
+      'about',
+      2,
+      `<div class="gt-page">
+  ${pageHead('Institution Profile', 'About Our Campus', 'Our mission, heritage, milestones, and academic collaborations.')}
+  ${dynamicCardSection({
+    heading: 'Overview & Vision',
+    endpoint: 'home/about',
+    limit: 6,
+    cols: 'gt-grid-2',
+    emptyText: 'Institution overview details coming soon.',
+    cardHtml: `<span class="gt-badge" data-gjs-bind-field="section_type" data-gjs-bind-fallback="Overview">{{ item.section_type }}</span>
+<h3 class="gt-h3" data-gjs-bind-field="title">{{ item.title }}</h3>
+<p class="gt-muted" data-gjs-bind-field="description">{{ item.description }}</p>`,
+  })}
+  ${dynamicCardSection({
+    alt: true,
+    heading: 'Campus Milestones',
+    endpoint: 'home/milestones',
+    limit: 6,
+    cols: 'gt-grid-3',
+    emptyText: 'No milestones added yet.',
+    cardHtml: `<span class="gt-stat-num" data-gjs-bind-field="year">{{ item.year }}</span>
+<h3 class="gt-h3" data-gjs-bind-field="title">{{ item.title }}</h3>
+<p class="gt-muted" data-gjs-bind-field="description">{{ item.description }}</p>`,
+  })}
+</div>`
+    ),
+
+    // 3. Academic (strict single primary-column view + academic expenses table!)
+    mk(
+      'Academic',
+      'academic',
+      'academic',
+      3,
+      `<div class="gt-page">
+  ${pageHead('Academics', 'Academic Structure & Fee Schedule', 'Live primary academic configuration and tuition/expense transparency.')}
+  ${dynamicCardSection({
+    heading: 'Academic Programs',
+    endpoint: 'home/academic-config',
+    limit: 12,
+    cols: 'gt-grid-3',
+    emptyText: 'Academic configuration has not been published yet.',
+    cardHtml: `<span class="gt-badge" data-gjs-bind-field="code" data-gjs-bind-fallback="Program">{{ item.code }}</span>
+<h3 class="gt-h3" data-gjs-bind-field="name">{{ item.name }}</h3>
+<p class="gt-muted" data-gjs-bind-field="description" data-gjs-bind-fallback="Official academic unit.">{{ item.description }}</p>`,
+  })}
+  <section class="gt-section-alt">
+    <div class="gt-container">
+      <div class="gt-section-head"><div><span class="gt-badge">Transparency</span><h2 class="gt-h2" style="margin-top:8px;">Academic Expense Schedule</h2></div></div>
+      <div class="gt-card gt-table-wrap" data-gjs-dynamic-list="true" data-gjs-api-endpoint="home/academic-expenses" data-gjs-limit="20" data-gjs-empty-text="No published fee expenses yet.">
+        <div data-gjs-item-template="true" class="gt-grid-3">
+          <div class="gt-card" style="padding:14px;">
+            <span class="gt-meta" data-gjs-bind-field="category" data-gjs-bind-fallback="Fee">{{ item.category }}</span>
+            <h3 class="gt-h3" data-gjs-bind-field="title">{{ item.title }}</h3>
+            <div class="gt-stat-num" style="font-size:22px;" data-gjs-bind-field="amount" data-gjs-bind-formatter="currency">{{ item.amount }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>`
+    ),
+
+    // 4. Department Info
+    mk(
+      'Departments',
+      'department-info',
+      'departments',
+      4,
+      `<div class="gt-page">${pageHead('Academics', 'Departments', 'Academic departments, curricula, and leadership.')}${dynamicCardSection({
+        heading: 'All Departments',
+        endpoint: 'home/departments',
+        limit: 24,
+        cols: 'gt-grid-3',
+        emptyText: 'No departments published yet.',
+        cardHtml: `<span class="gt-badge" data-gjs-bind-field="code" data-gjs-bind-fallback="Dept">{{ item.code }}</span><h3 class="gt-h3" data-gjs-bind-field="name">{{ item.name }}</h3><p class="gt-muted" data-gjs-bind-field="description">{{ item.description }}</p>`,
+      })}</div>`
+    ),
+
+    // 5. Class Info
+    mk(
+      'Classes',
+      'class-info',
+      'classes',
+      5,
+      `<div class="gt-page">${pageHead('Academics', 'Classes & Cohorts', 'Active academic classes, capacity, and details.')}${dynamicCardSection({
+        heading: 'Class Directory',
+        endpoint: 'home/classes',
+        limit: 24,
+        cols: 'gt-grid-3',
+        emptyText: 'No classes configured yet.',
+        cardHtml: `<span class="gt-badge" data-gjs-bind-field="code" data-gjs-bind-fallback="Class">{{ item.code }}</span><h3 class="gt-h3" data-gjs-bind-field="name">{{ item.name }}</h3><p class="gt-muted" data-gjs-bind-field="description">{{ item.description }}</p>`,
+      })}</div>`
+    ),
+
+    // 6. Teachers
+    mk(
+      'Faculty',
+      'teachers',
+      'teachers',
+      6,
+      `<div class="gt-page">${pageHead('People', 'Faculty Directory', 'Experienced educators and academic mentors.')}${dynamicCardSection({
+        heading: 'Our Teachers',
+        endpoint: 'home/teachers',
+        limit: 30,
+        cols: 'gt-grid-4',
+        emptyText: 'No faculty profiles published yet.',
+        cardHtml: `<img class="gt-card-media" src="" alt="" data-gjs-bind-field="photo_url" data-gjs-hide-empty="yes" style="height:190px;object-fit:cover;" /><span class="gt-meta" data-gjs-bind-field="designation" data-gjs-bind-fallback="Faculty">{{ item.designation }}</span><h3 class="gt-h3" data-gjs-bind-field="name">{{ item.name }}</h3><p class="gt-muted" data-gjs-bind-field="email">{{ item.email }}</p>`,
+      })}</div>`
+    ),
+
+    // 7. Officers
+    mk(
+      'Officers',
+      'officers',
+      'officers',
+      7,
+      `<div class="gt-page">${pageHead('People', 'Administrative Officers', 'Key administrative contacts supporting campus operations.')}${dynamicCardSection({
+        heading: 'Officers Directory',
+        endpoint: 'home/officers',
+        limit: 24,
+        cols: 'gt-grid-4',
+        emptyText: 'No officer profiles published yet.',
+        cardHtml: `<img class="gt-card-media" src="" alt="" data-gjs-bind-field="photo_url" data-gjs-hide-empty="yes" style="height:180px;object-fit:cover;" /><span class="gt-meta" data-gjs-bind-field="designation" data-gjs-bind-fallback="Officer">{{ item.designation }}</span><h3 class="gt-h3" data-gjs-bind-field="name">{{ item.name }}</h3><p class="gt-muted" data-gjs-bind-field="department">{{ item.department }}</p>`,
+      })}</div>`
+    ),
+
+    // 8. Board Members
+    mk(
+      'Board Members',
+      'board-members',
+      'board',
+      8,
+      `<div class="gt-page">${pageHead('Governance', 'Governing Body & Board', 'Strategic leadership overseeing institutional governance.')}${dynamicCardSection({
+        heading: 'Board Members',
+        endpoint: 'home/board-members',
+        limit: 24,
+        cols: 'gt-grid-3',
+        emptyText: 'No board members published yet.',
+        cardHtml: `<img class="gt-card-media" src="" alt="" data-gjs-bind-field="photo_url" data-gjs-hide-empty="yes" /><span class="gt-badge" data-gjs-bind-field="designation">{{ item.designation }}</span><h3 class="gt-h3" data-gjs-bind-field="full_name">{{ item.full_name }}</h3><p class="gt-muted" data-gjs-bind-field="organization">{{ item.organization }}</p>`,
+      })}</div>`
+    ),
+
+    // 9. Institution Heads
+    mk(
+      'Institution Heads',
+      'institution-heads',
+      'heads',
+      9,
+      `<div class="gt-page">${pageHead('Governance', 'Institution Heads', 'Past and present principals and academic leaders.')}${dynamicCardSection({
+        heading: 'Leadership Roster',
+        endpoint: 'home/institution-heads',
+        limit: 12,
+        cols: 'gt-grid-2',
+        emptyText: 'No leadership entries published yet.',
+        cardHtml: `<span class="gt-badge" data-gjs-bind-field="title">{{ item.title }}</span><h3 class="gt-h3" data-gjs-bind-field="full_name">{{ item.full_name }}</h3><p class="gt-muted" data-gjs-bind-field="message">{{ item.message }}</p>`,
+      })}</div>`
+    ),
+
+    // 10. Alumni
+    mk(
+      'Alumni',
+      'alumni',
+      'alumni',
+      10,
+      `<div class="gt-page">${pageHead('Community', 'Alumni Network', 'Celebrating graduates making an impact across industries.')}${dynamicCardSection({
+        heading: 'Notable Alumni',
+        endpoint: 'home/alumni',
+        limit: 24,
+        cols: 'gt-grid-3',
+        emptyText: 'No alumni stories published yet.',
+        cardHtml: `<span class="gt-meta" data-gjs-bind-field="batch" data-gjs-bind-fallback="Alumni">{{ item.batch }}</span><h3 class="gt-h3" data-gjs-bind-field="name">{{ item.name }}</h3><p class="gt-muted" data-gjs-bind-field="designation">{{ item.designation }}</p>`,
+      })}</div>`
+    ),
+
+    // 11. Notices List
+    mk(
+      'Notices',
+      'notices',
+      'notices',
+      11,
+      `<div class="gt-page">${pageHead('Bulletins', 'Official Notices & Circulars', 'Stay updated with verified announcements and downloadable PDFs.')}${dynamicCardSection({
+        heading: 'All Notices',
+        endpoint: 'home/notices',
+        limit: 30,
+        cols: 'gt-grid-3',
+        emptyText: 'No active notices found.',
+        cardHtml: `<span class="gt-meta" data-gjs-bind-field="published_date" data-gjs-bind-formatter="date">{{ item.published_date }}</span><h3 class="gt-h3" data-gjs-bind-field="title">{{ item.title }}</h3><p class="gt-muted" data-gjs-bind-field="description" data-gjs-bind-formatter="truncate">{{ item.description }}</p><a href="/notices/{{ item.slug }}" data-gjs-href-template="/notices/{{ item.slug }}" class="gt-card-link">Open Notice & PDF →</a>`,
+      })}</div>`
+    ),
+
+    // 12. Notice Detail (with inline PDF preview & download!)
+    mk(
+      'Notice Detail',
+      'notices/[slug]',
+      'notice-detail',
+      12,
+      detailViewPage(
+        'Official Notice',
+        'home/notices/[slug]',
+        '/notices',
+        'All Notices',
+        `<div data-gjs-bind-field="file_url" data-gjs-render-as="pdf" style="margin-top:8px;"></div>`
+      )
+    ),
+
+    // 13. News List
+    mk(
+      'News',
+      'news',
+      'news',
+      13,
+      `<div class="gt-page">${pageHead('Press Room', 'Campus News & Updates', 'Achievements, research highlights, and campus stories.')}${dynamicCardSection({
+        heading: 'All News Articles',
+        endpoint: 'home/news',
+        limit: 24,
+        cols: 'gt-grid-3',
+        emptyText: 'No news articles published yet.',
+        cardHtml: `<img class="gt-card-media" src="" alt="" data-gjs-bind-field="image" data-gjs-hide-empty="yes" /><span class="gt-meta" data-gjs-bind-field="category" data-gjs-bind-fallback="News">{{ item.category }}</span><h3 class="gt-h3" data-gjs-bind-field="title">{{ item.title }}</h3><p class="gt-muted" data-gjs-bind-field="summary" data-gjs-bind-formatter="truncate">{{ item.summary }}</p><a href="/news/{{ item.slug }}" data-gjs-href-template="/news/{{ item.slug }}" class="gt-card-link">Read Article →</a>`,
+      })}</div>`
+    ),
+
+    // 14. News Detail
+    mk(
+      'News Detail',
+      'news/[slug]',
+      'news-detail',
+      14,
+      detailViewPage('Campus News', 'home/news/[slug]', '/news', 'All News')
+    ),
+
+    // 15. Events List
+    mk(
+      'Events',
+      'events',
+      'events',
+      15,
+      `<div class="gt-page">${pageHead('Calendar', 'Campus Events', 'Workshops, seminars, sports meets, and cultural programs.')}${dynamicCardSection({
+        heading: 'All Events',
+        endpoint: 'home/events',
+        limit: 24,
+        cols: 'gt-grid-3',
+        emptyText: 'No events scheduled right now.',
+        cardHtml: `<span class="gt-meta" data-gjs-bind-field="event_date" data-gjs-bind-formatter="date">{{ item.event_date }}</span><h3 class="gt-h3" data-gjs-bind-field="title">{{ item.title }}</h3><p class="gt-muted" data-gjs-bind-field="location" data-gjs-bind-fallback="Main Campus">{{ item.location }}</p><a href="/events/{{ item.slug }}" data-gjs-href-template="/events/{{ item.slug }}" class="gt-card-link">Event Details →</a>`,
+      })}</div>`
+    ),
+
+    // 16. Event Detail
+    mk(
+      'Event Detail',
+      'events/[slug]',
+      'event-detail',
+      16,
+      detailViewPage('Campus Event', 'home/events/[slug]', '/events', 'All Events')
+    ),
+
+    // 17. Courses Catalog
+    mk(
+      'Courses',
+      'courses',
+      'courses',
+      17,
+      `<div class="gt-page">${pageHead('Learning', 'Courses Catalog', 'Browse open public courses with syllabus, duration, and mentor details.')}${dynamicCardSection({
+        heading: 'Available Courses',
+        endpoint: 'home/courses',
+        limit: 24,
+        cols: 'gt-grid-3',
+        emptyText: 'No courses available yet.',
+        cardHtml: `<img class="gt-card-media" src="" alt="" data-gjs-bind-field="thumbnail_url" data-gjs-hide-empty="yes" /><span class="gt-badge" data-gjs-bind-field="level" data-gjs-bind-fallback="All Levels">{{ item.level }}</span><h3 class="gt-h3" data-gjs-bind-field="title">{{ item.title }}</h3><p class="gt-muted" data-gjs-bind-field="description" data-gjs-bind-formatter="truncate">{{ item.description }}</p><div style="display:flex;justify-content:space-between;align-items:center;margin-top:auto;"><span class="gt-meta" data-gjs-bind-field="price" data-gjs-bind-formatter="currency">{{ item.price }}</span><a href="/courses/{{ item.slug }}" data-gjs-href-template="/courses/{{ item.slug }}" class="gt-card-link">Enroll Info →</a></div>`,
+      })}</div>`
+    ),
+
+    // 18. Course Detail
+    mk(
+      'Course Detail',
+      'courses/[slug]',
+      'course-detail',
+      18,
+      detailViewPage(
+        'Course',
+        'home/courses/[slug]',
+        '/courses',
+        'All Courses',
+        `<div class="gt-actions"><a href="/auth/access" class="gt-btn gt-btn-primary">Enroll via Portal</a></div>`
+      )
+    ),
+
+    // 19. Admissions
+    mk(
+      'Admissions',
+      'admissions',
+      'admissions',
+      19,
+      `<div class="gt-page">${pageHead('Admissions', 'Admissions & Enrollment', 'Open admission windows, eligibility requirements, and key deadlines.')}${dynamicCardSection({
+        heading: 'Active Admission Windows',
+        endpoint: 'home/admission-status',
+        limit: 10,
+        cols: 'gt-grid-2',
+        emptyText: 'Admissions are currently closed. Check back for the next session.',
+        cardHtml: `<span class="gt-badge" data-gjs-bind-field="status">{{ item.status }}</span><h3 class="gt-h3" data-gjs-bind-field="title">{{ item.title }}</h3><p class="gt-muted" data-gjs-bind-field="description">{{ item.description }}</p><span class="gt-meta" data-gjs-bind-field="end_date" data-gjs-bind-formatter="date">{{ item.end_date }}</span>`,
+      })}</div>`
+    ),
+
+    // 20. Clubs
+    mk(
+      'Clubs',
+      'clubs',
+      'clubs',
+      20,
+      `<div class="gt-page">${pageHead('Campus Life', 'Clubs & Societies', 'Student-led clubs fostering leadership, creativity, and STEM excellence.')}${dynamicCardSection({
+        heading: 'Active Clubs',
+        endpoint: 'home/clubs',
+        limit: 24,
+        cols: 'gt-grid-3',
+        emptyText: 'No clubs published yet.',
+        cardHtml: `<span class="gt-badge" data-gjs-bind-field="category" data-gjs-bind-fallback="Club">{{ item.category }}</span><h3 class="gt-h3" data-gjs-bind-field="name">{{ item.name }}</h3><p class="gt-muted" data-gjs-bind-field="description">{{ item.description }}</p>`,
+      })}</div>`
+    ),
+
+    // 21. Club News
+    mk(
+      'Club News',
+      'club-news',
+      'club-news',
+      21,
+      `<div class="gt-page">${pageHead('Campus Life', 'Club News & Activities', 'Latest announcements and achievements from campus societies.')}${dynamicCardSection({
+        heading: 'Club Feed',
+        endpoint: 'home/club-news',
+        limit: 24,
+        cols: 'gt-grid-3',
+        emptyText: 'No club news posted yet.',
+        cardHtml: `<span class="gt-meta" data-gjs-bind-field="published_date" data-gjs-bind-formatter="date">{{ item.published_date }}</span><h3 class="gt-h3" data-gjs-bind-field="title">{{ item.title }}</h3><p class="gt-muted" data-gjs-bind-field="description" data-gjs-bind-formatter="truncate">{{ item.description }}</p>`,
+      })}</div>`
+    ),
+
+    // 22. Facilities
+    mk(
+      'Facilities',
+      'facilities',
+      'facilities',
+      22,
+      `<div class="gt-page">${pageHead('Campus Life', 'Campus Facilities', 'Labs, libraries, sports arenas, and student amenities.')}${dynamicCardSection({
+        heading: 'Facilities Directory',
+        endpoint: 'home/facilities',
+        limit: 24,
+        cols: 'gt-grid-3',
+        emptyText: 'No facilities listed yet.',
+        cardHtml: `<h3 class="gt-h3" data-gjs-bind-field="name">{{ item.name }}</h3><p class="gt-muted" data-gjs-bind-field="description">{{ item.description }}</p>`,
+      })}</div>`
+    ),
+
+    // 23. Hostels (public capacity only — zero occupant PII)
+    mk(
+      'Hostels',
+      'hostels',
+      'hostels',
+      23,
+      `<div class="gt-page">${pageHead('Campus Life', 'Residential Hostels', 'Public hostel buildings, capacities, and amenities (no occupant PII shown).')}${dynamicCardSection({
+        heading: 'Hostel Overview',
+        endpoint: 'home/hostels',
+        limit: 12,
+        cols: 'gt-grid-3',
+        emptyText: 'No hostel information published yet.',
+        cardHtml: `<span class="gt-badge" data-gjs-bind-field="gender" data-gjs-bind-fallback="Residence">{{ item.gender }}</span><h3 class="gt-h3" data-gjs-bind-field="name">{{ item.name }}</h3><p class="gt-muted" data-gjs-bind-field="description">{{ item.description }}</p>`,
+      })}</div>`
+    ),
+
+    // 24. Infrastructure
+    mk(
+      'Infrastructure',
+      'infrastructure',
+      'infrastructure',
+      24,
+      `<div class="gt-page">${pageHead('Campus', 'Infrastructure', 'Buildings, smart classrooms, and technical infrastructure.')}${dynamicCardSection({
+        heading: 'Campus Assets',
+        endpoint: 'home/infrastructure',
+        limit: 24,
+        cols: 'gt-grid-3',
+        emptyText: 'No infrastructure entries yet.',
+        cardHtml: `<h3 class="gt-h3" data-gjs-bind-field="title">{{ item.title }}</h3><p class="gt-muted" data-gjs-bind-field="description">{{ item.description }}</p>`,
+      })}</div>`
+    ),
+
+    // 25. Gallery
+    mk(
+      'Gallery',
+      'gallery',
+      'gallery',
+      25,
+      `<div class="gt-page">${pageHead('Media', 'Photo Gallery', 'Visual highlights from events, labs, and campus celebrations.')}${dynamicCardSection({
+        heading: 'Gallery',
+        endpoint: 'home/gallery',
+        limit: 30,
+        cols: 'gt-grid-3',
+        emptyText: 'No gallery images uploaded yet.',
+        cardHtml: `<img class="gt-card-media" src="" alt="" data-gjs-bind-field="image_url" style="height:210px;object-fit:cover;" /><h3 class="gt-h3" data-gjs-bind-field="title">{{ item.title }}</h3>`,
+      })}</div>`
+    ),
+
+    // 26. Awards
+    mk(
+      'Awards',
+      'awards',
+      'awards',
+      26,
+      `<div class="gt-page">${pageHead('Recognition', 'Awards & Honors', 'National and international recognitions earned by our community.')}${dynamicCardSection({
+        heading: 'Honors List',
+        endpoint: 'home/awards',
+        limit: 24,
+        cols: 'gt-grid-3',
+        emptyText: 'No awards published yet.',
+        cardHtml: `<span class="gt-stat-num" style="font-size:24px;" data-gjs-bind-field="year">{{ item.year }}</span><h3 class="gt-h3" data-gjs-bind-field="title">{{ item.title }}</h3><p class="gt-muted" data-gjs-bind-field="issuer">{{ item.issuer }}</p>`,
+      })}</div>`
+    ),
+
+    // 27. FAQs
+    mk(
+      'FAQs',
+      'faqs',
+      'faqs',
+      27,
+      `<div class="gt-page">${pageHead('Support', 'Frequently Asked Questions', 'Quick answers about admissions, fees, and campus policies.')}${dynamicCardSection({
+        heading: 'Common Questions',
+        endpoint: 'home/faqs',
+        limit: 30,
+        cols: 'gt-grid-2',
+        emptyText: 'No FAQs published yet.',
+        cardHtml: `<h3 class="gt-h3" data-gjs-bind-field="question">{{ item.question }}</h3><p class="gt-muted" data-gjs-bind-field="answer">{{ item.answer }}</p>`,
+      })}</div>`
+    ),
+
+    // 28. Policies
+    mk(
+      'Policies',
+      'policies',
+      'policies',
+      28,
+      `<div class="gt-page">${pageHead('Compliance', 'Institutional Policies', 'Academic integrity, privacy, code of conduct, and fee policies.')}${dynamicCardSection({
+        heading: 'Published Policies',
+        endpoint: 'home/policies',
+        limit: 24,
+        cols: 'gt-grid-2',
+        emptyText: 'No policies published yet.',
+        cardHtml: `<h3 class="gt-h3" data-gjs-bind-field="title">{{ item.title }}</h3><p class="gt-muted" data-gjs-bind-field="content" data-gjs-bind-formatter="truncate">{{ item.content }}</p>`,
+      })}</div>`
+    ),
+
+    // 29. Contact
+    mk(
+      'Contact',
+      'contact',
+      'contact',
+      29,
+      `<div class="gt-page">
+  ${pageHead('Support', 'Contact Campus Office', 'Reach admissions, registrar, or accounts for assistance.')}
+  <section class="gt-section">
+    <div class="gt-container">
+      <div class="gt-grid-2">
+        <div class="gt-card" data-gjs-api-endpoint="home/contact">
+          <span class="gt-badge">Directory</span>
+          <h2 class="gt-h2">Office Details</h2>
+          <p class="gt-muted"><strong>Email:</strong> <span data-gjs-bind-field="email">{{ data.email }}</span></p>
+          <p class="gt-muted"><strong>Phone:</strong> <span data-gjs-bind-field="phone">{{ data.phone }}</span></p>
+          <p class="gt-muted"><strong>Address:</strong> <span data-gjs-bind-field="address">{{ data.address }}</span></p>
+        </div>
+        <div class="gt-card">
+          <h2 class="gt-h2">Send an Inquiry</h2>
+          <input class="gt-input" type="text" placeholder="Full Name" />
+          <input class="gt-input" type="email" placeholder="Email Address" />
+          <textarea class="gt-input" rows="4" placeholder="How can we help you?"></textarea>
+          <a href="/contact" class="gt-btn gt-btn-primary">Submit Message</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>`
+    ),
+
+    // 30. Fee Payment
+    mk(
+      'Pay Fees',
+      'pay',
+      'pay',
+      30,
+      `<div class="gt-page">
+  ${pageHead('Accounts', 'Online Fee Payment', 'Server-verified fee lookup and instant payment receipt generation.')}
+  <section class="gt-section">
+    <div class="gt-container" style="max-width:720px;">
+      <div class="gt-card" style="padding:28px;">
+        <span class="gt-badge">Secure Checkout</span>
+        <h2 class="gt-h2">Lookup Student / Applicant Dues</h2>
+        <p class="gt-muted">Enter your Roll / Registration ID to fetch live server-computed fee invoices.</p>
+        <input class="gt-input" type="text" placeholder="Student ID / Roll Number" />
+        <div class="gt-actions">
+          <a href="/pay" class="gt-btn gt-btn-primary">Check Payable Amount</a>
+          <a href="/auth/access" class="gt-btn gt-btn-outline">Student Portal Login</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>`
+    ),
+  ];
+}
+
+const THEMES: ThemeSpec[] = [
+  {
+    name: 'Modern Academy',
+    slug: 'modern-academy',
+    category: 'Minimal Precision',
+    description: 'Magic UI-inspired crisp borders, glassmorphic sticky navbar, geometric sans typography, and responsive card grids.',
+    is_default: true,
+    primary: '#2563EB',
+    secondary: '#0F172A',
+    accent: '#06B6D4',
+    bg: '#F8FAFC',
+    surface: '#FFFFFF',
+    text: '#0F172A',
+    muted: '#475569',
+    border: '#E2E8F0',
+    radius: '12px',
+    btnRadius: '10px',
+    headingFont: "'Inter', system-ui, -apple-system, sans-serif",
+    bodyFont: "'Inter', system-ui, -apple-system, sans-serif",
+    styleVariant: 'minimal',
+  },
+  {
+    name: 'Royal Heritage',
+    slug: 'royal-heritage',
+    category: 'Classic Institutional',
+    description: 'Authoritative serif headings, navy and gold institutional tokens, framed card borders, and formal academic layouts.',
+    is_default: false,
+    primary: '#101B3F',
+    secondary: '#1E293B',
+    accent: '#D97706',
+    bg: '#FAF8F5',
+    surface: '#FFFFFF',
+    text: '#0F172A',
+    muted: '#475569',
+    border: '#D6D3D1',
+    radius: '8px',
+    btnRadius: '8px',
+    headingFont: "Georgia, 'Times New Roman', serif",
+    bodyFont: "'Inter', system-ui, -apple-system, sans-serif",
+    styleVariant: 'heritage',
+  },
+  {
+    name: 'Vanguard Campus',
+    slug: 'vanguard-campus',
+    category: 'Bold Contemporary',
+    description: 'Asymmetric modern hero grids, vibrant violet/sky/rose accents, pill CTAs, and layered contemporary media cards.',
+    is_default: false,
+    primary: '#7C3AED',
+    secondary: '#0EA5E9',
+    accent: '#F43F5E',
+    bg: '#F4F4F5',
+    surface: '#FFFFFF',
+    text: '#18181B',
+    muted: '#52525B',
+    border: '#E4E4E7',
+    radius: '18px',
+    btnRadius: '999px',
+    headingFont: "'Plus Jakarta Sans', 'Inter', system-ui, sans-serif",
+    bodyFont: "'Inter', system-ui, -apple-system, sans-serif",
+    styleVariant: 'vanguard',
+  },
+];
+
+export async function seedThemes(): Promise<{ themes_seeded: number; pages_seeded: number }> {
   const client = await pool.connect();
   let themesSeeded = 0;
   let pagesSeeded = 0;
@@ -971,210 +1057,93 @@ export async function seedThemes(): Promise<{
   try {
     await client.query('BEGIN');
 
-    for (const theme of THEMES) {
-      if (theme.isDefault) {
-        await client.query(`UPDATE website_themes SET is_default = FALSE WHERE slug <> $1`, [theme.slug]);
-      }
+    // Clean wipe of existing base themes & child rows inside the transaction.
+    // All tenant foreign keys (`custom_themes.theme_id`, `custom_pages.source_theme_page_id`,
+    // `custom_theme_files.source_file_id`, `website_theme_*.source_theme_id`) use ON DELETE SET NULL.
+    await client.query(`DELETE FROM themes_pages`);
+    await client.query(`DELETE FROM theme_files`);
+    await client.query(`DELETE FROM website_theme_images`);
+    await client.query(`DELETE FROM website_themes`);
 
-      const navbarData = buildCraftDoc([
-        el('Navbar', {
-          sticky: 'yes',
-          brandName: '',
-          announcementText: theme.announcementText,
-          announcementClassName: theme.announcementClass,
-          className: theme.navbarClass,
-          links: SHARED_NAV_LINKS,
-          ctaLabel: 'Pay Fees',
-          ctaHref: '/pay',
-          portalLabel: 'Portal Login',
-          portalHref: '/auth/access',
-        }),
-      ]);
+    for (const spec of THEMES) {
+      const css = buildThemeCss(spec);
+      const navbarData = buildNavbarDoc(spec, css);
+      const sidebarData = buildSidebarDoc(css);
+      const footerData = buildFooterDoc(spec, css);
+      const announcementCard = {
+        accentColor: spec.accent,
+        backgroundColor: spec.surface,
+        textColor: spec.text,
+        borderRadius: spec.radius,
+        showCloseButton: true,
+      };
+      const designTokens = {
+        primaryColor: spec.primary,
+        secondaryColor: spec.secondary,
+        accentColor: spec.accent,
+        backgroundColor: spec.bg,
+        surfaceColor: spec.surface,
+        textColor: spec.text,
+        mutedTextColor: spec.muted,
+        borderColor: spec.border,
+        borderRadius: spec.radius,
+        buttonRadius: spec.btnRadius,
+        headingFont: spec.headingFont,
+        bodyFont: spec.bodyFont,
+        customCss: '',
+      };
 
-      const sidebarData = buildCraftDoc([
-        el('Sidebar', {
-          position: 'right',
-          className: theme.sidebarClass,
-          links: SHARED_SIDEBAR_LINKS,
-        }),
-      ]);
-
-      const footerData = buildCraftDoc([
-        el('Footer', {
-          tagline: 'Official digital campus portal powered by live institutional records.',
-          columns: SHARED_FOOTER_COLUMNS,
-          className: theme.footerClass,
-          copyrightSuffix: 'All rights reserved.',
-        }),
-      ]);
-
-      const upsertThemeRes = await client.query(
+      const themeRes = await client.query(
         `INSERT INTO website_themes (
-           name, slug, category, description, status, is_published, is_active, is_featured, is_default,
-           design_tokens, navbar_data, sidebar_data, footer_data, card_styles, announcement_card, published_at
-         ) VALUES ($1,$2,$3,$4,'published',TRUE,TRUE,TRUE,$5,$6::jsonb,$7::jsonb,$8::jsonb,$9::jsonb,$10::jsonb,$11::jsonb,CURRENT_TIMESTAMP)
-         ON CONFLICT (slug) DO UPDATE SET
-           name = EXCLUDED.name,
-           category = EXCLUDED.category,
-           description = EXCLUDED.description,
-           status = 'published',
-           is_published = TRUE,
-           is_active = TRUE,
-           is_featured = TRUE,
-           is_default = EXCLUDED.is_default,
-           design_tokens = EXCLUDED.design_tokens,
-           navbar_data = EXCLUDED.navbar_data,
-           sidebar_data = EXCLUDED.sidebar_data,
-           footer_data = EXCLUDED.footer_data,
-           card_styles = EXCLUDED.card_styles,
-           announcement_card = EXCLUDED.announcement_card,
-           updated_at = CURRENT_TIMESTAMP
-         RETURNING id`,
+           name, slug, category, description,
+           is_default, is_active, is_published, status,
+           design_tokens, navbar_data, sidebar_data, footer_data, announcement_card,
+           card_styles
+         ) VALUES (
+           $1, $2, $3, $4,
+           $5, TRUE, TRUE, 'published',
+           $6::jsonb, $7::jsonb, $8::jsonb, $9::jsonb, $10::jsonb,
+           '{}'::jsonb
+         ) RETURNING id`,
         [
-          theme.name,
-          theme.slug,
-          theme.category,
-          theme.description,
-          theme.isDefault,
-          JSON.stringify(theme.tokens),
+          spec.name,
+          spec.slug,
+          spec.category,
+          spec.description,
+          spec.is_default,
+          JSON.stringify(designTokens),
           JSON.stringify(navbarData),
           JSON.stringify(sidebarData),
           JSON.stringify(footerData),
-          JSON.stringify(theme.cardStyles),
-          JSON.stringify(theme.announcementCard),
+          JSON.stringify(announcementCard),
         ]
       );
 
-      const themeId = Number(upsertThemeRes.rows[0].id);
-      themesSeeded++;
+      const themeId = Number(themeRes.rows[0].id);
+      themesSeeded += 1;
 
-      const pages = buildThemePages(theme);
-      for (let idx = 0; idx < pages.length; idx++) {
-        const page = pages[idx];
+      const pages = buildAll30Pages(spec, css);
+      for (const page of pages) {
         await client.query(
           `INSERT INTO themes_pages (
-             theme_id, title, slug, page_type, puck_data, meta_title, meta_description,
-             is_homepage, is_published, sort_order
-           ) VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8,TRUE,$9)
-           ON CONFLICT (theme_id, slug) DO UPDATE SET
-             title = EXCLUDED.title,
-             page_type = EXCLUDED.page_type,
-             puck_data = EXCLUDED.puck_data,
-             meta_title = EXCLUDED.meta_title,
-             meta_description = EXCLUDED.meta_description,
-             is_homepage = EXCLUDED.is_homepage,
-             is_published = TRUE,
-             sort_order = EXCLUDED.sort_order,
-             updated_at = CURRENT_TIMESTAMP`,
+             theme_id, title, slug, page_type, is_homepage, is_published, sort_order, puck_data
+           ) VALUES ($1, $2, $3, $4, $5, TRUE, $6, $7::jsonb)`,
           [
             themeId,
             page.title,
             page.slug,
             page.page_type,
-            JSON.stringify(page.puck_data),
-            page.meta_title,
-            page.meta_description,
             page.is_homepage,
-            idx,
+            page.sort_order,
+            JSON.stringify(page.puck_data),
           ]
         );
-        pagesSeeded++;
+        pagesSeeded += 1;
       }
     }
 
-    // Preserve platform email & SMS starter themes idempotently
-    const commEmailSeeds = [
-      {
-        name: 'Academic Clean',
-        slug: 'academic-clean',
-        category: 'academic',
-        audience_scope: 'all',
-        description: 'Clean single-column institutional email layout.',
-        primary_color: '#2563EB',
-        accent_color: '#06B6D4',
-        header_logo_position: 'left',
-        footer_text: 'This message was sent from the official campus communications portal.',
-        is_default: true,
-        html_template: `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8" /></head><body style="margin:0;padding:24px;background:#f8fafc;font-family:sans-serif;color:#0f172a;"><table width="100%" style="max-width:600px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:12px;"><tr><td style="padding:20px 28px;background:{{primary_color}};color:#fff;"><strong>{{institution_name}}</strong></td></tr><tr><td style="padding:28px;"><h2>{{title}}</h2><p>Hello {{recipient_name}},</p><div>{{body}}</div>{{action_button}}</td></tr><tr><td style="padding:16px 28px;background:#f8fafc;border-top:1px solid #e2e8f0;font-size:12px;color:#64748b;">{{footer}}</td></tr></table></body></html>`,
-        text_template: '[{{institution_name}}] {{title}}\n\nHello {{recipient_name}},\n\n{{body}}\n\n{{footer}}',
-      },
-      {
-        name: 'Royal Heritage',
-        slug: 'royal-heritage',
-        category: 'official',
-        audience_scope: 'all',
-        description: 'Formal institutional email layout.',
-        primary_color: '#101B3F',
-        accent_color: '#D97706',
-        header_logo_position: 'center',
-        footer_text: 'Official Electronic Correspondence.',
-        is_default: false,
-        html_template: `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8" /></head><body style="margin:0;padding:24px;background:#f1f5f9;font-family:Georgia,serif;color:#0f172a;"><table width="100%" style="max-width:620px;margin:0 auto;background:#fff;border:1px solid #cbd5e1;border-top:4px solid {{accent_color}};border-radius:8px;"><tr><td style="padding:24px 32px;background:{{primary_color}};color:#fff;text-align:center;"><strong>{{institution_name}}</strong></td></tr><tr><td style="padding:30px 32px;font-family:sans-serif;"><h2>{{title}}</h2><p>Dear {{recipient_name}},</p><div>{{body}}</div>{{action_button}}</td></tr><tr><td style="padding:16px 32px;background:#f8fafc;border-top:1px solid #e2e8f0;font-size:12px;color:#64748b;text-align:center;">{{footer}}</td></tr></table></body></html>`,
-        text_template: 'OFFICIAL - {{institution_name}}\n{{title}}\n\nDear {{recipient_name}},\n\n{{body}}\n\n{{footer}}',
-      },
-    ];
-
-    for (const et of commEmailSeeds) {
-      await client.query(
-        `INSERT INTO platform_email_themes (
-           name, slug, category, audience_scope, description, html_template, text_template,
-           primary_color, accent_color, header_logo_position, footer_text, is_default, is_active
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,TRUE)
-         ON CONFLICT (slug) DO NOTHING`,
-        [
-          et.name,
-          et.slug,
-          et.category,
-          et.audience_scope,
-          et.description,
-          et.html_template,
-          et.text_template,
-          et.primary_color,
-          et.accent_color,
-          et.header_logo_position,
-          et.footer_text,
-          et.is_default,
-        ]
-      );
-    }
-
-    const commSmsSeeds = [
-      {
-        name: 'Institution Standard Header',
-        slug: 'sms-institution-standard',
-        category: 'general',
-        audience_scope: 'all',
-        description: 'Prefixes outgoing SMS with your institution short header cleanly.',
-        template_text: '[{{prefix}}] {{message}}',
-        max_length: 160,
-        sender_header: 'CAMPUS',
-        is_default: true,
-      },
-      {
-        name: 'Urgent Exam & Notice Format',
-        slug: 'sms-urgent-notice',
-        category: 'academic',
-        audience_scope: 'all',
-        description: 'Highlights urgent academic notices and exam schedules.',
-        template_text: 'NOTICE ({{prefix}}): {{message}} - {{institution_name}}',
-        max_length: 160,
-        sender_header: 'NOTICE',
-        is_default: false,
-      },
-    ];
-
-    for (const st of commSmsSeeds) {
-      await client.query(
-        `INSERT INTO platform_sms_themes (
-           name, slug, category, audience_scope, description, template_text, max_length, sender_header, is_default, is_active
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,TRUE)
-         ON CONFLICT (slug) DO NOTHING`,
-        [st.name, st.slug, st.category, st.audience_scope, st.description, st.template_text, st.max_length, st.sender_header, st.is_default]
-      );
-    }
-
     await client.query('COMMIT');
-    console.log(`✅ Seeded ${themesSeeded} atomic Craft.js themes & ${pagesSeeded} pages (${THEMES.map((t) => t.slug).join(', ')})`);
+    console.log(`✅ Cleared old themes & seeded ${themesSeeded} native GrapesJS themes (${pagesSeeded} pages).`);
     return { themes_seeded: themesSeeded, pages_seeded: pagesSeeded };
   } catch (err) {
     await client.query('ROLLBACK');
@@ -1182,4 +1151,24 @@ export async function seedThemes(): Promise<{
   } finally {
     client.release();
   }
+}
+
+const isMain =
+  typeof process !== 'undefined' &&
+  Boolean(process.argv[1]) &&
+  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+
+if (isMain) {
+  seedThemes()
+    .then((res) => {
+      console.log(JSON.stringify(res));
+      process.exit(0);
+    })
+    .catch((err) => {
+      console.error('Seed failed:', err);
+      process.exit(1);
+    })
+    .finally(() => {
+      pool.end();
+    });
 }

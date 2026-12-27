@@ -440,17 +440,39 @@ export function extractAllLayoutNodes(raw: any): Array<{ type: string; props: Re
   return out;
 }
 
+const MERGE_TAG_SYNONYMS: Record<string, string[]> = {
+  '{{student_id}}': ['{{registration_no}}', '{{student_unique_id}}', '{{card_number}}'],
+  '{{teacher_id}}': ['{{employee_id}}', '{{card_number}}'],
+  '{{officer_id}}': ['{{employee_id}}', '{{card_number}}'],
+  '{{department_name}}': ['{{department}}'],
+  '{{institution_name}}': ['{{school_name}}', '{{company_name}}'],
+  '{{institution_logo}}': ['{{school_logo}}', '{{company_logo}}'],
+  '{{barcode}}': ['{{card_number}}', '{{student_id}}', '{{employee_id}}', '{{registration_no}}'],
+  '{{qr_code}}': ['{{card_number}}', '{{certificate_no}}', '{{receipt_no}}'],
+  '{{guardian_name}}': ['{{father_name}}', '{{parent_name}}'],
+};
+
 /**
  * Interpolates merge tags (`{{student_name}}`, etc.) safely inside a GrapesJS document
- * (or auto-converts Puck/Craft.js first).
+ * (or auto-converts Puck/Craft.js first), including synonym fallbacks across all panels.
  */
 export function interpolateLayoutData(raw: any, replacements: Record<string, any>): GrapesStoredDocument {
   const doc = toGrapesDocument(raw);
   let html = doc.html;
+  const normalized: Record<string, string> = {};
   for (const [rk, rv] of Object.entries(replacements || {})) {
-    const clean = rv === null || rv === undefined ? '' : escapeHtmlText(rv);
     const token = rk.startsWith('{{') ? rk : `{{${rk}}}`;
+    normalized[token] = rv === null || rv === undefined ? '' : escapeHtmlText(rv);
+  }
+  // Apply explicit replacements first
+  for (const [token, clean] of Object.entries(normalized)) {
     if (html.includes(token)) html = html.split(token).join(clean);
+  }
+  // Apply synonym fallbacks for any remaining unresolved tags
+  for (const [target, sources] of Object.entries(MERGE_TAG_SYNONYMS)) {
+    if (!html.includes(target)) continue;
+    const hit = sources.find((s) => normalized[s]);
+    if (hit) html = html.split(target).join(normalized[hit]);
   }
   return { ...doc, html };
 }

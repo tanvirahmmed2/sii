@@ -2,10 +2,12 @@
 import React, { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'react-hot-toast';
-import { FiArrowLeft, FiCopy, FiEye, FiRefreshCw, FiSave, FiTag } from 'react-icons/fi';
-import { GrapesStudio } from 'src/lib/grapesjs/GrapesStudio';
+import { FiArrowLeft, FiEye, FiRefreshCw, FiSave } from 'react-icons/fi';
+import { PrintTemplateCanvas } from 'src/lib/grapesjs/PrintTemplateCanvas';
 import { hasLayoutContent, interpolateLayoutData, toGrapesDocument } from 'src/lib/grapesjs/converter';
-import { generateStarterIdCardPuckData, toCardPixels } from 'src/lib/templates/idCardPuckStarter';
+import { buildDemoTemplateGjs } from 'src/lib/templates/grapesTemplateDemos';
+import { toCardPixels } from 'src/lib/templates/idCardPuckStarter';
+import { getStrictPrintSpec, validateTemplateMetadata } from 'src/lib/templates/printSpecs';
 import {
     COMPREHENSIVE_DEVELOPER_TAGS,
     COMPREHENSIVE_LEARNER_TAGS,
@@ -43,28 +45,42 @@ export default function IdCardGrapesStudio({
     const { t } = useTranslation('common');
     const [name, setName] = useState<string>(initialTemplate?.name || 'Untitled ID Card');
     const [description] = useState<string>(initialTemplate?.description || '');
-    const [dimWidth, setDimWidth] = useState<number>(Number(initialTemplate?.dimension_width) || 86);
-    const [dimHeight, setDimHeight] = useState<number>(Number(initialTemplate?.dimension_height) || 54);
-    const [dimUnit, setDimUnit] = useState<'mm' | 'px' | 'in'>(
-        initialTemplate?.dimension_unit === 'px' || initialTemplate?.dimension_unit === 'in'
-            ? initialTemplate.dimension_unit
-            : 'mm'
-    );
+    const strictSpec = useMemo(() => {
+        const w = Number(initialTemplate?.dimension_width) || 86;
+        const h = Number(initialTemplate?.dimension_height) || 54;
+        return getStrictPrintSpec(taskKey, h > w ? 'portrait' : 'landscape');
+    }, [taskKey, initialTemplate]);
+    const [dimWidth, setDimWidth] = useState<number>(strictSpec.widthMm);
+    const [dimHeight, setDimHeight] = useState<number>(strictSpec.heightMm);
+    const [dimUnit, setDimUnit] = useState<'mm' | 'px' | 'in'>('mm');
     const [activeSide, setActiveSide] = useState<'front' | 'back'>('front');
     const [useSamplePreview, setUseSamplePreview] = useState<boolean>(false);
     const [saving, setSaving] = useState<boolean>(false);
     const [canvasRev, setCanvasRev] = useState<number>(0);
+    const flushCanvasRef = useRef<(() => any) | null>(null);
+
+    const switchSide = (nextSide: 'front' | 'back') => {
+        if (nextSide === activeSide) return;
+        if (!useSamplePreview && flushCanvasRef.current) {
+            const snap = flushCanvasRef.current();
+            if (snap) {
+                if (activeSide === 'back') backDataRef.current = snap;
+                else frontDataRef.current = snap;
+            }
+        }
+        setActiveSide(nextSide);
+    };
 
     const frontDataRef = useRef<any>(
         (() => {
             const raw = initialTemplate?.custom_puck_data || initialTemplate?.puck_data;
-            return toGrapesDocument(hasLayoutContent(raw) ? raw : generateStarterIdCardPuckData(taskKey, 'front'));
+            return toGrapesDocument(hasLayoutContent(raw) ? raw : buildDemoTemplateGjs(taskKey, 'front'));
         })()
     );
     const backDataRef = useRef<any>(
         (() => {
             const raw = initialTemplate?.custom_puck_back_data || initialTemplate?.puck_back_data;
-            return toGrapesDocument(hasLayoutContent(raw) ? raw : generateStarterIdCardPuckData(taskKey, 'back'));
+            return toGrapesDocument(hasLayoutContent(raw) ? raw : buildDemoTemplateGjs(taskKey, 'back'));
         })()
     );
 
@@ -90,6 +106,8 @@ export default function IdCardGrapesStudio({
         return useSamplePreview ? interpolateLayoutData(base, sampleReplacements) : base;
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [activeSide, useSamplePreview, sampleReplacements, canvasRev]);
+
+    const metaCheck = useMemo(() => validateTemplateMetadata(taskKey, activeData?.html || ''), [taskKey, activeData]);
 
     const handleSaveAll = async (currentDoc?: any) => {
         if (currentDoc) {
@@ -118,8 +136,8 @@ export default function IdCardGrapesStudio({
     };
 
     return (
-        <div className="h-screen overflow-hidden flex flex-col bg-bg text-fg">
-            <header className="px-3 sm:px-4 py-2 border-b border-border bg-surface flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="h-full w-full min-h-0 overflow-hidden flex flex-col bg-bg text-fg">
+            <header className="px-3 py-1.5 border-b border-border bg-surface flex flex-wrap items-center justify-between gap-2 shrink-0 min-w-0">
                 <div className="flex items-center gap-2 min-w-0">
                     <Link href={onExitUrl} className="magic-btn-secondary px-2.5 py-1.5 text-xs font-medium">
                         <FiArrowLeft className="w-3.5 h-3.5" />
@@ -131,7 +149,23 @@ export default function IdCardGrapesStudio({
                         onChange={(e) => setName(e.target.value)}
                         className="input-style py-1 px-2.5 text-xs font-semibold w-48 sm:w-64"
                     />
-                    <span className="magic-pill magic-pill-primary text-[10px] font-mono uppercase">GrapesJS ID</span>
+                    <span className="magic-pill magic-pill-primary text-[10px] font-mono uppercase">
+                        ID Studio • {dimWidth}×{dimHeight}{dimUnit}
+                    </span>
+                    <span
+                        className={`text-[10px] px-2 py-0.5 rounded-full border font-medium ${
+                            metaCheck.complete
+                                ? 'border-primary-border bg-primary-soft text-primary'
+                                : 'border-secondary-border bg-secondary-soft text-secondary'
+                        }`}
+                        title={
+                            metaCheck.complete
+                                ? 'All required card fields present'
+                                : `Missing: ${metaCheck.missing.map((m) => m.label).join(', ')}`
+                        }
+                    >
+                        {metaCheck.complete ? 'Fields OK' : `${metaCheck.missing.length} missing`}
+                    </span>
                 </div>
 
                 <div className="flex items-center gap-2 flex-wrap">
@@ -140,7 +174,7 @@ export default function IdCardGrapesStudio({
                             <button
                                 key={side}
                                 type="button"
-                                onClick={() => setActiveSide(side)}
+                                onClick={() => switchSide(side)}
                                 className={`px-2.5 py-1 rounded font-semibold capitalize cursor-pointer ${
                                     activeSide === side ? 'bg-primary text-light' : 'text-fg-muted hover:text-fg'
                                 }`}
@@ -170,19 +204,19 @@ export default function IdCardGrapesStudio({
                         className={`magic-btn-secondary px-2.5 py-1.5 text-xs cursor-pointer ${useSamplePreview ? 'border-primary text-primary' : ''}`}
                     >
                         <FiEye className="w-3.5 h-3.5" />
-                        <span className="hidden sm:inline">{useSamplePreview ? 'Sample On' : 'Tags'}</span>
+                        <span className="hidden sm:inline">{useSamplePreview ? 'Sample On' : 'Preview'}</span>
                     </button>
 
                     <button
                         type="button"
                         onClick={() => {
-                            const fresh = toGrapesDocument(generateStarterIdCardPuckData(taskKey, activeSide));
+                            const fresh = buildDemoTemplateGjs(taskKey, activeSide);
                             if (activeSide === 'back') backDataRef.current = fresh;
                             else frontDataRef.current = fresh;
                             setCanvasRev((v) => v + 1);
                         }}
                         className="magic-btn-secondary px-2.5 py-1.5 text-xs cursor-pointer"
-                        title="Reset current side"
+                        title="Reset current side to official demo"
                     >
                         <FiRefreshCw className="w-3.5 h-3.5" />
                     </button>
@@ -200,10 +234,16 @@ export default function IdCardGrapesStudio({
             </header>
 
             <div className="flex-1 min-h-0 overflow-hidden">
-                <GrapesStudio
+                <PrintTemplateCanvas
                     key={`${activeSide}-${canvasRev}-${useSamplePreview ? 'sample' : 'edit'}`}
-                    preset="card"
+                    kind="card"
                     data={activeData}
+                    dimWidth={dimWidth}
+                    dimHeight={dimHeight}
+                    dimUnit={dimUnit}
+                    safeMarginMm={3}
+                    mergeTags={mergeTags}
+                    flushRef={flushCanvasRef}
                     onChange={(nextDoc) => {
                         if (useSamplePreview) return;
                         if (activeSide === 'back') backDataRef.current = nextDoc;
@@ -213,31 +253,6 @@ export default function IdCardGrapesStudio({
                     saving={saving}
                     saveLabel="Save ID Card"
                     readOnly={useSamplePreview}
-                    extraLeftTab={{
-                        label: 'Tags',
-                        content: (
-                            <div className="p-2.5 space-y-1.5">
-                                <div className="flex items-center gap-1 text-[10px] font-bold uppercase text-fg-subtle pb-1">
-                                    <FiTag className="w-3 h-3" />
-                                    <span>Merge Tags</span>
-                                </div>
-                                {mergeTags.map((mt) => (
-                                    <button
-                                        key={mt.tag}
-                                        type="button"
-                                        onClick={() => {
-                                            navigator.clipboard?.writeText(mt.tag);
-                                            toast.success(`Copied ${mt.tag}`);
-                                        }}
-                                        className="w-full text-left px-2 py-1.5 rounded border border-border bg-surface hover:bg-surface-hover text-[11px] flex items-center justify-between gap-1 cursor-pointer"
-                                    >
-                                        <span className="truncate font-mono text-primary">{mt.tag}</span>
-                                        <FiCopy className="w-3 h-3 text-fg-subtle shrink-0" />
-                                    </button>
-                                ))}
-                            </div>
-                        ),
-                    }}
                 />
             </div>
         </div>

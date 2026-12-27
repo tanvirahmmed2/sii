@@ -51,10 +51,15 @@ export default function OfficerIDCardPage() {
     const cardReplacements: Record<string, any> = {
         '{{officer_name}}': officer?.name || 'Administrative Officer',
         '{{name}}': officer?.name || 'Administrative Officer',
+        '{{officer_id}}': cardNumber,
         '{{designation}}': officer?.designation || 'Campus Officer',
         '{{department}}': officer?.department || 'Administration',
+        '{{department_name}}': officer?.department || 'Administration',
         '{{employee_id}}': cardNumber,
         '{{card_number}}': cardNumber,
+        '{{barcode}}': cardNumber,
+        '{{qr_code}}': typeof window !== 'undefined' ? `${window.location.origin}/verify/id-card?card=${encodeURIComponent(cardNumber)}` : cardNumber,
+        '{{email}}': officer?.email || '',
         '{{phone}}': officer?.phone || officer?.number || '',
         '{{blood_group}}': officer?.blood_group || 'O+',
         '{{officer_photo}}': officer?.photo_url || '/default-avatar.png',
@@ -70,16 +75,16 @@ export default function OfficerIDCardPage() {
         '{{institution_address}}': website?.address || 'Main Campus',
         '{{institution_phone}}': website?.contact_phone || website?.phone || '',
     };
-    const isLandscape = template ? parseFloat(template.dimension_width || 54) >= parseFloat(template.dimension_height || 86) : false;
-    const cardWidth = isLandscape ? '380px' : '240px';
-    const cardHeight = isLandscape ? '240px' : '380px';
+    const isLandscape = template ? parseFloat(template.dimension_width || 86) >= parseFloat(template.dimension_height || 54) : true;
+    const cardWidth = isLandscape ? '325px' : '204px';
+    const cardHeight = isLandscape ? '204px' : '325px';
     const handleDownloadPdf = async () => {
         setIsExporting(true);
         toast.loading('Generating Official ID Card PDF...', { id: 'card-export' });
         try {
             const options = {
-                widthMm: template?.dimension_width || 54,
-                heightMm: template?.dimension_height || 86,
+                widthMm: Number(template?.dimension_width) || 86,
+                heightMm: Number(template?.dimension_height) || 54,
                 unit: template?.dimension_unit || 'mm',
             };
             const frontEl = cardFrontRef.current;

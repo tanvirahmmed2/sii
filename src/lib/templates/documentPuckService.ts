@@ -2,7 +2,14 @@ import { queryDb } from '../database/db';
 import { normalizePuckData } from '../themes/types';
 import { resolveTaskConfig, TaskTemplateConfig } from './templateTables';
 import { generateStarterDocumentPuckData, hasValidPuckContent } from './documentPuckStarter';
+import { buildDemoTemplateGjs } from './grapesTemplateDemos';
 import { isLayeredCanvasData } from './layeredCanvas';
+
+function isGrapesDoc(raw: any): boolean {
+    if (!raw) return false;
+    const obj = typeof raw === 'string' ? (() => { try { return JSON.parse(raw); } catch { return null; } })() : raw;
+    return Boolean(obj && typeof obj === 'object' && obj.gjs === true && typeof obj.html === 'string');
+}
 
 export { generateStarterDocumentPuckData, hasValidPuckContent };
 
@@ -102,18 +109,22 @@ export async function extractDocumentTemplateForWebsite(params: {
         await queryDb(`UPDATE ${params.task.websiteTable} SET is_default = FALSE WHERE website_id = $1`, [params.websiteId]);
     }
 
-    const puckFront = isLayeredCanvasData(sys.puck_data)
+    const puckFront = isGrapesDoc(sys.puck_data)
         ? sys.puck_data
-        : hasValidPuckContent(sys.puck_data)
-            ? normalizePuckData(sys.puck_data)
-            : generateStarterDocumentPuckData(params.task.key, 'front');
+        : isLayeredCanvasData(sys.puck_data)
+            ? sys.puck_data
+            : hasValidPuckContent(sys.puck_data)
+                ? normalizePuckData(sys.puck_data)
+                : buildDemoTemplateGjs(params.task.key, 'front');
     const puckBack = params.task.supportsBackSide
-        ? (isLayeredCanvasData(sys.puck_back_data)
+        ? (isGrapesDoc(sys.puck_back_data)
             ? sys.puck_back_data
-            : hasValidPuckContent(sys.puck_back_data)
-                ? normalizePuckData(sys.puck_back_data)
-                : generateStarterDocumentPuckData(params.task.key, 'back'))
-        : { root: { props: {} }, content: [], zones: {} };
+            : isLayeredCanvasData(sys.puck_back_data)
+                ? sys.puck_back_data
+                : hasValidPuckContent(sys.puck_back_data)
+                    ? normalizePuckData(sys.puck_back_data)
+                    : buildDemoTemplateGjs(params.task.key, 'back'))
+        : { gjs: true, html: '', css: '' };
 
     const ins = await queryDb(
         `INSERT INTO ${params.task.websiteTable} (

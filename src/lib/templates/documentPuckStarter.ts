@@ -20,6 +20,8 @@ const REMOVED_LEGACY_BLOCK_TYPES = new Set([
 ]);
 
 export function hasValidPuckContent(raw: any): boolean {
+    if (!raw) return false;
+    if (typeof raw === 'object' && raw.gjs === true && typeof raw.html === 'string' && raw.html.trim().length > 0) return true;
     if (isLayeredCanvasData(raw)) return true;
     const parsed = normalizePuckData(raw);
     if (!Array.isArray(parsed.content) || parsed.content.length === 0) return false;

@@ -19,7 +19,6 @@ import useTranslation from 'next-translate/useTranslation';
 import { TenantWebsiteContext } from 'src/component/helper/WebsiteContext';
 import { TenantThemeProvider } from 'src/component/themes/TenantThemeContext';
 import { GrapesStudio } from 'src/lib/grapesjs/GrapesStudio';
-import { getPuckConfigForSurface, PUCK_RESPONSIVE_VIEWPORTS } from 'src/component/themes/puckConfig';
 import Loader from 'src/component/common/Loader';
 
 type BuilderTab = 'pages' | 'styles' | 'navbar' | 'sidebar' | 'footer' | 'cards' | 'announcement_card';

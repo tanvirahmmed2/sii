@@ -773,17 +773,6 @@ export default function PackageForm({ initialData = null, onSuccess, onCancel, a
                       ...prev,
                       is_trial: checked,
                       trial_days: checked ? (Number(prev.trial_days) > 0 ? prev.trial_days : 14) : 0,
-                      ...(checked
-                        ? {
-                            bdt_per_month: '0.00',
-                            usd_per_month: '0.00',
-                            eur_per_month: '0.00',
-                            gbp_per_month: '0.00',
-                            aud_per_month: '0.00',
-                            cad_per_month: '0.00',
-                            discount_percentage: '0',
-                          }
-                        : {}),
                     }));
                   }}
                   className="mt-0.5 rounded accent-primary cursor-pointer"
@@ -793,7 +782,7 @@ export default function PackageForm({ initialData = null, onSuccess, onCancel, a
                     {t("Free 1-Time Trial Package (Zero Balance)")}
                   </span>
                   <span className="text-[10px] text-fg-muted font-normal">
-                    {t("Available only once per creator for one period; after expiry they can only upgrade to a paid plan.")}
+                    {t("Available only once per creator for one period; configured monthly rates above are displayed as the post-trial price.")}
                   </span>
                   {formData.is_trial && (
                     <div className="flex items-center gap-2 pt-1">

@@ -51,6 +51,7 @@ export default function StudentIDCardPage() {
     const expiryDateFormatted = idCard?.expiry_date ? new Date(idCard.expiry_date).toLocaleDateString('en-GB') : '31/12/2027';
     const cardReplacements: Record<string, any> = {
         '{{student_name}}': student?.name || 'Student Name',
+        '{{student_id}}': student?.registration_number || student?.registration_no || student?.student_unique_id || cardNumber,
         '{{registration_no}}': student?.registration_number || student?.registration_no || student?.student_unique_id || 'REG-0001',
         '{{roll_no}}': student?.roll || student?.roll_no || '01',
         '{{student_unique_id}}': student?.student_unique_id || student?.registration_number || 'STU-0001',
@@ -59,8 +60,11 @@ export default function StudentIDCardPage() {
         '{{section_name}}': student?.section_name || 'Sec A',
         '{{session_name}}': student?.session_name || '2026-2027',
         '{{blood_group}}': student?.blood_group || 'O+',
+        '{{guardian_name}}': student?.father_name || student?.guardian_name || 'Guardian',
         '{{student_photo}}': student?.photo_url || student?.image || '/default-avatar.png',
         '{{card_number}}': cardNumber,
+        '{{barcode}}': cardNumber,
+        '{{qr_code}}': typeof window !== 'undefined' ? `${window.location.origin}/verify/id-card?card=${encodeURIComponent(cardNumber)}` : cardNumber,
         '{{issue_date}}': issueDateFormatted,
         '{{valid_upto}}': expiryDateFormatted,
         '{{expiry_date}}': expiryDateFormatted,
@@ -72,16 +76,16 @@ export default function StudentIDCardPage() {
         '{{institution_address}}': website?.address || 'Main Campus',
         '{{institution_phone}}': website?.phone || '',
     };
-    const isLandscape = template ? parseFloat(template.dimension_width || 54) >= parseFloat(template.dimension_height || 86) : false;
-    const cardWidth = isLandscape ? '380px' : '240px';
-    const cardHeight = isLandscape ? '240px' : '380px';
+    const isLandscape = template ? parseFloat(template.dimension_width || 86) >= parseFloat(template.dimension_height || 54) : true;
+    const cardWidth = isLandscape ? '325px' : '204px';
+    const cardHeight = isLandscape ? '204px' : '325px';
     const handleDownloadPdf = async () => {
         setIsExporting(true);
         toast.loading('Generating Official ID Card PDF...', { id: 'card-export' });
         try {
             const options = {
-                widthMm: template?.dimension_width || 54,
-                heightMm: template?.dimension_height || 86,
+                widthMm: Number(template?.dimension_width) || 86,
+                heightMm: Number(template?.dimension_height) || 54,
                 unit: template?.dimension_unit || 'mm',
             };
             const frontEl = cardFrontRef.current;

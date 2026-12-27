@@ -373,7 +373,7 @@ export default function DeveloperThemesPage() {
                         <span className="magic-pill tabular-nums">{themes.length} Themes</span>
                     </div>
                     <h1 className="text-base font-semibold text-fg tracking-tight flex items-center gap-2">
-                        <span>Custom Responsive Themes (GrapesJS Studio)</span>
+                        <span>Websites (GrapesJS Responsive Builder)</span>
                     </h1>
                     <p className="text-fg-muted mt-0.5">
                         {__t("Design multi-page responsive themes with custom Navbar, Footer, Sidebar, Cards, and Pages for tenant websites.")}</p>
@@ -617,17 +617,19 @@ export default function DeveloperThemesPage() {
                                         <Link
                                             href={`/developer/themes/builder/${t.id}`}
                                             className="magic-btn-primary px-3 py-1.5 text-xs font-semibold"
+                                            title={__t("Open GrapesJS Theme Studio")}
                                         >
                                             <FiEdit3 className="w-3.5 h-3.5" />
-                                            <span>{__t("Open Editor")}</span>
+                                            <span>{__t("Open GrapesJS Builder")}</span>
                                         </Link>
                                         <Link
-                                            href={`/developer/themes/builder/${t.id}?editor=visual`}
+                                            href={`/themes/${t.id}/preview`}
+                                            target="_blank"
                                             className="magic-btn-secondary px-2.5 py-1.5 text-xs font-medium"
-                                            title={__t("Open Visual GrapesJS Studio")}
+                                            title={__t("Live Storefront Preview")}
                                         >
-                                            <FiLayout className="w-3.5 h-3.5" />
-                                            <span>{__t("Visual")}</span>
+                                            <FiGlobe className="w-3.5 h-3.5" />
+                                            <span>{__t("Preview")}</span>
                                         </Link>
                                     </div>
 

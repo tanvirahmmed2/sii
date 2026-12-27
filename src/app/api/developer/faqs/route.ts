@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { requireDeveloperPermission } from 'src/lib/middleware/developer';
+import { invalidateMarketingHomeCache } from 'src/lib/redis/redisClient';
 export async function GET(request: any) {
     try {
         const auth = await requireDeveloperPermission(request, ['faqs', 'faq'], 'view');
@@ -40,6 +41,7 @@ export async function POST(request: any) {
             return NextResponse.json({ success: false, error: 'Both question and answer are required.' }, { status: 400 });
         }
         const res = await queryDb(`INSERT INTO faq (question, answer) VALUES ($1, $2) RETURNING id, question, answer, created_at, updated_at`, [question, answer]);
+        await invalidateMarketingHomeCache('faqs').catch(() => {});
         return NextResponse.json({ success: true, record: res.rows[0], faq: res.rows[0], message: 'FAQ created successfully.' }, { status: 201 });
     }
     catch (error: any) {
@@ -67,6 +69,7 @@ export async function PUT(request: any) {
         if (res.rows.length === 0) {
             return NextResponse.json({ success: false, error: 'FAQ item not found.' }, { status: 404 });
         }
+        await invalidateMarketingHomeCache('faqs').catch(() => {});
         return NextResponse.json({ success: true, record: res.rows[0], faq: res.rows[0], message: 'FAQ updated successfully.' });
     }
     catch (error: any) {
@@ -93,6 +96,7 @@ export async function DELETE(request: any) {
         if (res.rows.length === 0) {
             return NextResponse.json({ success: false, error: 'FAQ item not found or already deleted.' }, { status: 404 });
         }
+        await invalidateMarketingHomeCache('faqs').catch(() => {});
         return NextResponse.json({ success: true, message: 'FAQ deleted successfully.' });
     }
     catch (error: any) {

@@ -337,22 +337,9 @@ export default function AdminCategoryTemplatePicker({
                             </div>
                         </div>
 
-                        <div className="bg-surface-muted bg-surface border border-border rounded-2xl p-6 flex items-center justify-center min-h-[480px] overflow-auto">
+                        <div className="bg-surface-muted border border-border rounded-2xl p-6 flex items-center justify-center min-h-[360px] overflow-auto">
                             {currentTpl ? (
-                                <div
-                                    className="bg-surface border border-border rounded-lg overflow-hidden"
-                                    style={{
-                                        width:
-                                            currentTpl.dimension_unit === 'px'
-                                                ? `${Math.min(Number(currentTpl.dimension_width) || 600, 620)}px`
-                                                : `${(parseFloat(currentTpl.dimension_width) || 86) * 3.78}px`,
-                                        minHeight:
-                                            currentTpl.dimension_unit === 'px'
-                                                ? `${Math.min(Number(currentTpl.dimension_height) || 400, 620)}px`
-                                                : `${(parseFloat(currentTpl.dimension_height) || 54) * 3.78}px`,
-                                        maxWidth: '100%',
-                                    }}
-                                >
+                                <div className="bg-surface border border-border rounded-lg overflow-hidden max-w-full shadow-sm">
                                     <DocumentTemplateRenderer
                                         template={currentTpl}
                                         side={previewSide}

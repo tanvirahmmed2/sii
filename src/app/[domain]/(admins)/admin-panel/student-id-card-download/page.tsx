@@ -285,8 +285,8 @@ export default function StudentIdCardDownloadPage() {
         try {
             toast.loading(`Exporting PDF for ${student.student_name || student.name}...`, { id: 'export-single' });
             const options: any = {
-                widthMm: activeTemplate?.dimension_width || 54,
-                heightMm: activeTemplate?.dimension_height || 86,
+                widthMm: Number(activeTemplate?.dimension_width) || 86,
+                heightMm: Number(activeTemplate?.dimension_height) || 54,
             };
             if (cardSideView === 'both' && frontEl && backEl) {
                 await exportMultipleCardsAsPdf([frontEl, backEl], `ID_Card_${student.registration_no || student.name}_DualSided`, options);
@@ -325,8 +325,8 @@ export default function StudentIdCardDownloadPage() {
         toast.loading(`Generating batch PDF (${cardSideView.toUpperCase()}) for ${selectedStudents.length} student cards...`, { id: 'batch-pdf' });
         try {
             await exportMultipleCardsAsPdf(targetElements, `Student_ID_Cards_${cardSideView}_${filterInfo?.className || 'Batch'}_${Date.now()}`, {
-                widthMm: activeTemplate?.dimension_width || 54,
-                heightMm: activeTemplate?.dimension_height || 86,
+                widthMm: Number(activeTemplate?.dimension_width) || 86,
+                heightMm: Number(activeTemplate?.dimension_height) || 54,
             });
             toast.success('Batch PDF generated and downloaded!', { id: 'batch-pdf' });
         }

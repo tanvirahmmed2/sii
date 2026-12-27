@@ -9,7 +9,7 @@ import {
     dispatchAudienceEmailCampaign,
     fetchAudienceRecipients,
 } from 'src/lib/redis/platformEmailQueue';
-import { invalidateCache } from 'src/lib/redis/redisClient';
+import { invalidateCache, invalidateMarketingHomeCache } from 'src/lib/redis/redisClient';
 
 async function ensureCreatorUpdatesTable() {
     await queryDb(`
@@ -176,6 +176,7 @@ export async function POST(request: any) {
         const createdUpdate = res.rows[0];
         const senderName = authCheck.staff?.name || authCheck.user?.name || 'Developer';
         const delivery = await deliverUpdateToCreators(createdUpdate, isPublished && notifyCreators, senderName);
+        await invalidateMarketingHomeCache('updates').catch(() => {});
         return NextResponse.json({
             success: true,
             record: createdUpdate,
@@ -225,6 +226,7 @@ export async function PUT(request: any) {
             const senderName = authCheck.staff?.name || authCheck.user?.name || 'Developer';
             await deliverUpdateToCreators(res.rows[0], body.notify_creators !== false, senderName);
         }
+        await invalidateMarketingHomeCache('updates').catch(() => {});
         return NextResponse.json({
             success: true,
             record: res.rows[0],
@@ -258,6 +260,7 @@ export async function PATCH(request: any) {
                 const senderName = authCheck.staff?.name || authCheck.user?.name || 'Developer';
                 await deliverUpdateToCreators(res.rows[0], body.notify_creators !== false, senderName);
             }
+            await invalidateMarketingHomeCache('updates').catch(() => {});
             return NextResponse.json({
                 success: true,
                 record: res.rows[0],
@@ -290,6 +293,7 @@ export async function DELETE(request: any) {
         if (res.rows.length === 0) {
             return NextResponse.json({ success: false, error: 'Update not found or already deleted.' }, { status: 404 });
         }
+        await invalidateMarketingHomeCache('updates').catch(() => {});
         return NextResponse.json({
             success: true,
             message: `Update "${res.rows[0].version} - ${res.rows[0].title}" deleted successfully.`,

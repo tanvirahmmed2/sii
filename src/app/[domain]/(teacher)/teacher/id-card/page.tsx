@@ -51,12 +51,16 @@ export default function TeacherIDCardPage() {
     const cardReplacements: Record<string, any> = {
         '{{teacher_name}}': teacher?.name || 'Faculty Member',
         '{{name}}': teacher?.name || 'Faculty Member',
+        '{{teacher_id}}': cardNumber,
         '{{designation}}': teacher?.designation_title || teacher?.designation || 'Lecturer / Teacher',
         '{{designation_title}}': teacher?.designation_title || teacher?.designation || 'Lecturer / Teacher',
         '{{department}}': teacher?.department_name || 'Academic Faculty',
         '{{department_name}}': teacher?.department_name || 'Academic Faculty',
         '{{employee_id}}': cardNumber,
         '{{card_number}}': cardNumber,
+        '{{barcode}}': cardNumber,
+        '{{qr_code}}': typeof window !== 'undefined' ? `${window.location.origin}/verify/id-card?card=${encodeURIComponent(cardNumber)}` : cardNumber,
+        '{{email}}': teacher?.email || '',
         '{{phone}}': teacher?.phone || teacher?.number || teacher?.emergency_contact || '',
         '{{blood_group}}': teacher?.blood_group || 'O+',
         '{{teacher_photo}}': teacher?.photo_url || '/default-avatar.png',
@@ -72,16 +76,16 @@ export default function TeacherIDCardPage() {
         '{{institution_address}}': website?.address || 'Main Campus',
         '{{institution_phone}}': website?.phone || '',
     };
-    const isLandscape = template ? parseFloat(template.dimension_width || 54) >= parseFloat(template.dimension_height || 86) : false;
-    const cardWidth = isLandscape ? '380px' : '240px';
-    const cardHeight = isLandscape ? '240px' : '380px';
+    const isLandscape = template ? parseFloat(template.dimension_width || 86) >= parseFloat(template.dimension_height || 54) : true;
+    const cardWidth = isLandscape ? '325px' : '204px';
+    const cardHeight = isLandscape ? '204px' : '325px';
     const handleDownloadPdf = async () => {
         setIsExporting(true);
         toast.loading('Generating Official ID Card PDF...', { id: 'card-export' });
         try {
             const options = {
-                widthMm: template?.dimension_width || 54,
-                heightMm: template?.dimension_height || 86,
+                widthMm: Number(template?.dimension_width) || 86,
+                heightMm: Number(template?.dimension_height) || 54,
                 unit: template?.dimension_unit || 'mm',
             };
             const frontEl = cardFrontRef.current;
@@ -135,7 +139,7 @@ export default function TeacherIDCardPage() {
                 <span>{t("Employee ID")}{":"}{' '}<strong className="text-fg font-mono tabular-nums">{cardNumber}</strong></span>
                 <span>•</span>
                 <span>{t("Designation")}{":"}{' '}<strong className="text-fg">{teacher.designation_title || 'Faculty Member'}</strong></span>
-                <span>{t("&bull")}{";"}</span>
+                <span>•</span>
                 <span>{t("Department")}{":"}{' '}<strong className="text-fg">{teacher.department_name || 'General'}</strong></span>
               </div>
             </div>

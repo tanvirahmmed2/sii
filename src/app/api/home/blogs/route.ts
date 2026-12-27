@@ -1,13 +1,25 @@
 import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
+import { fetchMarketingHomeCache } from 'src/lib/redis/redisClient';
 
 export async function GET(request: any) {
-    try {
-        const { searchParams } = new URL(request.url);
-        const slug = searchParams.get('slug');
-        const id = searchParams.get('id');
-        const search = searchParams.get('search') || searchParams.get('q');
-        let query = `
+  try {
+    const { searchParams } = new URL(request.url);
+    const slug = searchParams.get('slug');
+    const id = searchParams.get('id');
+    const search = searchParams.get('search') || searchParams.get('q');
+    if (id && (!Number.isInteger(Number(id)) || Number(id) <= 0)) {
+      return NextResponse.json({ success: false, error: 'Invalid article ID.' }, { status: 400 });
+    }
+    const subKey = slug
+      ? `slug:${slug.trim().toLowerCase()}`
+      : id
+        ? `id:${Number(id)}`
+        : search?.trim()
+          ? `search:${search.trim().toLowerCase()}`
+          : 'list';
+    const rows = await fetchMarketingHomeCache('blogs', subKey, async () => {
+      let query = `
       SELECT 
         b.id,
         b.title,
@@ -67,40 +79,38 @@ export async function GET(request: any) {
       LEFT JOIN developers d ON b.developer_id = d.id
       WHERE b.is_published = TRUE
     `;
-        const params: any[] = [];
-        let idx = 1;
-        if (slug) {
-            query += ` AND b.slug = $${idx++}`;
-            params.push(slug.trim());
-        } else if (id) {
-            const numId = Number(id);
-            if (!Number.isInteger(numId) || numId <= 0) {
-                return NextResponse.json({ success: false, error: 'Invalid article ID.' }, { status: 400 });
-            }
-            query += ` AND b.id = $${idx++}`;
-            params.push(numId);
-        }
-        if (search && search.trim()) {
-            query += ` AND (LOWER(b.title) LIKE $${idx} OR LOWER(COALESCE(b.excerpt, '')) LIKE $${idx})`;
-            params.push(`%${search.trim().toLowerCase()}%`);
-            idx++;
-        }
-        query += ` ORDER BY b.published_at DESC NULLS LAST, b.id DESC`;
-        const res = await queryDb(query, params).catch((err: any) => {
-            console.error('Home blogs queryDb error:', err.message);
-            return { rows: [] };
-        });
-        if (slug || id) {
-            const blog = res.rows[0] || null;
-            if (!blog) {
-                return NextResponse.json({ success: false, error: 'Article not found.' }, { status: 404 });
-            }
-            queryDb(`UPDATE blogs SET views_count = COALESCE(views_count, 0) + 1 WHERE id = $1`, [blog.id]).catch(() => {});
-            return NextResponse.json({ success: true, blog, record: blog });
-        }
-        return NextResponse.json({ success: true, blogs: res.rows, records: res.rows });
-    } catch (error: any) {
-        console.error('Home blogs GET error:', error);
-        return NextResponse.json({ success: false, error: 'Failed to load blog articles.', blogs: [] }, { status: 500 });
+      const params: any[] = [];
+      let idx = 1;
+      if (slug) {
+        query += ` AND b.slug = $${idx++}`;
+        params.push(slug.trim());
+      } else if (id) {
+        query += ` AND b.id = $${idx++}`;
+        params.push(Number(id));
+      }
+      if (search && search.trim()) {
+        query += ` AND (LOWER(b.title) LIKE $${idx} OR LOWER(COALESCE(b.excerpt, '')) LIKE $${idx})`;
+        params.push(`%${search.trim().toLowerCase()}%`);
+        idx++;
+      }
+      query += ` ORDER BY b.published_at DESC NULLS LAST, b.id DESC`;
+      const res = await queryDb(query, params).catch((err: any) => {
+        console.error('Home blogs queryDb error:', err.message);
+        return { rows: [] };
+      });
+      return res.rows || [];
+    }, 300);
+    if (slug || id) {
+      const blog = rows[0] || null;
+      if (!blog) {
+        return NextResponse.json({ success: false, error: 'Article not found.' }, { status: 404 });
+      }
+      queryDb(`UPDATE blogs SET views_count = COALESCE(views_count, 0) + 1 WHERE id = $1`, [blog.id]).catch(() => { });
+      return NextResponse.json({ success: true, blog, record: blog });
     }
+    return NextResponse.json({ success: true, blogs: rows, records: rows });
+  } catch (error: any) {
+    console.error('Home blogs GET error:', error);
+    return NextResponse.json({ success: false, error: 'Failed to load blog articles.', blogs: [] }, { status: 500 });
+  }
 }

@@ -132,7 +132,6 @@ export function generateSubscriptionReceiptHTML(payment: any = {}, creator: any 
   const packageTagline = escapeHtml(packageInfo.tagline || payment.package_tagline || 'Cloud Campus Multi-Tenant System');
   const billingCycle = escapeHtml((payment.billing_interval || purchase.billing_cycle || payment.billing_cycle || 'monthly').toUpperCase());
 
-  const maxWebsites = escapeHtml(packageInfo.max_websites ?? payment.max_websites ?? 1);
   const maxTeachers = escapeHtml(packageInfo.max_teachers ?? payment.max_teachers ?? 'Standard');
   const maxStudents = escapeHtml(packageInfo.max_students ?? payment.max_students ?? 'Standard');
   const maxAdmins = escapeHtml(packageInfo.max_admins ?? payment.max_admins ?? 'Standard');
@@ -588,7 +587,6 @@ export function generateSubscriptionReceiptHTML(payment: any = {}, creator: any 
               <div class="package-title-cell">${packageName}</div>
               <div class="package-tagline-text">${packageTagline}</div>
               <div class="quota-badge-list">
-                <span class="quota-badge"><strong>${maxWebsites}</strong> Website(s) Allowed</span>
                 <span class="quota-badge"><strong>${maxTeachers}</strong> Teachers</span>
                 <span class="quota-badge"><strong>${maxStudents}</strong> Students</span>
                 <span class="quota-badge"><strong>${maxAdmins}</strong> Staff</span>

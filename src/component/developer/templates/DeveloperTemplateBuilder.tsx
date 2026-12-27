@@ -3,10 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import GrapesDocumentStudio from 'src/component/templates/GrapesDocumentStudio';
 import IdCardGrapesStudio from 'src/component/templates/IdCardGrapesStudio';
-import LayeredTemplateStudio from 'src/component/templates/LayeredTemplateStudio';
 import { isIdCardTaskKey } from 'src/lib/templates/idCardPuckStarter';
-import { isLayeredCanvasData } from 'src/lib/templates/layeredCanvas';
-import { hasLayoutContent } from 'src/lib/grapesjs/converter';
 import useTranslation from 'next-translate/useTranslation';
 
 export default function DeveloperTemplateBuilder({
@@ -26,7 +23,6 @@ export default function DeveloperTemplateBuilder({
     const [template, setTemplate] = useState<any>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
-    const [studioMode, setStudioMode] = useState<'layered' | 'craft'>('layered');
 
     useEffect(() => {
         if (!id) return;
@@ -38,9 +34,6 @@ export default function DeveloperTemplateBuilder({
                 if (cancelled) return;
                 if (data.success && data.record) {
                     setTemplate(data.record);
-                    const hasLayered = isLayeredCanvasData(data.record.puck_data);
-                    const hasBlockLayout = !hasLayered && hasLayoutContent(data.record.puck_data);
-                    setStudioMode(hasBlockLayout ? 'craft' : 'layered');
                 } else {
                     setError(data.error || `${title} not found`);
                 }
@@ -75,7 +68,7 @@ export default function DeveloperTemplateBuilder({
         return (
             <div className="h-screen w-screen flex flex-col items-center justify-center bg-bg magic-grid-bg text-fg-muted text-xs gap-2">
                 <span className="magic-pill magic-pill-primary font-mono uppercase tracking-wider">{title}</span>
-                <span>{t('Loading Template Studio...')}</span>
+                <span>{t('Loading GrapesJS Template Studio...')}</span>
             </div>
         );
     }
@@ -92,18 +85,6 @@ export default function DeveloperTemplateBuilder({
                     {t('Return to Templates')}
                 </button>
             </div>
-        );
-    }
-
-    if (studioMode === 'layered') {
-        return (
-            <LayeredTemplateStudio
-                initialTemplate={template}
-                taskKey={taskKey}
-                onSave={handleSave}
-                onExitUrl={exitUrl}
-                onSwitchLegacyPuck={() => setStudioMode('craft')}
-            />
         );
     }
 

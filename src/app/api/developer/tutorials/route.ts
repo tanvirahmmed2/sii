@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { hasModulePermission } from 'src/lib/middleware/developer';
+import { invalidateMarketingHomeCache } from 'src/lib/redis/redisClient';
 import { queryDb } from 'src/lib/database/db';
 export async function GET(request: any) {
     try {
@@ -61,6 +62,7 @@ export async function POST(request: any) {
             youtube_link.trim(),
             isPublishedVal,
         ]);
+        await invalidateMarketingHomeCache('tutorials').catch(() => {});
         return NextResponse.json({
             success: true,
             tutorial: res.rows[0],
@@ -98,6 +100,7 @@ export async function PUT(request: any) {
        SET title = $1, description = $2, youtube_link = $3, is_published = $4, updated_at = CURRENT_TIMESTAMP 
        WHERE id = $5 
        RETURNING id, title, description, youtube_link, is_published, created_at, updated_at`, [newTitle, newDescription, newYoutubeLink, newIsPublished, current.id]);
+        await invalidateMarketingHomeCache('tutorials').catch(() => {});
         return NextResponse.json({
             success: true,
             tutorial: res.rows[0],
@@ -125,6 +128,7 @@ export async function PATCH(request: any) {
         if (res.rows.length === 0) {
             return NextResponse.json({ success: false, error: 'Tutorial not found.' }, { status: 404 });
         }
+        await invalidateMarketingHomeCache('tutorials').catch(() => {});
         return NextResponse.json({ success: true, record: res.rows[0], message: 'Status updated.' });
     }
     catch (error: any) {
@@ -151,6 +155,7 @@ export async function DELETE(request: any) {
         if (res.rows.length === 0) {
             return NextResponse.json({ success: false, error: 'Tutorial not found or already deleted.' }, { status: 404 });
         }
+        await invalidateMarketingHomeCache('tutorials').catch(() => {});
         return NextResponse.json({ success: true, message: 'Tutorial deleted successfully.' });
     }
     catch (error: any) {

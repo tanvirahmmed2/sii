@@ -57,9 +57,8 @@ export function getCurrencySymbol(code?: string | null): string {
   return CURRENCY_SYMBOL_MAP[clean] || `${clean} `;
 }
 
-export function getPackageMonthlyRate(pkg: any, currency?: string | null): number {
+export function getPackageRegularMonthlyRate(pkg: any, currency?: string | null): number {
   if (!pkg) return 0;
-  if (Boolean(pkg.is_trial)) return 0;
   const clean = normalizePaystationCurrency(currency, 'BDT');
   const col = `${clean.toLowerCase()}_per_month`;
   if (pkg[col] !== undefined && pkg[col] !== null) {
@@ -67,6 +66,12 @@ export function getPackageMonthlyRate(pkg: any, currency?: string | null): numbe
   }
   if (clean === 'BDT') return Number(pkg.bdt_per_month ?? 0);
   return 0;
+}
+
+export function getPackageMonthlyRate(pkg: any, currency?: string | null): number {
+  if (!pkg) return 0;
+  if (Boolean(pkg.is_trial)) return 0;
+  return getPackageRegularMonthlyRate(pkg, currency);
 }
 
 export function formatCurrencyAmount(amount: number | string, currency?: string | null): string {

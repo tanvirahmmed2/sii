@@ -13,7 +13,7 @@ import {
   normalizePaystationCurrency,
 } from 'src/lib/paystation/currencies';
 import { getAddonPackageRate } from 'src/lib/packages/packageSnapshot';
-import { formatPackageLimitCount, formatPackageStorage, isUnlimitedLimit } from 'src/lib/packages/formatPackage';
+import { formatPackageLimitCount, formatPackageStorage } from 'src/lib/packages/formatPackage';
 import { creatorFetch } from 'src/app/(creator)/creator/api';
 
 function formatStorageLimit(mb: number) {
@@ -624,12 +624,6 @@ function CheckoutContent() {
                                 <span className="text-[10px] uppercase font-semibold text-fg-subtle block">{t('Courses')}</span>
                                 <span className="font-mono font-medium text-fg tabular-nums">
                                   {pkg.is_course_allowed ? formatPackageLimitCount(pkg.max_courses ?? 0, 'Courses') : t('Disabled')}
-                                </span>
-                              </div>
-                              <div>
-                                <span className="text-[10px] uppercase font-semibold text-fg-subtle block">{t('Websites')}</span>
-                                <span className="font-mono font-medium text-fg tabular-nums">
-                                  {isUnlimitedLimit(pkg.max_websites ?? 1) ? t('Unlimited') : Number(pkg.max_websites ?? 1)}
                                 </span>
                               </div>
                             </div>

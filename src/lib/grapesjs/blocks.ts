@@ -91,12 +91,42 @@ export const THEME_ATOMIC_BLOCKS: BuilderBlockSpec[] = [
     content: { type: 'image' },
   },
 
-  // Dynamic Data
+  // Dynamic Data (Allowlisted Public API Blocks)
   {
     id: 'gjs-dynamic-list',
     label: 'Dynamic List',
     category: 'Dynamic Data',
-    content: `<div data-gjs-dynamic-list="true" data-gjs-api-endpoint="home/notices" data-gjs-limit="6" data-gjs-sort="desc" data-gjs-layout-class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" data-gjs-item-class="rounded-xl border border-border bg-surface p-5 flex flex-col gap-2 min-w-0" data-gjs-empty-text="No records available." style="width:100%;"><div data-gjs-item-template="true" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;"><div style="border:1px solid #e2e8f0;border-radius:12px;padding:16px;background:#ffffff;display:flex;flex-direction:column;gap:6px;"><span data-gjs-bind-field="published_date" data-gjs-bind-formatter="date" style="font-size:11px;color:#64748b;">{{ item.published_date }}</span><h3 data-gjs-bind-field="title" style="font-size:15px;font-weight:600;color:#0f172a;margin:0;">{{ item.title }}</h3><a href="/notices/{{ item.slug }}" data-gjs-href-template="/notices/{{ item.slug }}" style="font-size:12px;font-weight:600;color:#2563eb;">View Notice →</a></div></div></div>`,
+    content: `<div data-gjs-dynamic-list="true" data-gjs-api-endpoint="home/notices" data-gjs-limit="6" data-gjs-sort="desc" data-gjs-empty-text="No records available." style="width:100%;"><div data-gjs-item-template="true" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;"><div style="border:1px solid #e2e8f0;border-radius:12px;padding:16px;background:#ffffff;display:flex;flex-direction:column;gap:6px;"><span data-gjs-bind-field="published_date" data-gjs-bind-formatter="date" style="font-size:11px;color:#64748b;">{{ item.published_date }}</span><h3 data-gjs-bind-field="title" style="font-size:15px;font-weight:600;color:#0f172a;margin:0;">{{ item.title }}</h3><p data-gjs-bind-field="description" style="font-size:12px;color:#475569;margin:0;">{{ item.description }}</p><a href="/notices/{{ item.slug }}" data-gjs-href-template="/notices/{{ item.slug }}" style="font-size:12px;font-weight:600;color:#2563eb;text-decoration:none;">View Notice →</a></div></div></div>`,
+  },
+  {
+    id: 'gjs-api-events',
+    label: 'Events Cards',
+    category: 'Dynamic Data',
+    content: `<div data-gjs-dynamic-list="true" data-gjs-api-endpoint="home/events" data-gjs-limit="3" data-gjs-sort="desc" data-gjs-empty-text="No upcoming events." style="width:100%;"><div data-gjs-item-template="true" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;"><article style="border:1px solid #e2e8f0;border-radius:14px;padding:18px;background:#ffffff;display:flex;flex-direction:column;gap:8px;"><span data-gjs-bind-field="event_date" data-gjs-bind-formatter="date" style="font-size:11px;font-weight:600;color:#2563eb;">{{ item.event_date }}</span><h3 data-gjs-bind-field="title" style="font-size:16px;font-weight:700;color:#0f172a;margin:0;">{{ item.title }}</h3><p data-gjs-bind-field="location" style="font-size:12px;color:#64748b;margin:0;">{{ item.location }}</p><a href="/events/{{ item.slug }}" data-gjs-href-template="/events/{{ item.slug }}" style="font-size:12px;font-weight:600;color:#2563eb;text-decoration:none;">Explore Event →</a></article></div></div>`,
+  },
+  {
+    id: 'gjs-api-news',
+    label: 'News Cards',
+    category: 'Dynamic Data',
+    content: `<div data-gjs-dynamic-list="true" data-gjs-api-endpoint="home/news" data-gjs-limit="3" data-gjs-sort="desc" data-gjs-empty-text="No news articles yet." style="width:100%;"><div data-gjs-item-template="true" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;"><article style="border:1px solid #e2e8f0;border-radius:14px;padding:18px;background:#ffffff;display:flex;flex-direction:column;gap:8px;"><span data-gjs-bind-field="category" style="display:inline-flex;align-self:flex-start;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:700;background:#eff6ff;color:#1d4ed8;">{{ item.category }}</span><h3 data-gjs-bind-field="title" style="font-size:16px;font-weight:700;color:#0f172a;margin:0;">{{ item.title }}</h3><p data-gjs-bind-field="summary" style="font-size:12px;color:#475569;margin:0;">{{ item.summary }}</p><a href="/news/{{ item.slug }}" data-gjs-href-template="/news/{{ item.slug }}" style="font-size:12px;font-weight:600;color:#2563eb;text-decoration:none;">Read Story →</a></article></div></div>`,
+  },
+  {
+    id: 'gjs-api-courses',
+    label: 'Courses Cards',
+    category: 'Dynamic Data',
+    content: `<div data-gjs-dynamic-list="true" data-gjs-api-endpoint="home/courses" data-gjs-limit="3" data-gjs-sort="desc" data-gjs-empty-text="No courses published." style="width:100%;"><div data-gjs-item-template="true" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;"><article style="border:1px solid #e2e8f0;border-radius:14px;padding:18px;background:#ffffff;display:flex;flex-direction:column;gap:8px;"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><span data-gjs-bind-field="level" style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;background:#f1f5f9;color:#334155;">{{ item.level }}</span><span data-gjs-bind-field="price" data-gjs-bind-formatter="currency" style="font-size:13px;font-weight:700;color:#2563eb;">{{ item.price }}</span></div><h3 data-gjs-bind-field="title" style="font-size:16px;font-weight:700;color:#0f172a;margin:0;">{{ item.title }}</h3><p data-gjs-bind-field="description" style="font-size:12px;color:#475569;margin:0;">{{ item.description }}</p><a href="/courses/{{ item.slug }}" data-gjs-href-template="/courses/{{ item.slug }}" style="font-size:12px;font-weight:600;color:#2563eb;text-decoration:none;">View Course →</a></article></div></div>`,
+  },
+  {
+    id: 'gjs-api-teachers',
+    label: 'Faculty Grid',
+    category: 'Dynamic Data',
+    content: `<div data-gjs-dynamic-list="true" data-gjs-api-endpoint="home/teachers" data-gjs-limit="4" data-gjs-sort="asc" data-gjs-empty-text="No faculty members listed." style="width:100%;"><div data-gjs-item-template="true" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;"><div style="border:1px solid #e2e8f0;border-radius:14px;padding:16px;background:#ffffff;display:flex;flex-direction:column;gap:4px;"><h3 data-gjs-bind-field="name" style="font-size:15px;font-weight:700;color:#0f172a;margin:0;">{{ item.name }}</h3><span data-gjs-bind-field="designation" style="font-size:12px;font-weight:600;color:#2563eb;">{{ item.designation }}</span><span data-gjs-bind-field="department_name" style="font-size:11px;color:#64748b;">{{ item.department_name }}</span></div></div></div>`,
+  },
+  {
+    id: 'gjs-api-faqs',
+    label: 'FAQs List',
+    category: 'Dynamic Data',
+    content: `<div data-gjs-dynamic-list="true" data-gjs-api-endpoint="home/faqs" data-gjs-limit="6" data-gjs-sort="asc" data-gjs-empty-text="No FAQs available." style="width:100%;"><div data-gjs-item-template="true" style="display:flex;flex-direction:column;gap:12px;"><div style="border:1px solid #e2e8f0;border-radius:12px;padding:16px;background:#ffffff;"><h4 data-gjs-bind-field="question" style="font-size:14px;font-weight:700;color:#0f172a;margin:0 0 6px 0;">{{ item.question }}</h4><p data-gjs-bind-field="answer" style="font-size:12px;line-height:1.6;color:#475569;margin:0;">{{ item.answer }}</p></div></div></div>`,
   },
   {
     id: 'gjs-dynamic-field',

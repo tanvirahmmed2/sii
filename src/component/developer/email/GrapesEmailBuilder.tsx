@@ -10,6 +10,17 @@ const DEFAULT_EMAIL_DOC: GrapesStoredDocument = {
   css: '',
 };
 
+function extractBodyAndCss(rawHtml?: string): GrapesStoredDocument {
+  if (!rawHtml || !rawHtml.trim()) return DEFAULT_EMAIL_DOC;
+  const styleMatch = rawHtml.match(/<style[^>]*>([\s\S]*?)<\/style>/i);
+  const bodyMatch = rawHtml.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+  return {
+    gjs: true,
+    html: bodyMatch ? bodyMatch[1].trim() : rawHtml,
+    css: styleMatch ? styleMatch[1].trim() : '',
+  };
+}
+
 export function compileGrapesEmailToHtml(doc: GrapesStoredDocument): string {
   const safeBody = sanitizeHtml(doc.html || '');
   const safeCss = (doc.css || '').replace(/<\/style/gi, '');
@@ -17,15 +28,20 @@ export function compileGrapesEmailToHtml(doc: GrapesStoredDocument): string {
 }
 
 export default function GrapesEmailBuilder({
+  initialHtml,
+  editorKey,
   onCompileHtml,
 }: {
+  initialHtml?: string;
+  editorKey?: string | number;
   onCompileHtml: (html: string) => void;
 }) {
-  const initialData = useMemo(() => DEFAULT_EMAIL_DOC, []);
+  const initialData = useMemo(() => extractBodyAndCss(initialHtml), [initialHtml, editorKey]);
 
   return (
-    <div className="border border-border rounded-xl overflow-hidden h-[560px] bg-bg">
+    <div className="border border-border rounded-xl overflow-hidden h-[580px] bg-bg">
       <GrapesStudio
+        key={String(editorKey ?? 'new')}
         preset="email"
         data={initialData}
         onChange={(doc) => onCompileHtml(compileGrapesEmailToHtml(doc))}

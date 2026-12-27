@@ -712,6 +712,63 @@ export function hashSessionToken(token: string): string {
   return createHash('sha1').update(String(token || '')).digest('hex').slice(0, 24);
 }
 
+/**
+ * Strict Redis-server-only cache (NO localStorage, NO in-process L1 RAM cache).
+ * Every read and write goes directly to the configured Redis/Valkey server (`client.get` / `client.set ... EX`).
+ * Request coalescing (`inFlight`) only deduplicates concurrent misses within the same tick.
+ */
+export async function fetchFromRedisServer<T>(
+  key: string,
+  fetcher: () => Promise<T>,
+  ttlSeconds: number = DEFAULT_REDIS_TTL_SECONDS
+): Promise<T> {
+  const ttl = Math.max(1, Number(ttlSeconds) || DEFAULT_REDIS_TTL_SECONDS);
+  try {
+    const client = await ensureRedisReady();
+    if (client && isRedisConnected()) {
+      const cached = await client.get(key);
+      if (cached !== null && cached !== undefined) {
+        try {
+          return JSON.parse(cached) as T;
+        } catch {
+          return cached as unknown as T;
+        }
+      }
+    }
+  } catch (err: any) {
+    console.warn(`[Redis] GET failed for "${key}":`, err?.message || err);
+  }
+
+  const state = getState();
+  const existingPromise = state.inFlight.get(key);
+  if (existingPromise) {
+    return existingPromise as Promise<T>;
+  }
+
+  const runPromise = (async () => {
+    const result = await fetcher();
+    if (result !== undefined && result !== null) {
+      try {
+        const client = await ensureRedisReady();
+        if (client && isRedisConnected()) {
+          const payload = typeof result === 'string' ? result : JSON.stringify(result);
+          await client.set(key, payload, 'EX', ttl);
+        }
+      } catch (err: any) {
+        console.warn(`[Redis] SET failed for "${key}":`, err?.message || err);
+      }
+    }
+    return result;
+  })().finally(() => {
+    if (state.inFlight.get(key) === runPromise) {
+      state.inFlight.delete(key);
+    }
+  });
+
+  state.inFlight.set(key, runPromise);
+  return runPromise;
+}
+
 export async function fetchWithCache<T>(
   key: string,
   fetcher: () => Promise<T>,
@@ -1216,13 +1273,13 @@ export async function invalidateAdminModulesCache(
 
 export async function fetchPackagesList(fetcher: () => Promise<any>): Promise<any> {
   const cacheKey = 'marketing:packages:v3:public';
-  return fetchWithCache(cacheKey, fetcher, 300);
+  return fetchFromRedisServer(cacheKey, fetcher, 300);
 }
 
 export async function fetchPackageByIdOrSlug(idOrSlug: string | number, fetcher: () => Promise<any>): Promise<any> {
   const clean = String(idOrSlug).trim().toLowerCase();
   const cacheKey = `marketing:packages:v3:single:${clean}`;
-  return fetchWithCache(cacheKey, fetcher, 300);
+  return fetchFromRedisServer(cacheKey, fetcher, 300);
 }
 
 export async function invalidatePackagesCache(): Promise<void> {
@@ -1237,7 +1294,7 @@ export async function invalidatePackagesCache(): Promise<void> {
 
 export async function fetchCreatorWishlist(creatorId: number | string, fetcher: () => Promise<any>): Promise<any> {
   const cacheKey = `marketing:wishlist:${creatorId}`;
-  return fetchWithCache(cacheKey, fetcher, 300);
+  return fetchFromRedisServer(cacheKey, fetcher, 300);
 }
 
 export async function invalidateWishlistCache(creatorId: number | string): Promise<void> {
@@ -1247,13 +1304,13 @@ export async function invalidateWishlistCache(creatorId: number | string): Promi
 
 export async function fetchPublicPromos(fetcher: () => Promise<any>): Promise<any> {
   const cacheKey = 'marketing:promos:public';
-  return fetchWithCache(cacheKey, fetcher, 300);
+  return fetchFromRedisServer(cacheKey, fetcher, 300);
 }
 
 export async function fetchPromoByCode(code: string, fetcher: () => Promise<any>): Promise<any> {
   const clean = String(code || '').trim().toUpperCase();
   const cacheKey = `marketing:promos:code:${clean}`;
-  return fetchWithCache(cacheKey, fetcher, 300);
+  return fetchFromRedisServer(cacheKey, fetcher, 300);
 }
 
 export async function invalidatePromosCache(): Promise<void> {
@@ -2293,23 +2350,23 @@ export function safeRevalidateWebsiteTags(websiteId?: number | string, slug?: st
 export async function fetchWebsiteThemeCache<T = any>(
   websiteId: number | string,
   fetcher: () => Promise<T>,
-  ttlSeconds: number = 180
+  ttlSeconds: number = 300
 ): Promise<T> {
   const cleanId = String(websiteId || '').trim();
   if (!cleanId) return fetcher();
-  return fetchWithCache(`website:${cleanId}`, fetcher, ttlSeconds);
+  return fetchFromRedisServer(`website:${cleanId}`, fetcher, ttlSeconds);
 }
 
 export async function fetchWebsitePageCache<T = any>(
   websiteId: number | string,
   slug: string,
   fetcher: () => Promise<T>,
-  ttlSeconds: number = 180
+  ttlSeconds: number = 300
 ): Promise<T> {
   const cleanId = String(websiteId || '').trim();
   const cleanSlug = String(slug || 'home').trim().toLowerCase().replace(/^\/+|\/+$/g, '') || 'home';
   if (!cleanId) return fetcher();
-  return fetchWithCache(`website:${cleanId}:page:${cleanSlug}`, fetcher, ttlSeconds);
+  return fetchFromRedisServer(`website:${cleanId}:page:${cleanSlug}`, fetcher, ttlSeconds);
 }
 
 export async function invalidateWebsiteThemeAndPagesCache(
@@ -2349,7 +2406,24 @@ export async function fetchPublicThemesShowcaseCache<T = any>(
   ttlSeconds: number = 300
 ): Promise<T> {
   const cleanSub = normalizeCacheSubKey(subKey || 'list');
-  return fetchWithCache(`public:themes:${cleanSub}`, fetcher, ttlSeconds);
+  return fetchFromRedisServer(`public:themes:${cleanSub}`, fetcher, ttlSeconds);
+}
+
+export async function fetchMarketingHomeCache<T = any>(
+  namespace: string,
+  subKey: string,
+  fetcher: () => Promise<T>,
+  ttlSeconds: number = 300
+): Promise<T> {
+  const cleanNs = normalizeCacheSubKey(namespace || 'general');
+  const cleanSub = normalizeCacheSubKey(subKey || 'list');
+  return fetchFromRedisServer(`marketing:home:${cleanNs}:${cleanSub}`, fetcher, ttlSeconds);
+}
+
+export async function invalidateMarketingHomeCache(namespace?: string): Promise<void> {
+  const cleanNs = namespace ? normalizeCacheSubKey(namespace) : '';
+  const pattern = cleanNs ? `marketing:home:${cleanNs}:*` : 'marketing:home:*';
+  await invalidateCache(pattern);
 }
 
 export async function invalidatePublicThemesShowcaseCache(): Promise<void> {

@@ -1,6 +1,6 @@
 import { queryDb } from 'src/lib/database/db';
 import {
-    fetchWithCache,
+    fetchFromRedisServer,
     invalidatePublicThemesShowcaseCache,
     invalidateWebsiteThemeAndPagesCache,
 } from 'src/lib/redis/redisClient';
@@ -357,7 +357,7 @@ export async function getActiveTenantModularFiles(
     activeCustomThemeId?: number | null,
     themeId?: number | null
 ): Promise<ThemeFileRecord[]> {
-    return fetchWithCache(
+    return fetchFromRedisServer(
         `website:${websiteId}:modular-files`,
         async () => {
             let ctId = activeCustomThemeId ? Number(activeCustomThemeId) : null;

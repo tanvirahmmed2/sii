@@ -6,7 +6,41 @@ import { sanitizeSafeUrl } from 'src/lib/themes/validation';
 import { fetchTenantPublicApiCached, seedTenantPublicApiCache } from 'src/lib/themes/liveApiFetchCache';
 import { TenantWebsiteContext } from 'src/component/helper/WebsiteContext';
 import { useSafeHomeRouteParams } from 'src/component/themes/TenantRouteParamsContext';
+import { generateQrMatrix } from 'src/lib/templates/qrGenerator';
 import { toGrapesDocument } from './converter';
+
+const PHOTO_SVG_FALLBACK =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 100'%3E%3Crect width='80' height='100' fill='%23e2e8f0'/%3E%3Ccircle cx='40' cy='36' r='16' fill='%2394a3b8'/%3E%3Cpath d='M14 88c0-16 11-26 26-26s26 10 26 26' fill='%2394a3b8'/%3E%3C/svg%3E";
+const LOGO_SVG_FALLBACK =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23eff6ff'/%3E%3Cpath d='M32 14 12 24l20 10 20-10-20-10Z' fill='%231e3a8a'/%3E%3Cpath d='M18 31v10l14 7 14-7V31l-14 7-14-7Z' fill='%232563eb'/%3E%3C/svg%3E";
+
+function buildQrSvg(text: string): string {
+  const matrix = generateQrMatrix(text || 'VERIFY');
+  const size = matrix.length;
+  const rects: string[] = [];
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      if (matrix[r][c]) rects.push(`<rect x="${c}" y="${r}" width="1" height="1" fill="#0f172a"/>`);
+    }
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -1 ${size + 2} ${size + 2}" style="width:100%;height:100%;display:block;background:#ffffff;shape-rendering:crispEdges">${rects.join('')}</svg>`;
+}
+
+function buildBarcodeSvg(code: string): string {
+  const clean = String(code || 'ID-0000').replace(/[^A-Za-z0-9-]/g, '') || 'ID-0000';
+  const bars: string[] = [];
+  let x = 2;
+  for (let i = 0; i < clean.length; i++) {
+    const ch = clean.charCodeAt(i);
+    for (let b = 0; b < 4; b++) {
+      const w = ((ch >> b) & 1) === 1 ? 2 : 1;
+      if (b % 2 === 0) bars.push(`<rect x="${x}" y="0" width="${w}" height="18" fill="#0f172a"/>`);
+      x += w + 1;
+    }
+  }
+  const safeLabel = clean.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${Math.max(40, x + 2)} 24" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block;background:#ffffff">${bars.join('')}<text x="${Math.max(20, (x + 2) / 2)}" y="23" text-anchor="middle" font-family="monospace" font-size="4.5" fill="#0f172a">${safeLabel}</text></svg>`;
+}
 import {
   formatBoundValue,
   getSafePath,
@@ -111,6 +145,7 @@ export interface GrapesRenderProps {
   data: any;
   initialDataMap?: Record<string, any>;
   routeParams?: Record<string, string>;
+  previewWebsiteId?: number;
   className?: string;
   onCloseDrawer?: () => void;
 }
@@ -123,6 +158,7 @@ export function GrapesRender({
   data,
   initialDataMap,
   routeParams,
+  previewWebsiteId,
   className = '',
   onCloseDrawer,
 }: GrapesRenderProps) {
@@ -154,6 +190,39 @@ export function GrapesRender({
       });
     }
 
+    // Hydrate real scannable QR codes on ID cards, certificates, TCs, receipts, admit cards
+    root.querySelectorAll<HTMLElement>('[data-gjs-qr]').forEach((el) => {
+      const qrVal = el.getAttribute('data-gjs-qr') || el.textContent?.trim() || 'VERIFY';
+      const cleanVal = qrVal.includes('{{') ? 'https://cricen.com/verify' : qrVal;
+      el.innerHTML = buildQrSvg(cleanVal);
+      el.style.padding = '2px';
+      el.style.background = '#ffffff';
+    });
+
+    // Hydrate crisp vector barcodes on ID cards
+    root.querySelectorAll<HTMLElement>('[data-gjs-barcode]').forEach((el) => {
+      const bcVal = el.getAttribute('data-gjs-barcode') || el.textContent?.replace(/\|/g, '').trim() || 'ID-0000';
+      const cleanVal = bcVal.includes('{{') ? 'ID-0000' : bcVal;
+      el.innerHTML = buildBarcodeSvg(cleanVal);
+      el.style.padding = '1px 2px';
+      el.style.background = '#ffffff';
+    });
+
+    // Replace unresolved `{{...}}` image srcs cleanly with inline SVG placeholders
+    root.querySelectorAll<HTMLImageElement>('img').forEach((img) => {
+      const rawSrc = img.getAttribute('src') || '';
+      const isLogo = img.getAttribute('data-role') === 'logo' || /logo|crest|emblem/i.test(img.alt || '');
+      const fallback = isLogo ? LOGO_SVG_FALLBACK : PHOTO_SVG_FALLBACK;
+      if (!rawSrc || rawSrc.includes('{{')) {
+        img.src = fallback;
+      } else {
+        img.onerror = () => {
+          img.onerror = null;
+          img.src = fallback;
+        };
+      }
+    });
+
     // Dynamic list hydration
     const lists = Array.from(root.querySelectorAll<HTMLElement>('[data-gjs-dynamic-list="true"]'));
     let alive = true;
@@ -181,7 +250,7 @@ export function GrapesRender({
       const fullPath = `${rawEp.replace(/^\/+/, '')}${qs.toString() ? `${sep}${qs.toString()}` : ''}`;
       const apiUrl = typeof websiteCtx.getApiEndpoint === 'function'
         ? websiteCtx.getApiEndpoint(fullPath)
-        : `/api/preview/${fullPath}`;
+        : `/api/preview/${fullPath}${previewWebsiteId ? `${fullPath.includes('?') ? '&' : '?'}websiteId=${previewWebsiteId}` : ''}`;
 
       fetchTenantPublicApiCached(apiUrl)
         .then((payload) => {
@@ -216,7 +285,7 @@ export function GrapesRender({
       const interpolated = rawEp.replace(/\[([^\]]+)\]/g, (_m, k) => encodeURIComponent(effectiveParams?.[k] || ''));
       const apiUrl = typeof websiteCtx.getApiEndpoint === 'function'
         ? websiteCtx.getApiEndpoint(interpolated)
-        : `/api/preview/${interpolated}`;
+        : `/api/preview/${interpolated}${previewWebsiteId ? `${interpolated.includes('?') ? '&' : '?'}websiteId=${previewWebsiteId}` : ''}`;
       fetchTenantPublicApiCached(apiUrl)
         .then((payload) => {
           if (!alive) return;
