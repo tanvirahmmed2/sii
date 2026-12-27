@@ -4,7 +4,7 @@ import { resolveWebsiteFromRequest, hasTenantModuleAllowance } from 'src/lib/mid
 import { getAdminSession, getAdminModuleActionPermissions, hasAdminModulePermission } from 'src/lib/middleware/admin';
 import { getOfficerSession, hasOfficerModulePermission } from 'src/lib/middleware/officer';
 import { getCreatorSession } from 'src/lib/middleware/creator';
-import { uploadPdf, deletePdf, CLOUDINARY_FOLDERS } from 'src/lib/database/cloudinary';
+import { uploadPdf, deletePdf, validatePdfInput, CLOUDINARY_FOLDERS } from 'src/lib/database/cloudinary';
 import { getWebsiteAcademicConfig, getEnabledAcademicDimensions } from 'src/lib/modules/academicConfig';
 import { fetchNoticesCache, invalidateNoticesCache } from 'src/lib/redis/redisClient';
 import { dispatchCommunicationByPurpose } from 'src/lib/communications/purposeDispatcher';
@@ -323,9 +323,9 @@ export async function POST(request: any, context: any) {
     const finalDriveUrl = drive_url ? String(drive_url).trim() : null;
 
     if (pdfFile && typeof pdfFile === 'object' && pdfFile.size > 0) {
-      const MAX_SIZE = 25 * 1024 * 1024;
-      if (pdfFile.size > MAX_SIZE) {
-        return NextResponse.json({ success: false, error: 'PDF file size must not exceed 25MB.' }, { status: 400 });
+      const pdfCheck = await validatePdfInput(pdfFile);
+      if (!pdfCheck.valid) {
+        return NextResponse.json({ success: false, error: pdfCheck.error || 'Invalid PDF file.' }, { status: 400 });
       }
       try {
         const folder = CLOUDINARY_FOLDERS.website(websiteId).pdfs.notices;
@@ -333,8 +333,8 @@ export async function POST(request: any, context: any) {
         if (uploadResult?.secure_url) {
           finalPdfUrl = uploadResult.secure_url;
           finalPdfId = uploadResult.publicId || null;
-          finalFileName = pdfFile.name || uploadResult.original_filename || 'document.pdf';
-          finalFileSize = uploadResult.bytes || pdfFile.size || 0;
+          finalFileName = pdfCheck.fileName || uploadResult.original_filename || 'document.pdf';
+          finalFileSize = uploadResult.bytes || pdfCheck.size || 0;
         }
       } catch (uploadErr: any) {
         console.error('[Cloudinary Notice PDF Upload Error]:', uploadErr);
@@ -485,9 +485,9 @@ export async function PUT(request: any, context: any) {
     }
 
     if (pdfFile && typeof pdfFile === 'object' && pdfFile.size > 0) {
-      const MAX_SIZE = 25 * 1024 * 1024;
-      if (pdfFile.size > MAX_SIZE) {
-        return NextResponse.json({ success: false, error: 'PDF file size must not exceed 25MB.' }, { status: 400 });
+      const pdfCheck = await validatePdfInput(pdfFile);
+      if (!pdfCheck.valid) {
+        return NextResponse.json({ success: false, error: pdfCheck.error || 'Invalid PDF file.' }, { status: 400 });
       }
       try {
         const folder = CLOUDINARY_FOLDERS.website(websiteId).pdfs.notices;
@@ -497,8 +497,8 @@ export async function PUT(request: any, context: any) {
         }
         finalPdfUrl = uploadResult.secure_url;
         finalPdfId = uploadResult.publicId || null;
-        finalFileName = pdfFile.name || uploadResult.original_filename || 'document.pdf';
-        finalFileSize = uploadResult.bytes || pdfFile.size || 0;
+        finalFileName = pdfCheck.fileName || uploadResult.original_filename || 'document.pdf';
+        finalFileSize = uploadResult.bytes || pdfCheck.size || 0;
       } catch (uploadErr: any) {
         console.error('[Cloudinary Notice PDF Upload Error]:', uploadErr);
         return NextResponse.json(
@@ -507,6 +507,12 @@ export async function PUT(request: any, context: any) {
         );
       }
     } else if (directPdfUrl !== undefined && directPdfUrl !== existingNotice.pdf_url) {
+      if (!directPdfUrl && existingNotice.pdf_id) {
+        await deletePdf(existingNotice.pdf_id).catch((err: any) => console.warn('[Cloudinary Delete Old PDF Note]:', err?.message));
+        finalPdfId = null;
+        finalFileName = null;
+        finalFileSize = 0;
+      }
       finalPdfUrl = directPdfUrl ? String(directPdfUrl).trim() : null;
     }
 

@@ -1,4 +1,4 @@
-export type ThemeSurface = 'pages' | 'navbar' | 'footer' | 'sidebar' | 'cards';
+export type ThemeSurface = 'pages' | 'navbar' | 'footer' | 'sidebar';
 
 export interface ThemeDesignTokens {
     primaryColor?: string;
@@ -31,7 +31,6 @@ export interface ThemeCardStyles {
     showImages?: boolean;
     showMeta?: boolean;
     customCss?: string;
-    cards?: ThemeCardRecord[];
 }
 
 export interface PuckDataShape {
@@ -63,22 +62,6 @@ export interface ThemePageRecord {
     meta_description?: string | null;
     is_homepage: boolean;
     is_published: boolean;
-    sort_order: number;
-    created_at?: string;
-    updated_at?: string;
-}
-
-export interface ThemeCardRecord {
-    id: number;
-    theme_id?: number;
-    creator_theme_id?: number;
-    source_theme_card_id?: number | null;
-    title: string;
-    card_key: string;
-    source_table: string;
-    description?: string | null;
-    puck_data: PuckDataShape;
-    is_active: boolean;
     sort_order: number;
     created_at?: string;
     updated_at?: string;
@@ -123,8 +106,6 @@ export interface ThemeRecord {
     config?: Record<string, any>;
     pages?: ThemePageRecord[];
     pages_count?: number;
-    cards?: ThemeCardRecord[];
-    cards_count?: number;
     images?: ThemeImageRecord[];
     created_at?: string;
     updated_at?: string;
@@ -157,8 +138,6 @@ export interface CreatorThemeRecord {
     is_default_theme?: boolean;
     pages?: ThemePageRecord[];
     pages_count?: number;
-    cards?: ThemeCardRecord[];
-    cards_count?: number;
     images?: ThemeImageRecord[];
     created_at?: string;
     updated_at?: string;

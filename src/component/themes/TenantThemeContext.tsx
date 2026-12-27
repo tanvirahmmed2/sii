@@ -5,7 +5,6 @@ import {
     CreatorThemeRecord,
     DEFAULT_CARD_STYLES,
     DEFAULT_DESIGN_TOKENS,
-    ThemeCardRecord,
     ThemeCardStyles,
     ThemeDesignTokens,
     ThemeImageRecord,
@@ -23,8 +22,6 @@ export interface TenantThemeContextValue {
     cardStyles: ThemeCardStyles;
     pages: ThemePageRecord[];
     findPageBySlug: (slug: string) => ThemePageRecord | null;
-    cards: ThemeCardRecord[];
-    findCardByKey: (cardKey: string) => ThemeCardRecord | null;
     images: ThemeImageRecord[];
     homepage: ThemePageRecord | null;
     refreshTheme: () => Promise<void>;
@@ -38,8 +35,6 @@ const DEFAULT_CONTEXT_VALUE: TenantThemeContextValue = {
     cardStyles: DEFAULT_CARD_STYLES,
     pages: [],
     findPageBySlug: () => null,
-    cards: [],
-    findCardByKey: () => null,
     images: [],
     homepage: null,
     refreshTheme: async () => {},
@@ -206,10 +201,6 @@ export function TenantThemeProvider({
         () => (Array.isArray(activeTheme?.pages) ? activeTheme!.pages : []),
         [activeTheme]
     );
-    const cards = useMemo<ThemeCardRecord[]>(
-        () => (Array.isArray(activeTheme?.cards) ? activeTheme!.cards : []),
-        [activeTheme]
-    );
     const images = useMemo<ThemeImageRecord[]>(
         () => (Array.isArray(activeTheme?.images) ? activeTheme!.images : []),
         [activeTheme]
@@ -230,15 +221,6 @@ export function TenantThemeProvider({
             return matched ? matched.page : null;
         },
         [pages]
-    );
-
-    const findCardByKey = useCallback(
-        (cardKey: string) => {
-            const key = String(cardKey || '').trim().toLowerCase();
-            if (!key) return null;
-            return cards.find((c) => c.card_key === key && c.is_active !== false) || null;
-        },
-        [cards]
     );
 
     const hasCustomTheme = Boolean(activeTheme && activeTheme.id);
@@ -318,14 +300,12 @@ export function TenantThemeProvider({
             cardStyles,
             pages,
             findPageBySlug,
-            cards,
-            findCardByKey,
             images,
             homepage,
             refreshTheme,
             previewDarkMode,
         }),
-        [activeTheme, hasCustomTheme, designTokens, cardStyles, pages, findPageBySlug, cards, findCardByKey, images, homepage, refreshTheme, previewDarkMode]
+        [activeTheme, hasCustomTheme, designTokens, cardStyles, pages, findPageBySlug, images, homepage, refreshTheme, previewDarkMode]
     );
 
     return (

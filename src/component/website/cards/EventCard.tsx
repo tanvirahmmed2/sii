@@ -8,20 +8,16 @@ import { FiCalendar, FiMapPin, FiClock, FiStar, FiUsers, FiArrowRight } from 're
 import { motion } from 'framer-motion';
 import { useTenantWebsite } from 'src/component/helper/WebsiteContext';
 import { useThemeCardStyle } from 'src/component/themes/TenantThemeContext';
-import { useStoredThemeCard } from 'src/component/themes/cardBridge';
 import useTranslation from 'next-translate/useTranslation';
 const EventCard = ({ event, href, className = '', onInterestChange }: any) => {
   const { t } = useTranslation('common');
     const { tenantUrl, getApiEndpoint } = useTenantWebsite();
     const themeCard = useThemeCardStyle();
-    const storedCard = useStoredThemeCard('event', event, href || (event ? `/events/${event.slug || event.id}` : undefined), className);
     const [isInterested, setIsInterested] = useState<any>(Boolean(event?.is_interested));
     const [interestedCount, setInterestedCount] = useState<any>(parseInt(event?.interested_count, 10) || 0);
     const [interestLoading, setInterestLoading] = useState<any>(false);
     if (!event)
         return null;
-    if (storedCard)
-        return <>{storedCard}</>;
     const { id, slug, title, description, event_date, location, image, is_applicable } = event;
     const parseDate = (d: any) => {
         if (!d)

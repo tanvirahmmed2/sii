@@ -5,17 +5,13 @@ import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { useTenantWebsite } from 'src/component/helper/WebsiteContext';
 import { useThemeCardStyle } from 'src/component/themes/TenantThemeContext';
-import { useStoredThemeCard } from 'src/component/themes/cardBridge';
 import useTranslation from 'next-translate/useTranslation';
 const NewsCard = ({ news, href, className = '' }: any) => {
   const { t } = useTranslation('common');
     const { tenantUrl } = useTenantWebsite();
     const themeCard = useThemeCardStyle();
-    const storedCard = useStoredThemeCard('news', news, href || (news ? `/news/${news.slug || news.id}` : undefined), className);
     if (!news)
         return null;
-    if (storedCard)
-        return <>{storedCard}</>;
     const { title, content, image, created_at, slug, id } = news;
     const newsDate = created_at ? new Date(created_at) : null;
     const cleanSnippet = content ? content.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim() : '';

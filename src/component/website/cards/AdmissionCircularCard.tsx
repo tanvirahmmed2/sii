@@ -4,17 +4,13 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { useTenantWebsite } from 'src/component/helper/WebsiteContext';
 import { useThemeCardStyle } from 'src/component/themes/TenantThemeContext';
-import { useStoredThemeCard } from 'src/component/themes/cardBridge';
 import useTranslation from 'next-translate/useTranslation';
 const AdmissionCircularCard = ({ circular }: any) => {
   const { t } = useTranslation('common');
     const { tenantUrl } = useTenantWebsite();
     const themeCard = useThemeCardStyle();
-    const storedCard = useStoredThemeCard('admission', circular, circular ? `/apply?admission_id=${circular.id}` : undefined);
     if (!circular)
         return null;
-    if (storedCard)
-        return <>{storedCard}</>;
     const { id, title, class_name, finish_date, min_age, max_age, fees, monthly_fee } = circular;
     const applyUrl = tenantUrl(`/apply?admission_id=${id}`);
     return (<motion.div whileHover={{ y: -5, transition: { duration: 0.2 } }} style={themeCard.cardStyle} className={`bg-surface border border-border rounded-2xl p-5 flex flex-col justify-between gap-4 hover:shadow-primary/5 hover:border-primary/40 transition-colors duration-200 h-full ${themeCard.cardClassName}${themeCard.paddingClassName}`}>

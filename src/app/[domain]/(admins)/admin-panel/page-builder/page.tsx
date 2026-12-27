@@ -21,7 +21,7 @@ import { TenantThemeProvider } from 'src/component/themes/TenantThemeContext';
 import { GrapesStudio } from 'src/lib/grapesjs/GrapesStudio';
 import Loader from 'src/component/common/Loader';
 
-type BuilderTab = 'pages' | 'styles' | 'navbar' | 'sidebar' | 'footer' | 'cards' | 'announcement_card';
+type BuilderTab = 'pages' | 'styles' | 'navbar' | 'sidebar' | 'footer' | 'announcement_card';
 
 export default function AdminPageBuilderPage() {
   const { t } = useTranslation('common');
@@ -56,7 +56,6 @@ export default function AdminPageBuilderPage() {
   const [navbarJson, setNavbarJson] = useState('{}');
   const [sidebarJson, setSidebarJson] = useState('{}');
   const [footerJson, setFooterJson] = useState('{}');
-  const [cardsJson, setCardsJson] = useState('{}');
   const [announcementCardJson, setAnnouncementCardJson] = useState('{}');
 
   const loadBuilderData = useCallback(async () => {
@@ -82,7 +81,6 @@ export default function AdminPageBuilderPage() {
       setNavbarJson(JSON.stringify(data.extracted_groups?.navbar || th?.navbar_data || {}, null, 2));
       setSidebarJson(JSON.stringify(data.extracted_groups?.sidebar || th?.sidebar_data || {}, null, 2));
       setFooterJson(JSON.stringify(data.extracted_groups?.footer || th?.footer_data || {}, null, 2));
-      setCardsJson(JSON.stringify(data.extracted_groups?.cards || th?.card_styles || {}, null, 2));
       setAnnouncementCardJson(JSON.stringify(data.extracted_groups?.announcement_card || th?.announcement_card || {}, null, 2));
     } catch {
       toast.error('Network error loading theme & page builder.');
@@ -200,8 +198,6 @@ export default function AdminPageBuilderPage() {
         payload.sidebar_data = JSON.parse(sidebarJson || '{}');
       } else if (group === 'footer') {
         payload.footer_data = JSON.parse(footerJson || '{}');
-      } else if (group === 'cards') {
-        payload.card_styles = JSON.parse(cardsJson || '{}');
       } else if (group === 'announcement_card') {
         payload.announcement_card = JSON.parse(announcementCardJson || '{}');
       }
@@ -245,7 +241,6 @@ export default function AdminPageBuilderPage() {
     { key: 'navbar', label: 'Navbar' },
     { key: 'sidebar', label: 'Sidebar' },
     { key: 'footer', label: 'Footer' },
-    { key: 'cards', label: 'Cards' },
     { key: 'announcement_card', label: 'Announcement Card' },
   ];
 
@@ -270,12 +265,6 @@ export default function AdminPageBuilderPage() {
       subtitle: 'Stored independently in website_theme_footers. Controls columns, social links, and footer variant.',
       value: footerJson,
       setter: setFooterJson,
-    },
-    cards: {
-      title: 'Website Card Styles',
-      subtitle: 'Stored independently in website_theme_cards.',
-      value: cardsJson,
-      setter: setCardsJson,
     },
     announcement_card: {
       title: 'Home Popup Announcement Card Style',
@@ -702,7 +691,7 @@ export default function AdminPageBuilderPage() {
                   <p className="text-[11px] text-fg-muted">{t(jsonEditorMap[activeTab].subtitle)}</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  {(activeTab === 'navbar' || activeTab === 'sidebar' || activeTab === 'footer' || activeTab === 'cards') && (
+                  {(activeTab === 'navbar' || activeTab === 'sidebar' || activeTab === 'footer') && (
                     <div className="inline-flex rounded border border-border p-0.5 bg-bg-subtle text-[11px]">
                       <button
                         type="button"
@@ -731,11 +720,11 @@ export default function AdminPageBuilderPage() {
                   </button>
                 </div>
               </div>
-              {editorMode === 'visual' && (activeTab === 'navbar' || activeTab === 'sidebar' || activeTab === 'footer' || activeTab === 'cards') ? (
+              {editorMode === 'visual' && (activeTab === 'navbar' || activeTab === 'sidebar' || activeTab === 'footer') ? (
                 <div className="border border-border rounded-lg overflow-hidden h-[560px]">
                   <GrapesStudio
                     key={`admin-group-${activeTab}`}
-                    preset={activeTab === 'cards' ? 'card' : 'theme'}
+                    preset="theme"
                     data={(() => {
                       try {
                         return JSON.parse(jsonEditorMap[activeTab].value || '{}');

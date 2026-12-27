@@ -11,7 +11,6 @@ import {
     DEFAULT_CARD_STYLES,
     DEFAULT_DESIGN_TOKENS,
     normalizePuckData,
-    ThemeCardRecord,
     ThemeCardStyles,
     ThemeDesignTokens,
     ThemeRecord,
@@ -19,10 +18,6 @@ import {
     CreatorThemeRecord,
     ThemeImageRecord,
 } from './types';
-import {
-    buildDefaultThemeCards,
-    getCardSchemaSpec,
-} from './cardSchemas';
 import {
     DEFAULT_STARTER_FOOTER_DATA,
     DEFAULT_STARTER_NAVBAR_DATA,
@@ -68,30 +63,16 @@ export function normalizeCardKey(text: string): string {
         .replace(/(^_+|_+$)/g, '') || `card_${Date.now()}`;
 }
 
-function hydrateCardList(rawCards: any): ThemeCardRecord[] {
-    if (!Array.isArray(rawCards)) return [];
-    return rawCards
-        .map((cd: any, idx: number) => ({
-            id: Number(cd.id || idx + 1),
-            theme_id: cd.theme_id ? Number(cd.theme_id) : undefined,
-            creator_theme_id: cd.creator_theme_id ? Number(cd.creator_theme_id) : undefined,
-            source_theme_card_id: cd.source_theme_card_id ? Number(cd.source_theme_card_id) : null,
-            title: String(cd.title || cd.card_key || `Card ${idx + 1}`),
-            card_key: normalizeCardKey(cd.card_key || cd.title),
-            source_table: String(cd.source_table || 'website_notices'),
-            description: cd.description ?? null,
-            puck_data: migrateLegacyZonesToSlots(cd.puck_data),
-            is_active: cd.is_active !== false,
-            sort_order: Number(cd.sort_order ?? idx),
-        }))
-        .sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
+function stripCustomCardsArray(rawCardStyles: any): Record<string, any> {
+    if (!rawCardStyles || typeof rawCardStyles !== 'object') return {};
+    const { cards: _ignored, ...rest } = rawCardStyles;
+    return rest;
 }
 
 function hydrateThemeRow(row: any): ThemeRecord {
-    const rawCardStyles = row.card_styles && typeof row.card_styles === 'object' ? row.card_styles : {};
+    const rawCardStyles = stripCustomCardsArray(row.card_styles);
     const coverImg = row.cover_image || row.image || null;
     const coverImgId = row.cover_image_id || row.image_id || null;
-    const cards = hydrateCardList(rawCardStyles.cards);
     return {
         ...row,
         id: Number(row.id),
@@ -108,17 +89,14 @@ function hydrateThemeRow(row: any): ThemeRecord {
         sidebar_data: migrateLegacyZonesToSlots(row.sidebar_data),
         card_styles: { ...DEFAULT_CARD_STYLES, ...rawCardStyles },
         announcement_card: row.announcement_card && typeof row.announcement_card === 'object' ? row.announcement_card : {},
-        cards,
-        cards_count: cards.length,
     };
 }
 
 function hydrateCreatorThemeRow(row: any): CreatorThemeRecord {
-    const rawCardStyles = row.card_styles && typeof row.card_styles === 'object' ? row.card_styles : {};
+    const rawCardStyles = stripCustomCardsArray(row.card_styles);
     const coverImg = row.cover_image || row.image || null;
     const coverImgId = row.cover_image_id || row.image_id || null;
     const srcThemeId = row.theme_id ? Number(row.theme_id) : (row.source_theme_id ? Number(row.source_theme_id) : null);
-    const cards = hydrateCardList(rawCardStyles.cards);
     return {
         ...row,
         id: Number(row.id),
@@ -137,8 +115,6 @@ function hydrateCreatorThemeRow(row: any): CreatorThemeRecord {
         sidebar_data: migrateLegacyZonesToSlots(row.sidebar_data),
         card_styles: { ...DEFAULT_CARD_STYLES, ...rawCardStyles },
         announcement_card: row.announcement_card && typeof row.announcement_card === 'object' ? row.announcement_card : {},
-        cards,
-        cards_count: cards.length,
     };
 }
 
@@ -148,7 +124,6 @@ async function clearWebsiteExtractedThemeTables(txQuery: any, websiteId: number)
         txQuery(`DELETE FROM website_theme_navbars WHERE website_id = $1`, [websiteId]),
         txQuery(`DELETE FROM website_theme_sidebars WHERE website_id = $1`, [websiteId]),
         txQuery(`DELETE FROM website_theme_footers WHERE website_id = $1`, [websiteId]),
-        txQuery(`DELETE FROM website_theme_cards WHERE website_id = $1`, [websiteId]),
         txQuery(`DELETE FROM website_theme_announcement_cards WHERE website_id = $1`, [websiteId]),
     ]);
 }
@@ -222,16 +197,6 @@ async function syncWebsiteExtractedThemeTables(
                footer_data = EXCLUDED.footer_data,
                updated_at = CURRENT_TIMESTAMP`,
             [websiteId, customThemeId, sourceThemeId, JSON.stringify(footerData || {})]
-        ),
-        txQuery(
-            `INSERT INTO website_theme_cards (website_id, custom_theme_id, source_theme_id, card_styles)
-             VALUES ($1, $2, $3, $4::jsonb)
-             ON CONFLICT (website_id) DO UPDATE SET
-               custom_theme_id = EXCLUDED.custom_theme_id,
-               source_theme_id = EXCLUDED.source_theme_id,
-               card_styles = EXCLUDED.card_styles,
-               updated_at = CURRENT_TIMESTAMP`,
-            [websiteId, customThemeId, sourceThemeId, JSON.stringify(cardStyles || {})]
         ),
         txQuery(
             `INSERT INTO website_theme_announcement_cards (website_id, custom_theme_id, source_theme_id, announcement_card)
@@ -369,23 +334,8 @@ export async function createDeveloperTheme(input: {
     const sourceTemplate = explicitBlueprint || defaultSourceTheme || fallbackBlueprint;
 
     const designTokens = useBlank ? DEFAULT_DESIGN_TOKENS : sourceTemplate.design_tokens;
-    const starterCards = useBlank
-        ? []
-        : (defaultSourceTheme?.cards && defaultSourceTheme.cards.length > 0
-            ? defaultSourceTheme.cards
-            : buildDefaultThemeCards());
     const cardStyles: ThemeCardStyles = {
-        ...(useBlank ? DEFAULT_CARD_STYLES : sourceTemplate.card_styles),
-        cards: starterCards.map((cd: any, i: number) => ({
-            id: i + 1,
-            title: cd.title,
-            card_key: normalizeCardKey(cd.card_key || cd.title),
-            source_table: cd.source_table || 'website_notices',
-            description: cd.description ?? null,
-            puck_data: migrateLegacyZonesToSlots(cd.puck_data),
-            is_active: cd.is_active !== false,
-            sort_order: cd.sort_order ?? i,
-        })),
+        ...(useBlank ? DEFAULT_CARD_STYLES : stripCustomCardsArray(sourceTemplate.card_styles)),
     };
     const navbarData = useBlank ? DEFAULT_STARTER_NAVBAR_DATA : sourceTemplate.navbar_data;
     const footerData = useBlank ? DEFAULT_STARTER_FOOTER_DATA : sourceTemplate.footer_data;
@@ -535,8 +485,7 @@ export async function updateDeveloperTheme(
     if (updates.footer_data !== undefined) pushField('footer_data', sanitizePuckDataUrls(migrateLegacyZonesToSlots(updates.footer_data)), true);
     if (updates.sidebar_data !== undefined) pushField('sidebar_data', sanitizePuckDataUrls(migrateLegacyZonesToSlots(updates.sidebar_data)), true);
     if (updates.card_styles !== undefined) {
-        const mergedCards = updates.card_styles.cards !== undefined ? updates.card_styles.cards : prevCardStyles.cards;
-        pushField('card_styles', sanitizePuckDataUrls({ ...updates.card_styles, ...(mergedCards ? { cards: mergedCards } : {}) }), true);
+        pushField('card_styles', sanitizePuckDataUrls(stripCustomCardsArray(updates.card_styles)), true);
     }
     if (updates.announcement_card !== undefined) {
         pushField('announcement_card', sanitizePuckDataUrls(updates.announcement_card), true);
@@ -861,21 +810,7 @@ export async function extractDeveloperThemeForCreator(params: {
 
         const coverImg = source.cover_image || source.image || null;
         const coverImgId = source.cover_image_id || source.image_id || null;
-        const mergedCards = source.cards && source.cards.length > 0 ? source.cards : buildDefaultThemeCards();
-        const cardStyles = sanitizePuckDataUrls({
-            ...(source.card_styles || DEFAULT_CARD_STYLES),
-            cards: mergedCards.map((sc: any, idx: number) => ({
-                id: idx + 1,
-                source_theme_card_id: sc.id || null,
-                title: sc.title,
-                card_key: normalizeCardKey(sc.card_key || sc.title),
-                source_table: sc.source_table || 'website_notices',
-                description: sc.description ?? null,
-                puck_data: normalizePuckData(sc.puck_data),
-                is_active: sc.is_active !== false,
-                sort_order: sc.sort_order ?? idx,
-            })),
-        });
+        const cardStyles = sanitizePuckDataUrls(stripCustomCardsArray(source.card_styles || DEFAULT_CARD_STYLES));
         const designTokensPayload = sanitizePuckDataUrls(source.design_tokens || DEFAULT_DESIGN_TOKENS);
         const navbarPayload = sanitizePuckDataUrls(normalizePuckData(source.navbar_data));
         const footerPayload = sanitizePuckDataUrls(normalizePuckData(source.footer_data));
@@ -1275,9 +1210,7 @@ export async function updateCreatorTheme(
     if (updates.footer_data !== undefined) pushField('footer_data', sanitizePuckDataUrls(normalizePuckData(updates.footer_data)), true);
     if (updates.sidebar_data !== undefined) pushField('sidebar_data', sanitizePuckDataUrls(normalizePuckData(updates.sidebar_data)), true);
     if (updates.card_styles !== undefined) {
-        const prevCards = existing.card_styles?.cards;
-        const nextCards = updates.card_styles.cards !== undefined ? updates.card_styles.cards : prevCards;
-        pushField('card_styles', sanitizePuckDataUrls({ ...updates.card_styles, ...(nextCards ? { cards: nextCards } : {}) }), true);
+        pushField('card_styles', sanitizePuckDataUrls(stripCustomCardsArray(updates.card_styles)), true);
     }
     if (updates.announcement_card !== undefined) {
         pushField('announcement_card', sanitizePuckDataUrls(updates.announcement_card), true);
@@ -1660,199 +1593,6 @@ export async function deleteCreatorTheme(customThemeId: number, creatorId: numbe
     return res.rows.length > 0;
 }
 
-// ---------------------------------------------------------------------------
-// THEME CARD TEMPLATES (Stored inside card_styles.cards JSONB)
-// ---------------------------------------------------------------------------
-
-function upsertCardInList(currentCards: ThemeCardRecord[], card: any): { nextCards: ThemeCardRecord[]; saved: ThemeCardRecord } {
-    const cleanKey = normalizeCardKey(card.card_key || card.title);
-    const schema = getCardSchemaSpec(cleanKey);
-    const puckData = sanitizePuckDataUrls(migrateLegacyZonesToSlots(card.puck_data));
-    const sourceTable = (card.source_table || schema?.sourceTable || 'website_notices').trim();
-
-    let nextCards = [...currentCards];
-    let saved: ThemeCardRecord;
-
-    const existingIdx = card.id
-        ? nextCards.findIndex((c) => Number(c.id) === Number(card.id))
-        : nextCards.findIndex((c) => normalizeCardKey(c.card_key) === cleanKey);
-
-    if (existingIdx >= 0) {
-        const prev = nextCards[existingIdx];
-        saved = {
-            ...prev,
-            title: String(card.title || prev.title).trim(),
-            card_key: cleanKey,
-            source_table: sourceTable,
-            description: card.description !== undefined ? card.description : prev.description,
-            puck_data: puckData,
-            is_active: card.is_active !== undefined ? Boolean(card.is_active) : prev.is_active,
-            sort_order: card.sort_order !== undefined ? Number(card.sort_order) : prev.sort_order,
-        };
-        nextCards[existingIdx] = saved;
-    } else {
-        const nextId = nextCards.reduce((m, c) => Math.max(m, Number(c.id || 0)), 0) + 1;
-        saved = {
-            id: nextId,
-            title: String(card.title).trim(),
-            card_key: cleanKey,
-            source_table: sourceTable,
-            description: card.description ?? null,
-            puck_data: puckData,
-            is_active: card.is_active !== false,
-            sort_order: Number(card.sort_order ?? nextCards.length),
-        };
-        nextCards.push(saved);
-    }
-
-    return { nextCards: hydrateCardList(nextCards), saved };
-}
-
-export async function upsertDeveloperThemeCard(
-    themeId: number,
-    card: {
-        id?: number;
-        title: string;
-        card_key?: string;
-        source_table?: string;
-        description?: string | null;
-        puck_data?: any;
-        is_active?: boolean;
-        sort_order?: number;
-    }
-): Promise<ThemeCardRecord> {
-    const theme = await getDeveloperThemeWithPages(themeId);
-    if (!theme) throw new Error('Theme not found');
-    const { nextCards, saved } = upsertCardInList(theme.cards || [], card);
-    await queryDb(
-        `UPDATE website_themes
-         SET card_styles = $1::jsonb, updated_at = CURRENT_TIMESTAMP
-         WHERE id = $2`,
-        [JSON.stringify({ ...(theme.card_styles || DEFAULT_CARD_STYLES), cards: nextCards }), themeId]
-    );
-    await invalidateWebsiteCache().catch(() => {});
-    await invalidatePublicThemesShowcaseCache().catch(() => {});
-    return saved;
-}
-
-export async function deleteDeveloperThemeCard(themeId: number, cardId: number): Promise<boolean> {
-    const theme = await getDeveloperThemeWithPages(themeId);
-    if (!theme) return false;
-    const prevCards = theme.cards || [];
-    const nextCards = prevCards.filter((c) => Number(c.id) !== Number(cardId));
-    if (nextCards.length === prevCards.length) return false;
-    await queryDb(
-        `UPDATE website_themes
-         SET card_styles = $1::jsonb, updated_at = CURRENT_TIMESTAMP
-         WHERE id = $2`,
-        [JSON.stringify({ ...(theme.card_styles || DEFAULT_CARD_STYLES), cards: nextCards }), themeId]
-    );
-    await invalidateWebsiteCache().catch(() => {});
-    await invalidatePublicThemesShowcaseCache().catch(() => {});
-    return true;
-}
-
-export async function seedMissingDeveloperThemeCards(themeId: number): Promise<number> {
-    const theme = await getDeveloperThemeWithPages(themeId);
-    if (!theme) return 0;
-    const defaults = buildDefaultThemeCards();
-    let cards = [...(theme.cards || [])];
-    const existingKeys = new Set(cards.map((c) => normalizeCardKey(c.card_key)));
-    let added = 0;
-    for (const cd of defaults) {
-        const k = normalizeCardKey(cd.card_key);
-        if (!existingKeys.has(k)) {
-            const res = upsertCardInList(cards, cd);
-            cards = res.nextCards;
-            existingKeys.add(k);
-            added++;
-        }
-    }
-    if (added > 0) {
-        await queryDb(
-            `UPDATE website_themes SET card_styles = $1::jsonb, updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
-            [JSON.stringify({ ...(theme.card_styles || DEFAULT_CARD_STYLES), cards }), themeId]
-        );
-    }
-    return added;
-}
-
-export async function upsertCreatorThemeCard(
-    customThemeId: number,
-    creatorId: number,
-    card: {
-        id?: number;
-        title: string;
-        card_key?: string;
-        source_table?: string;
-        description?: string | null;
-        puck_data?: any;
-        is_active?: boolean;
-        sort_order?: number;
-    }
-): Promise<ThemeCardRecord> {
-    const existing = await getCreatorThemeWithPages(customThemeId, creatorId);
-    if (!existing) throw new Error('Custom theme not found or unauthorized');
-    const { nextCards, saved } = upsertCardInList(existing.cards || [], card);
-    await queryDb(
-        `UPDATE custom_themes
-         SET card_styles = $1::jsonb, updated_at = CURRENT_TIMESTAMP
-         WHERE id = $2 AND creator_id = $3`,
-        [JSON.stringify({ ...(existing.card_styles || DEFAULT_CARD_STYLES), cards: nextCards }), customThemeId, creatorId]
-    );
-    if (existing.is_active && existing.website_id) {
-        await invalidateWebsiteCache(existing.website_id);
-        await invalidateWebsiteThemeAndPagesCache(existing.website_id);
-    }
-    return saved;
-}
-
-export async function deleteCreatorThemeCard(customThemeId: number, creatorId: number, cardId: number): Promise<boolean> {
-    const existing = await getCreatorThemeWithPages(customThemeId, creatorId);
-    if (!existing) return false;
-    const prevCards = existing.cards || [];
-    const nextCards = prevCards.filter((c) => Number(c.id) !== Number(cardId));
-    if (nextCards.length === prevCards.length) return false;
-    await queryDb(
-        `UPDATE custom_themes
-         SET card_styles = $1::jsonb, updated_at = CURRENT_TIMESTAMP
-         WHERE id = $2 AND creator_id = $3`,
-        [JSON.stringify({ ...(existing.card_styles || DEFAULT_CARD_STYLES), cards: nextCards }), customThemeId, creatorId]
-    );
-    if (existing.is_active && existing.website_id) {
-        await invalidateWebsiteCache(existing.website_id);
-    }
-    return true;
-}
-
-export async function seedMissingCreatorThemeCards(customThemeId: number, creatorId: number): Promise<number> {
-    const existing = await getCreatorThemeWithPages(customThemeId, creatorId);
-    if (!existing) throw new Error('Custom theme not found or unauthorized');
-    const defaults = buildDefaultThemeCards();
-    let cards = [...(existing.cards || [])];
-    const existingKeys = new Set(cards.map((c) => normalizeCardKey(c.card_key)));
-    let added = 0;
-    for (const cd of defaults) {
-        const k = normalizeCardKey(cd.card_key);
-        if (!existingKeys.has(k)) {
-            const res = upsertCardInList(cards, cd);
-            cards = res.nextCards;
-            existingKeys.add(k);
-            added++;
-        }
-    }
-    if (added > 0) {
-        await queryDb(
-            `UPDATE custom_themes SET card_styles = $1::jsonb, updated_at = CURRENT_TIMESTAMP WHERE id = $2 AND creator_id = $3`,
-            [JSON.stringify({ ...(existing.card_styles || DEFAULT_CARD_STYLES), cards }), customThemeId, creatorId]
-        );
-        if (existing.is_active && existing.website_id) {
-            await invalidateWebsiteCache(existing.website_id);
-        }
-    }
-    return added;
-}
-
 export interface PublicShowcaseThemeSummary {
     id: number;
     name: string;
@@ -1888,7 +1628,7 @@ function toPublicSanitizedTokens(rawTokens: any): ThemeDesignTokens {
 }
 
 function toPublicSanitizedCardStyles(rawCardStyles: any): ThemeCardStyles {
-    const sanitized = sanitizePuckDataUrls(rawCardStyles || DEFAULT_CARD_STYLES);
+    const sanitized = sanitizePuckDataUrls(stripCustomCardsArray(rawCardStyles || DEFAULT_CARD_STYLES));
     return {
         ...DEFAULT_CARD_STYLES,
         ...sanitized,
@@ -2098,7 +1838,7 @@ export async function getActiveTenantFrontendTheme(websiteId: number): Promise<C
             return getDefaultDeveloperThemeForWebsite(websiteId, wRow?.theme_id || null);
         }
 
-        const [pagesRes, themeImages, stylesRes, navRes, sideRes, footRes, cardsRes, annCardRes] = await Promise.all([
+        const [pagesRes, themeImages, stylesRes, navRes, sideRes, footRes, annCardRes] = await Promise.all([
             queryDb(
                 `SELECT * FROM custom_pages WHERE custom_theme_id = $1 AND is_published = TRUE ORDER BY is_homepage DESC, sort_order ASC, id ASC`,
                 [row.id]
@@ -2108,7 +1848,6 @@ export async function getActiveTenantFrontendTheme(websiteId: number): Promise<C
             queryDb(`SELECT navbar_data FROM website_theme_navbars WHERE website_id = $1 LIMIT 1`, [websiteId]).catch(() => ({ rows: [] as any[] })),
             queryDb(`SELECT sidebar_data FROM website_theme_sidebars WHERE website_id = $1 LIMIT 1`, [websiteId]).catch(() => ({ rows: [] as any[] })),
             queryDb(`SELECT footer_data FROM website_theme_footers WHERE website_id = $1 LIMIT 1`, [websiteId]).catch(() => ({ rows: [] as any[] })),
-            queryDb(`SELECT card_styles FROM website_theme_cards WHERE website_id = $1 LIMIT 1`, [websiteId]).catch(() => ({ rows: [] as any[] })),
             queryDb(`SELECT announcement_card FROM website_theme_announcement_cards WHERE website_id = $1 LIMIT 1`, [websiteId]).catch(() => ({ rows: [] as any[] })),
         ]);
         const mergedRow = {
@@ -2118,7 +1857,6 @@ export async function getActiveTenantFrontendTheme(websiteId: number): Promise<C
             navbar_data: navRes.rows[0]?.navbar_data ?? row.navbar_data,
             sidebar_data: sideRes.rows[0]?.sidebar_data ?? row.sidebar_data,
             footer_data: footRes.rows[0]?.footer_data ?? row.footer_data,
-            card_styles: cardsRes.rows[0]?.card_styles ?? row.card_styles,
             announcement_card: annCardRes.rows[0]?.announcement_card ?? row.announcement_card,
         };
         const theme = hydrateCreatorThemeRow(mergedRow);

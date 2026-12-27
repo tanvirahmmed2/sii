@@ -56,13 +56,12 @@ export async function GET(request: any, context: any) {
         if (auth.error)
             return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
         const websiteId = auth.website.id;
-        const [activeThemeRes, stylesRes, navRes, sideRes, footRes, cardsRes, annRes, mediaRes] = await Promise.all([
+        const [activeThemeRes, stylesRes, navRes, sideRes, footRes, annRes, mediaRes] = await Promise.all([
             queryDb(`SELECT * FROM custom_themes WHERE website_id = $1 AND is_active = TRUE ORDER BY id DESC LIMIT 1`, [websiteId]),
             queryDb(`SELECT design_tokens, custom_css FROM website_theme_styles WHERE website_id = $1 LIMIT 1`, [websiteId]).catch(() => ({ rows: [] })),
             queryDb(`SELECT navbar_data FROM website_theme_navbars WHERE website_id = $1 LIMIT 1`, [websiteId]).catch(() => ({ rows: [] })),
             queryDb(`SELECT sidebar_data FROM website_theme_sidebars WHERE website_id = $1 LIMIT 1`, [websiteId]).catch(() => ({ rows: [] })),
             queryDb(`SELECT footer_data FROM website_theme_footers WHERE website_id = $1 LIMIT 1`, [websiteId]).catch(() => ({ rows: [] })),
-            queryDb(`SELECT card_styles FROM website_theme_cards WHERE website_id = $1 LIMIT 1`, [websiteId]).catch(() => ({ rows: [] })),
             queryDb(`SELECT announcement_card FROM website_theme_announcement_cards WHERE website_id = $1 LIMIT 1`, [websiteId]).catch(() => ({ rows: [] })),
             queryDb(`SELECT * FROM website_media_files WHERE website_id = $1 ORDER BY created_at DESC LIMIT 50`, [websiteId]),
         ]);
@@ -74,7 +73,6 @@ export async function GET(request: any, context: any) {
                 navbar_data: navRes.rows[0]?.navbar_data ?? activeThemeRes.rows[0].navbar_data,
                 sidebar_data: sideRes.rows[0]?.sidebar_data ?? activeThemeRes.rows[0].sidebar_data,
                 footer_data: footRes.rows[0]?.footer_data ?? activeThemeRes.rows[0].footer_data,
-                card_styles: cardsRes.rows[0]?.card_styles ?? activeThemeRes.rows[0].card_styles,
                 announcement_card: annRes.rows[0]?.announcement_card ?? activeThemeRes.rows[0].announcement_card,
             }
             : null;
@@ -91,7 +89,6 @@ export async function GET(request: any, context: any) {
                     navbar: activeTheme.navbar_data,
                     sidebar: activeTheme.sidebar_data,
                     footer: activeTheme.footer_data,
-                    cards: activeTheme.card_styles,
                     announcement_card: activeTheme.announcement_card,
                 }
                 : null,
@@ -235,14 +232,6 @@ export async function POST(request: any, context: any) {
                      VALUES ($1, $2, $3, $4::jsonb)
                      ON CONFLICT (website_id) DO UPDATE SET footer_data = EXCLUDED.footer_data, updated_at = CURRENT_TIMESTAMP`,
                     [websiteId, ctId, srcId, JSON.stringify(footer_data)]
-                );
-            }
-            if (card_styles) {
-                await queryDb(
-                    `INSERT INTO website_theme_cards (website_id, custom_theme_id, source_theme_id, card_styles)
-                     VALUES ($1, $2, $3, $4::jsonb)
-                     ON CONFLICT (website_id) DO UPDATE SET card_styles = EXCLUDED.card_styles, updated_at = CURRENT_TIMESTAMP`,
-                    [websiteId, ctId, srcId, JSON.stringify(card_styles)]
                 );
             }
             if (announcement_card) {

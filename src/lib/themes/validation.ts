@@ -133,24 +133,6 @@ export const ThemePageSaveSchema = z
   })
   .passthrough();
 
-export const ThemeCardSaveSchema = z
-  .object({
-    id: z.coerce.number().int().positive().optional(),
-    title: z.string().trim().min(1, 'title is required').max(160),
-    card_key: z
-      .string()
-      .trim()
-      .max(120)
-      .regex(/^[a-z0-9_-]*$/i, 'Invalid card_key')
-      .optional(),
-    source_table: z.string().trim().max(120).optional(),
-    description: z.string().trim().max(1000).optional().nullable(),
-    puck_data: z.union([PuckDataSchema, z.string()]).optional(),
-    is_active: z.boolean().optional(),
-    sort_order: z.coerce.number().int().min(0).max(9999).optional(),
-  })
-  .passthrough();
-
 export const ThemeUpdateSchema = z
   .object({
     name: z.string().trim().min(1).max(160).optional(),

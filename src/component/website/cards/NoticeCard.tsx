@@ -5,7 +5,6 @@ import { motion } from 'framer-motion';
 import { FiEye, FiDownload, FiCalendar, FiFileText, FiPaperclip } from 'react-icons/fi';
 import { TenantWebsiteContext } from 'src/component/helper/WebsiteContext';
 import { useThemeCardStyle } from 'src/component/themes/TenantThemeContext';
-import { useStoredThemeCard } from 'src/component/themes/cardBridge';
 import { getDriveDetails, triggerDriveDownload } from 'src/lib/utils/drive';
 import useTranslation from 'next-translate/useTranslation';
 const formatBytes = (bytes: any) => {
@@ -20,11 +19,8 @@ const NoticeCard = ({ notice, className = '' }: any) => {
   const { t } = useTranslation('common');
     const { tenantUrl, getApiEndpoint } = useContext<any>(TenantWebsiteContext) || {};
     const themeCard = useThemeCardStyle();
-    const storedCard = useStoredThemeCard('notice', notice, notice ? `/notices/${notice.slug || notice.id}` : undefined, className);
     if (!notice)
         return null;
-    if (storedCard)
-        return <>{storedCard}</>;
     const { id, title, slug, pdf_url, file_size, drive_url, link, description, is_pinned, created_at, published_date, expiry_date, target_audience, } = notice;
     const effectivePdfUrl = pdf_url || '';
     const effectiveDriveUrl = drive_url || link || '';
@@ -103,7 +99,7 @@ const NoticeCard = ({ notice, className = '' }: any) => {
           <span>{t("View")}</span>
         </Link>
 
-        {hasFile ? (<a href={downloadUrl} download={notice.file_name || `${effectiveSlug}.pdf`} target="_blank" rel="noopener noreferrer" onClick={handleDownloadClick} className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-primary hover:bg-primary-dark text-light transition-all duration-200 hover:shadow-primary/20 shrink-0 cursor-pointer" title={isCloudinaryPdf ? 'Download Cloudinary PDF document' : 'Download document'}>
+        {hasFile ? (<a href={downloadUrl} download={notice.file_name || `${effectiveSlug}.pdf`} rel="noopener noreferrer" onClick={handleDownloadClick} className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-primary hover:bg-primary-dark text-light transition-all duration-200 hover:shadow-primary/20 shrink-0 cursor-pointer" title={isCloudinaryPdf ? 'Download Cloudinary PDF document' : 'Download document'}>
             <FiDownload className="w-3.5 h-3.5"/>
             <span>{t("Download")}</span>
           </a>) : (<button type="button" disabled className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-surface-muted bg-surface-hover text-fg-subtle cursor-not-allowed opacity-60" title={t("Text only — no document attached")}>

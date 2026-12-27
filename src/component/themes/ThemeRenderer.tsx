@@ -4,5 +4,4 @@ export {
   ThemedNavbarRenderer,
   ThemedFooterRenderer,
   ThemedSidebarRenderer,
-  ThemedCardRenderer,
 } from './GrapesPageRenderer';

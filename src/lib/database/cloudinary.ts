@@ -32,9 +32,9 @@ export const uploadImage = async (fileInput: any, folder: string = 'school', opt
       originalName.toLowerCase().endsWith('.pdf') ||
       (typeof fileToUpload === 'string' && fileToUpload.startsWith('data:application/pdf'));
 
-    const uploadOptions = {
+    const uploadOptions: Record<string, any> = {
       folder: folder,
-      resource_type: options.resource_type || (isPdf ? 'auto' : 'auto'),
+      resource_type: options.resource_type || (isPdf ? 'raw' : 'auto'),
       ...options,
     };
 
@@ -76,12 +76,94 @@ export const deleteImage = async (publicId: string, options: Record<string, any>
   }
 };
 
+export const PDF_MAX_BYTES = 25 * 1024 * 1024;
+
+export async function validatePdfInput(
+  fileInput: any,
+  maxBytes: number = PDF_MAX_BYTES
+): Promise<{ valid: boolean; error?: string; buffer?: Buffer; fileName?: string; size?: number }> {
+  if (!fileInput) {
+    return { valid: false, error: 'PDF file is required.' };
+  }
+  const hasPdfMagic = (buf: Buffer) => buf.byteLength >= 5 && buf.subarray(0, 5).toString('ascii') === '%PDF-';
+
+  if (Buffer.isBuffer(fileInput)) {
+    if (fileInput.byteLength === 0) return { valid: false, error: 'PDF file is empty.' };
+    if (fileInput.byteLength > maxBytes) {
+      return { valid: false, error: `PDF file size must not exceed ${Math.round(maxBytes / (1024 * 1024))}MB.` };
+    }
+    if (!hasPdfMagic(fileInput)) return { valid: false, error: 'Invalid PDF file signature.' };
+    return { valid: true, buffer: fileInput, fileName: 'document.pdf', size: fileInput.byteLength };
+  }
+
+  if (typeof fileInput === 'object' && typeof fileInput.arrayBuffer === 'function') {
+    const size = Number(fileInput.size || 0);
+    if (size <= 0) return { valid: false, error: 'PDF file is empty.' };
+    if (size > maxBytes) {
+      return { valid: false, error: `PDF file size must not exceed ${Math.round(maxBytes / (1024 * 1024))}MB.` };
+    }
+    const rawType = String(fileInput.type || '').toLowerCase().trim();
+    const rawName = String(fileInput.name || '').trim();
+    if (rawType && rawType !== 'application/pdf' && rawType !== 'application/octet-stream' && !rawName.toLowerCase().endsWith('.pdf')) {
+      return { valid: false, error: 'Only valid PDF documents (.pdf) are allowed.' };
+    }
+    const buffer = Buffer.from(await fileInput.arrayBuffer());
+    if (!hasPdfMagic(buffer)) {
+      return { valid: false, error: 'Uploaded file is not a valid PDF document.' };
+    }
+    const baseName = rawName.replace(/[^a-zA-Z0-9._-]/g, '_') || 'document.pdf';
+    const safeName = baseName.toLowerCase().endsWith('.pdf') ? baseName : `${baseName}.pdf`;
+    return { valid: true, buffer, fileName: safeName, size: buffer.byteLength };
+  }
+
+  return { valid: false, error: 'Unsupported PDF upload payload.' };
+}
+
 export const uploadFile = uploadImage;
 export const deleteFile = deleteImage;
-export const uploadPdf = (fileInput: any, folder: string = 'school/notices', options: Record<string, any> = {}) =>
-  uploadImage(fileInput, folder, { resource_type: 'auto', ...options });
-export const deletePdf = (publicId: string) =>
-  deleteImage(publicId, { resource_type: 'image' });
+export const uploadPdf = async (
+  fileInput: any,
+  folder: string = 'school/notices',
+  options: Record<string, any> = {}
+) => {
+  const check = await validatePdfInput(fileInput);
+  if (!check.valid || !check.buffer) {
+    const err: any = new Error(check.error || 'Invalid PDF file.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const stem = String(check.fileName || 'document.pdf')
+    .replace(/\.pdf$/i, '')
+    .replace(/[^a-zA-Z0-9_-]/g, '_')
+    .slice(0, 60) || 'document';
+  const publicId = options.public_id || `${stem}_${Date.now()}.pdf`;
+  const dataUri = `data:application/pdf;base64,${check.buffer.toString('base64')}`;
+  const res = await cloudinary.uploader.upload(dataUri, {
+    folder,
+    resource_type: 'raw',
+    public_id: publicId,
+    overwrite: false,
+    ...options,
+  });
+  return {
+    url: res.secure_url || res.url,
+    publicId: res.public_id,
+    id: res.public_id,
+    secure_url: res.secure_url || res.url,
+    format: 'pdf',
+    bytes: res.bytes || check.size || 0,
+    resource_type: res.resource_type || 'raw',
+    original_filename: check.fileName || 'document.pdf',
+  };
+};
+export const deletePdf = async (publicId: string) => {
+  if (!publicId) return null;
+  let res = await cloudinary.uploader.destroy(publicId, { resource_type: 'raw' });
+  if (res?.result === 'not found') {
+    res = await cloudinary.uploader.destroy(publicId, { resource_type: 'image' });
+  }
+  return res;
+};
 
 export default cloudinary;
 
@@ -244,17 +326,20 @@ export function buildSignedCloudinaryDownloadUrl(
   const cleanId = String(publicId || '').trim();
   if (!cleanId) return null;
   const resourceType = options.resourceType || 'image';
-  const flags = options.attachmentName
-    ? `attachment:${String(options.attachmentName).replace(/[^a-zA-Z0-9._-]/g, '_')}`
-    : 'attachment';
+  const flags =
+    resourceType === 'raw'
+      ? undefined
+      : options.attachmentName
+      ? `attachment:${String(options.attachmentName).replace(/[^a-zA-Z0-9._-]/g, '_')}`
+      : 'attachment';
   try {
     return cloudinary.url(cleanId, {
       resource_type: resourceType,
       type: 'upload',
       secure: true,
       sign_url: true,
-      flags,
-      ...(options.format ? { format: options.format } : {}),
+      ...(flags ? { flags } : {}),
+      ...(options.format && resourceType !== 'raw' ? { format: options.format } : {}),
     });
   } catch {
     return null;

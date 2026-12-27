@@ -26,17 +26,14 @@ import {
     DEFAULT_CARD_STYLES,
     DEFAULT_DESIGN_TOKENS,
     normalizePuckData,
-    ThemeCardRecord,
     ThemeCardStyles,
     ThemeDesignTokens,
     ThemeImageRecord,
     ThemePageRecord,
     ThemeSurface,
 } from 'src/lib/themes/types';
-import { buildDefaultCardPuckData, getCardSchemaSpec, WEBSITE_CARD_SCHEMAS } from 'src/lib/themes/cardSchemas';
 import { THEME_STARTER_BLUEPRINTS } from 'src/lib/themes/presets';
 import { TenantThemeContext, TenantThemeContextValue } from './TenantThemeContext';
-import { CardRecordContext } from './CardRecordContext';
 import { TenantWebsiteContext } from 'src/component/helper/WebsiteContext';
 import { GrapesStudio } from 'src/lib/grapesjs/GrapesStudio';
 import { sanitizeCustomCss, sanitizeSafeUrl } from 'src/lib/themes/validation';
@@ -57,7 +54,6 @@ const SURFACE_TABS: Array<{ id: ThemeSurface; label: string; icon: any }> = [
     { id: 'navbar', label: 'Navbar', icon: FiNavigation },
     { id: 'footer', label: 'Footer', icon: FiGrid },
     { id: 'sidebar', label: 'Sidebar', icon: FiSidebar },
-    { id: 'cards', label: 'Cards & Tokens', icon: FiSliders },
 ];
 
 export default function GrapesThemeStudio({
@@ -73,7 +69,6 @@ export default function GrapesThemeStudio({
         [mode, themeId]
     );
     const pagesApi = `${apiBase}/pages`;
-    const cardsApi = `${apiBase}/cards`;
     const imagesApi = mode === 'developer' ? `/api/developer/themes/${themeId}/images` : '';
 
     const [loading, setLoading] = useState(true);
@@ -94,8 +89,6 @@ export default function GrapesThemeStudio({
 
     const [pages, setPages] = useState<ThemePageRecord[]>([]);
     const [selectedPageId, setSelectedPageId] = useState<number | null>(null);
-    const [cards, setCards] = useState<ThemeCardRecord[]>([]);
-    const [selectedCardId, setSelectedCardId] = useState<number | null>(null);
     const [activeSurface, setActiveSurface] = useState<ThemeSurface>('pages');
     const [previewDarkMode, setPreviewDarkMode] = useState(false);
     const [canvasRevision, setCanvasRevision] = useState(0);
@@ -111,11 +104,6 @@ export default function GrapesThemeStudio({
     const [newPageTitle, setNewPageTitle] = useState('');
     const [newPageSlug, setNewPageSlug] = useState('');
 
-    const [showNewCardBar, setShowNewCardBar] = useState(false);
-    const [newCardTitle, setNewCardTitle] = useState('');
-    const [newCardKey, setNewCardKey] = useState('notice');
-    const [newCardTable, setNewCardTable] = useState('website_notices');
-
     const [showTokensBar, setShowTokensBar] = useState(false);
     const [showImagesBar, setShowImagesBar] = useState(false);
     const [imagesFilterMode, setImagesFilterMode] = useState<'all' | 'unused'>('all');
@@ -129,10 +117,6 @@ export default function GrapesThemeStudio({
     const activePage = useMemo(
         () => pages.find((p) => Number(p.id) === Number(selectedPageId)) || pages[0] || null,
         [pages, selectedPageId]
-    );
-    const activeCard = useMemo(
-        () => cards.find((c) => Number(c.id) === Number(selectedCardId)) || cards[0] || null,
-        [cards, selectedCardId]
     );
 
     const loadTheme = useCallback(async () => {
@@ -160,11 +144,6 @@ export default function GrapesThemeStudio({
                 prev && loadedPages.some((p) => Number(p.id) === Number(prev))
                     ? prev
                     : (loadedPages.find((p) => p.is_homepage)?.id ?? loadedPages[0]?.id ?? null)
-            );
-            const loadedCards: ThemeCardRecord[] = Array.isArray(th.cards) ? th.cards : [];
-            setCards(loadedCards);
-            setSelectedCardId((prev) =>
-                prev && loadedCards.some((c) => Number(c.id) === Number(prev)) ? prev : (loadedCards[0]?.id ?? null)
             );
             setThemeImages(Array.isArray(th.images) ? th.images : []);
             if (Array.isArray(json.websites)) {
@@ -249,26 +228,6 @@ export default function GrapesThemeStudio({
                     setPages((prev) => prev.map((p) => (Number(p.id) === Number(json.page.id) ? json.page : p)));
                 }
                 flash(`Saved page "${activePage.title}"`);
-            } else if (activeSurface === 'cards' && activeCard) {
-                const res = await fetch(cardsApi, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        id: activeCard.id,
-                        title: activeCard.title,
-                        card_key: activeCard.card_key,
-                        source_table: activeCard.source_table,
-                        is_active: activeCard.is_active,
-                        sort_order: activeCard.sort_order,
-                        puck_data: payloadData ?? activeCard.puck_data,
-                    }),
-                });
-                const json = await res.json();
-                if (!res.ok || !json?.success) throw new Error(json?.error || 'Failed to save card');
-                if (json.card) {
-                    setCards((prev) => prev.map((c) => (Number(c.id) === Number(json.card.id) ? json.card : c)));
-                }
-                flash(`Saved card "${activeCard.title}"`);
             } else {
                 const patchBody: Record<string, any> = {
                     design_tokens: {
@@ -416,37 +375,6 @@ export default function GrapesThemeStudio({
         flash(`Applied blueprint "${bp.label || blueprintKey}" — click Save to persist`);
     };
 
-    const handleCreateCard = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!canEdit || !newCardTitle.trim()) return;
-        try {
-            const res = await fetch(cardsApi, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    title: newCardTitle.trim(),
-                    card_key: newCardKey.trim(),
-                    source_table: newCardTable,
-                    is_active: true,
-                    puck_data: (() => {
-                        const spec = getCardSchemaSpec(newCardKey.trim()) || WEBSITE_CARD_SCHEMAS[0];
-                        return spec ? buildDefaultCardPuckData(spec) : normalizePuckData(null);
-                    })(),
-                }),
-            });
-            const json = await res.json();
-            if (!res.ok || !json?.success || !json.card) throw new Error(json?.error || 'Failed to create card');
-            setCards((prev) => [...prev, json.card]);
-            setSelectedCardId(Number(json.card.id));
-            setShowNewCardBar(false);
-            setNewCardTitle('');
-            setCanvasRevision((v) => v + 1);
-            flash(`Created card "${json.card.title}"`);
-        } catch (err: any) {
-            setError(err?.message || 'Failed to create card');
-        }
-    };
-
     const handleUploadThemeAsset = async (file: File | null) => {
         if (!file || !imagesApi || !canEdit) return;
         setUploadingAsset(true);
@@ -505,37 +433,12 @@ export default function GrapesThemeStudio({
         }
     };
 
-    const handleSeedDemoCards = async () => {
-        if (!canEdit || saving) return;
-        setSaving(true);
-        setError('');
-        try {
-            const res = await fetch(cardsApi, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'seed_cards' }),
-            });
-            const json = await res.json();
-            if (!res.ok || !json?.success) throw new Error(json?.error || 'Failed to seed demo cards');
-            if (Array.isArray(json.cards)) {
-                setCards(json.cards);
-                setSelectedCardId((prev) => prev || (json.cards[0]?.id ?? null));
-            }
-            flash(`Seeded ${Number(json.added || 0)} demo card(s)`);
-        } catch (err: any) {
-            setError(err?.message || 'Seed cards failed');
-        } finally {
-            setSaving(false);
-        }
-    };
-
     const activeSurfaceData = useMemo(() => {
         if (activeSurface === 'navbar') return navbarData;
         if (activeSurface === 'footer') return footerData;
         if (activeSurface === 'sidebar') return sidebarData;
-        if (activeSurface === 'cards') return activeCard?.puck_data || normalizePuckData(null);
         return activePage?.puck_data || normalizePuckData(null);
-    }, [activeSurface, navbarData, footerData, sidebarData, activeCard, activePage]);
+    }, [activeSurface, navbarData, footerData, sidebarData, activePage]);
 
     const primaryShades = useMemo(
         () => calculateColorShades(designTokens.primaryColor, '#1e40af'),
@@ -563,14 +466,11 @@ export default function GrapesThemeStudio({
                 announcement_card: announcementCard,
                 is_active: true,
                 pages,
-                cards,
                 images: themeImages,
             },
             designTokens,
             cardStyles,
             pages,
-            cards,
-            findCardByKey: (k: string) => cards.find((c) => c.card_key === k) || null,
             homepage: pages.find((p) => p.is_homepage) || pages[0] || null,
             findPageBySlug: (slug: string) =>
                 pages.find((p) => String(p.slug || '').toLowerCase() === String(slug || '').toLowerCase()) || null,
@@ -581,7 +481,7 @@ export default function GrapesThemeStudio({
             previewDarkMode,
             domainSlug: 'preview',
         }),
-        [themeId, creatorId, themeName, designTokens, cardStyles, navbarData, footerData, sidebarData, announcementCard, pages, cards, themeImages, previewDarkMode, loadTheme]
+        [themeId, creatorId, themeName, designTokens, cardStyles, navbarData, footerData, sidebarData, announcementCard, pages, themeImages, previewDarkMode, loadTheme]
     );
 
     const previewWebsiteCtx = useMemo(
@@ -859,83 +759,6 @@ export default function GrapesThemeStudio({
                 </form>
             )}
 
-            {activeSurface === 'cards' && (
-                <div className="px-3 py-1.5 border-b border-border bg-bg-subtle flex flex-wrap items-center gap-1.5 text-xs">
-                    <span className="font-semibold text-fg-muted mr-1">Cards:</span>
-                    {cards.map((c) => {
-                        const selected = activeCard && Number(c.id) === Number(activeCard.id);
-                        return (
-                            <button
-                                key={c.id}
-                                type="button"
-                                onClick={() => {
-                                    setSelectedCardId(Number(c.id));
-                                    setCanvasRevision((v) => v + 1);
-                                }}
-                                className={`px-2 py-1 rounded border cursor-pointer ${
-                                    selected ? 'bg-primary-soft border-primary-border text-primary font-semibold' : 'bg-surface border-border text-fg'
-                                }`}
-                            >
-                                {c.title}
-                            </button>
-                        );
-                    })}
-                    {canEdit && (
-                        <>
-                            <button
-                                type="button"
-                                onClick={() => setShowNewCardBar((v) => !v)}
-                                className="magic-btn-primary px-2 py-1 text-[11px] cursor-pointer"
-                            >
-                                <FiPlus className="w-3 h-3" />
-                                New Card
-                            </button>
-                            <button
-                                type="button"
-                                disabled={saving}
-                                onClick={handleSeedDemoCards}
-                                className="magic-btn-secondary px-2 py-1 text-[11px] cursor-pointer"
-                            >
-                                <FiRefreshCw className="w-3 h-3" />
-                                Seed Demo Cards
-                            </button>
-                        </>
-                    )}
-                </div>
-            )}
-
-            {showNewCardBar && activeSurface === 'cards' && canEdit && (
-                <form onSubmit={handleCreateCard} className="px-3 py-2 border-b border-border bg-surface flex flex-wrap items-center gap-2 text-xs">
-                    <input
-                        type="text"
-                        required
-                        placeholder="Card Title"
-                        value={newCardTitle}
-                        onChange={(e) => setNewCardTitle(e.target.value)}
-                        className="input-style py-1 px-2 text-xs w-40"
-                    />
-                    <select
-                        value={newCardKey}
-                        onChange={(e) => {
-                            const val = e.target.value;
-                            setNewCardKey(val);
-                            const spec = getCardSchemaSpec(val);
-                            if (spec?.sourceTable) setNewCardTable(spec.sourceTable);
-                        }}
-                        className="input-style py-1 px-2 text-xs"
-                    >
-                        {WEBSITE_CARD_SCHEMAS.map((spec) => (
-                            <option key={spec.cardKey} value={spec.cardKey}>
-                                {spec.title} ({spec.cardKey})
-                            </option>
-                        ))}
-                    </select>
-                    <button type="submit" className="magic-btn-primary px-3 py-1 text-xs cursor-pointer">
-                        Create Card
-                    </button>
-                </form>
-            )}
-
             {/* Global Design Tokens Drawer */}
             {showTokensBar && (
                 <div className="px-4 py-3 border-b border-border bg-surface space-y-3 text-xs">
@@ -1096,8 +919,8 @@ export default function GrapesThemeStudio({
             {/* Main GrapesJS Editor Canvas */}
             <div className="flex-1 min-h-0 overflow-hidden">
                 <GrapesStudio
-                    key={`${activeSurface}-${activeSurface === 'pages' ? selectedPageId : activeSurface === 'cards' ? activeCard?.id : 'chrome'}-${canvasRevision}`}
-                    preset={activeSurface === 'cards' ? 'card' : 'theme'}
+                    key={`${activeSurface}-${activeSurface === 'pages' ? selectedPageId : 'chrome'}-${canvasRevision}`}
+                    preset="theme"
                     data={activeSurfaceData}
                     themeCss={`
                         :root {
@@ -1119,7 +942,7 @@ export default function GrapesThemeStudio({
                     }}
                     onSave={handleSaveSurface}
                     saving={saving}
-                    saveLabel={`Save ${activeSurface === 'pages' ? 'Page' : activeSurface === 'cards' ? 'Card' : activeSurface}`}
+                    saveLabel={`Save ${activeSurface === 'pages' ? 'Page' : activeSurface}`}
                     readOnly={!canEdit}
                     previewWebsites={previewWebsites}
                     assetManagerConfig={

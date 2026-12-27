@@ -7,6 +7,7 @@ import { getAdminSession } from 'src/lib/middleware/admin';
 import { getTeacherSession } from 'src/lib/middleware/teacher';
 import { getStudentSession } from 'src/lib/middleware/students';
 import { getOfficerSession } from 'src/lib/middleware/officer';
+import { getCreatorSession } from 'src/lib/middleware/creator';
 
 export async function GET(request: any, context: any) {
   try {
@@ -47,15 +48,18 @@ export async function GET(request: any, context: any) {
     const audience = String(notice.target_audience || 'all').toLowerCase().trim();
     const isPublicAudience = ['all', 'public', 'parents', 'students', 'student'].includes(audience);
     if (!isPublicAudience) {
-      const [adm, tea, stu, off] = await Promise.all([
+      const [adm, tea, stu, off, cre] = await Promise.all([
         getAdminSession(request).catch(() => null),
         getTeacherSession(request).catch(() => null),
         getStudentSession(request).catch(() => null),
         getOfficerSession(request).catch(() => null),
+        getCreatorSession(request).catch(() => null),
       ]);
       const matchSite = (s: any) =>
         s && (!s.website_id || String(s.website_id) === String(website.id));
-      if (!matchSite(adm) && !matchSite(tea) && !matchSite(stu) && !matchSite(off)) {
+      const matchCreator =
+        cre && (cre.isDeveloper || String(cre.creator?.id || cre.id || cre.creatorId) === String(website.creator_id));
+      if (!matchSite(adm) && !matchSite(tea) && !matchSite(stu) && !matchSite(off) && !matchCreator) {
         return NextResponse.json({ success: false, error: 'Unauthorized to access this restricted notice.' }, { status: 403 });
       }
     }
@@ -87,20 +91,29 @@ export async function GET(request: any, context: any) {
         const upstream = await fetch(candidateUrl, { cache: 'no-store' });
         if (upstream.ok) {
           const buf = await upstream.arrayBuffer();
-          const contentType = upstream.headers.get('content-type') || 'application/pdf';
-          return new NextResponse(buf, {
-            status: 200,
-            headers: {
-              'Content-Type': contentType.includes('pdf') ? 'application/pdf' : contentType,
-              'Content-Disposition': `${isInline ? 'inline' : 'attachment'}; filename="${safeFileName}"`,
-              'Cache-Control': 'private, max-age=300',
-              'X-Content-Type-Options': 'nosniff',
-            },
-          });
+          if (buf.byteLength > 0) {
+            return new NextResponse(buf, {
+              status: 200,
+              headers: {
+                'Content-Type': 'application/pdf',
+                'Content-Disposition': `${isInline ? 'inline' : 'attachment'}; filename="${safeFileName}"`,
+                'Content-Length': String(buf.byteLength),
+                'Cache-Control': 'private, max-age=300',
+                'X-Content-Type-Options': 'nosniff',
+              },
+            });
+          }
         }
       } catch {
         // Try next candidate URL
       }
+    }
+
+    if (notice.pdf_url && String(notice.pdf_url).includes('cloudinary.com')) {
+      return NextResponse.json(
+        { success: false, error: 'Unable to fetch notice PDF from Cloudinary storage.' },
+        { status: 502 }
+      );
     }
 
     const details = getDriveDetails(fileUrl);

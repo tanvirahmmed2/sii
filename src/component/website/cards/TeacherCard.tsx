@@ -5,16 +5,12 @@ import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { useTenantWebsite } from 'src/component/helper/WebsiteContext';
 import { useThemeCardStyle } from 'src/component/themes/TenantThemeContext';
-import { useStoredThemeCard } from 'src/component/themes/cardBridge';
 import { sanitizeSafeUrl } from 'src/lib/themes/validation';
 const TeacherCard = ({ teacher, className = '' }: any) => {
     const { tenantUrl } = useTenantWebsite();
     const themeCard = useThemeCardStyle();
-    const storedCard = useStoredThemeCard('teacher', teacher, teacher ? `/teachers/${teacher.username || teacher.id}` : undefined, className);
     if (!teacher)
         return null;
-    if (storedCard)
-        return <>{storedCard}</>;
     const targetUrl = tenantUrl(`/teachers/${teacher.username || teacher.id}`);
     const rawImg = teacher.image || teacher.photo_url || '';
     const imageSrc = rawImg ? sanitizeSafeUrl(rawImg, '', { allowDataImage: true }) : null;

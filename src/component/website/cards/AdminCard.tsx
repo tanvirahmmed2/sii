@@ -5,15 +5,11 @@ import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { useTenantWebsite } from 'src/component/helper/WebsiteContext';
 import { useThemeCardStyle } from 'src/component/themes/TenantThemeContext';
-import { useStoredThemeCard } from 'src/component/themes/cardBridge';
 const AdminCard = ({ admin, className = '' }: any) => {
     const { tenantUrl } = useTenantWebsite();
     const themeCard = useThemeCardStyle();
-    const storedCard = useStoredThemeCard('admin', admin, admin ? `/admins/${admin.username || admin.id}` : undefined, className);
     if (!admin)
         return null;
-    if (storedCard)
-        return <>{storedCard}</>;
     const formatRole = (role: any) => {
         if (!role)
             return 'Admin Member';

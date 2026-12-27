@@ -5,17 +5,13 @@ import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { useTenantWebsite } from 'src/component/helper/WebsiteContext';
 import { useThemeCardStyle } from 'src/component/themes/TenantThemeContext';
-import { useStoredThemeCard } from 'src/component/themes/cardBridge';
 import useTranslation from 'next-translate/useTranslation';
 const HostelCard = ({ hostel, className = '', showApply = true }: any) => {
   const { t } = useTranslation('common');
     const { tenantUrl } = useTenantWebsite();
     const themeCard = useThemeCardStyle();
-    const storedCard = useStoredThemeCard('hostel', hostel, hostel ? `/facilities/hostels/${hostel.slug || hostel.id}` : undefined, className);
     if (!hostel)
         return null;
-    if (storedCard)
-        return <>{storedCard}</>;
     const { id, name, slug, description, total_room, location, gender, image, total_seats, allocated_seats, } = hostel;
     const seatsLeft = Math.max(0, (total_seats || 0) - (allocated_seats || 0));
     const targetUrl = tenantUrl(`/facilities/hostels/${slug || id}`);

@@ -3641,19 +3641,6 @@ CREATE OR REPLACE TRIGGER update_website_theme_footers_updated_at
     BEFORE UPDATE ON website_theme_footers
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
-CREATE TABLE IF NOT EXISTS website_theme_cards (
-    id BIGSERIAL PRIMARY KEY,
-    website_id BIGINT NOT NULL UNIQUE REFERENCES websites(id) ON DELETE CASCADE,
-    custom_theme_id BIGINT REFERENCES custom_themes(id) ON DELETE CASCADE,
-    source_theme_id BIGINT REFERENCES website_themes(id) ON DELETE SET NULL,
-    card_styles JSONB NOT NULL DEFAULT '{}'::jsonb,
-    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
-);
-CREATE OR REPLACE TRIGGER update_website_theme_cards_updated_at
-    BEFORE UPDATE ON website_theme_cards
-    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
-
 CREATE TABLE IF NOT EXISTS website_theme_announcement_cards (
     id BIGSERIAL PRIMARY KEY,
     website_id BIGINT NOT NULL UNIQUE REFERENCES websites(id) ON DELETE CASCADE,

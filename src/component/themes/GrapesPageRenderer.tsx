@@ -6,8 +6,6 @@ import { hasLayoutContent, toGrapesDocument } from 'src/lib/grapesjs/converter';
 import { PuckDataShape } from 'src/lib/themes/types';
 import { DEFAULT_STARTER_SIDEBAR_DATA } from 'src/lib/themes/presets';
 import { TenantRouteParamsProvider } from './TenantRouteParamsContext';
-import { CardRecordContext } from './CardRecordContext';
-import { registerStoredCardRenderer } from './cardBridge';
 
 export function GrapesPageRenderer({
   data,
@@ -93,37 +91,3 @@ export function ThemedSidebarRenderer({
     </div>
   );
 }
-
-export function ThemedCardRenderer({
-  cardKey,
-  data,
-  record,
-  linkHref,
-  isSamplePreview = false,
-  className = '',
-}: {
-  cardKey: string;
-  data: PuckDataShape | any;
-  record: Record<string, any> | null;
-  linkHref?: string;
-  isSamplePreview?: boolean;
-  className?: string;
-}) {
-  return (
-    <CardRecordContext.Provider value={{ cardKey, record, linkHref, isSamplePreview }}>
-      <div className={`w-full h-full ${className}`}>
-        <GrapesRender data={data} />
-      </div>
-    </CardRecordContext.Provider>
-  );
-}
-
-registerStoredCardRenderer(({ cardKey, card, record, linkHref, className }) => (
-  <ThemedCardRenderer
-    cardKey={cardKey}
-    data={card.puck_data}
-    record={record}
-    linkHref={linkHref}
-    className={className}
-  />
-));

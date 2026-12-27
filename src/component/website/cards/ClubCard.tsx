@@ -5,7 +5,6 @@ import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { useTenantWebsite } from 'src/component/helper/WebsiteContext';
 import { useThemeCardStyle } from 'src/component/themes/TenantThemeContext';
-import { useStoredThemeCard } from 'src/component/themes/cardBridge';
 import useTranslation from 'next-translate/useTranslation';
 const stripHtml = (html: any) => {
     if (!html)
@@ -16,11 +15,8 @@ const ClubCard = ({ club, className = '' }: any) => {
   const { t } = useTranslation('common');
     const { tenantUrl } = useTenantWebsite();
     const themeCard = useThemeCardStyle();
-    const storedCard = useStoredThemeCard('club', club, club ? `/clubs/${club.slug || club.id}` : undefined, className);
     if (!club)
         return null;
-    if (storedCard)
-        return <>{storedCard}</>;
     const { id, name, slug, motto, description, image, logo_url } = club;
     const displayImage = image || logo_url;
     const cleanDescription = stripHtml(description);

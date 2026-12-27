@@ -6,18 +6,14 @@ import { motion } from 'framer-motion';
 import { FiAward, FiCalendar, FiArrowRight } from 'react-icons/fi';
 import { useTenantWebsite } from 'src/component/helper/WebsiteContext';
 import { useThemeCardStyle } from 'src/component/themes/TenantThemeContext';
-import { useStoredThemeCard } from 'src/component/themes/cardBridge';
 import useTranslation from 'next-translate/useTranslation';
 const AwardCard = ({ award, recognition, item, href, className = '' }: any) => {
   const { t } = useTranslation('common');
     const { tenantUrl } = useTenantWebsite();
     const themeCard = useThemeCardStyle();
     const data = award || recognition || item;
-    const storedCard = useStoredThemeCard('award', data, href || (data ? `/awards/${data.slug || data.id}` : undefined), className);
     if (!data)
         return null;
-    if (storedCard)
-        return <>{storedCard}</>;
     const { name, title, awarded_by, given_by, issuer, year, date, image, image_url, slug, id } = data;
     const cardTitle = title || name || 'Award';
     const coverImage = image_url || image;

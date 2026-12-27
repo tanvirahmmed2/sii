@@ -5,17 +5,13 @@ import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { useTenantWebsite } from 'src/component/helper/WebsiteContext';
 import { useThemeCardStyle } from 'src/component/themes/TenantThemeContext';
-import { useStoredThemeCard } from 'src/component/themes/cardBridge';
 import useTranslation from 'next-translate/useTranslation';
 const ClubNewsCard = ({ clubNews, href, className = '' }: any) => {
   const { t } = useTranslation('common');
     const { tenantUrl } = useTenantWebsite();
     const themeCard = useThemeCardStyle();
-    const storedCard = useStoredThemeCard('club_news', clubNews, href || (clubNews ? `/club-news/${clubNews.slug || clubNews.id}` : undefined), className);
     if (!clubNews)
         return null;
-    if (storedCard)
-        return <>{storedCard}</>;
     const { title, content, summary, image_url, image, club_name, created_at, slug, id } = clubNews;
     const displayImage = image_url || image;
     const newsDate = created_at ? new Date(created_at) : null;

@@ -77,12 +77,17 @@ const NoticeDetailPage = () => {
     let viewUrl = '';
     let downloadUrl = '';
     let previewUrl = '';
+    const effectiveSlug = notice?.slug || notice?.id || slug;
     if (isCloudinaryPdf) {
-        viewUrl = effectivePdfUrl;
-        downloadUrl = effectivePdfUrl.includes('cloudinary.com') && effectivePdfUrl.includes('/upload/') && !effectivePdfUrl.includes('/raw/upload/')
-            ? effectivePdfUrl.replace('/upload/', '/upload/fl_attachment/')
+        const proxyDownload = getApiEndpoint
+            ? getApiEndpoint(`home/notices/${encodeURIComponent(effectiveSlug)}/download`)
             : effectivePdfUrl;
-        previewUrl = effectivePdfUrl;
+        const proxyInline = getApiEndpoint
+            ? `${proxyDownload}?inline=1`
+            : effectivePdfUrl;
+        viewUrl = proxyInline;
+        downloadUrl = proxyDownload;
+        previewUrl = proxyInline;
     }
     else if (effectiveDriveUrl) {
         viewUrl = driveDetails?.viewUrl || effectiveDriveUrl;
@@ -147,7 +152,7 @@ const NoticeDetailPage = () => {
                   <span>{isCloudinaryPdf ? 'Open PDF' : 'Open Link'}</span>
                 </a>
 
-                <a href={downloadUrl} download={notice.file_name || `${notice.slug || 'notice'}.pdf`} target="_blank" rel="noopener noreferrer" onClick={handleDownload} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-primary hover:bg-primary-dark text-light hover:shadow-primary/20 transition-all cursor-pointer" title={t("Download attached official file")}>
+                <a href={downloadUrl} download={notice.file_name || `${effectiveSlug}.pdf`} rel="noopener noreferrer" onClick={handleDownload} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-primary hover:bg-primary-dark text-light hover:shadow-primary/20 transition-all cursor-pointer" title={t("Download attached official file")}>
                   <FiDownload className="w-3.5 h-3.5"/>
                   <span>{t("Download PDF")}</span>
                 </a>
@@ -218,7 +223,7 @@ const NoticeDetailPage = () => {
                   </>)}
               </button>
 
-              {hasDocument && (<a href={downloadUrl} download={notice.file_name || `${notice.slug || 'notice'}.pdf`} target="_blank" rel="noopener noreferrer" onClick={handleDownload} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary-dark text-light text-xs font-semibold transition cursor-pointer" title={t("Download file")}>
+              {hasDocument && (<a href={downloadUrl} download={notice.file_name || `${effectiveSlug}.pdf`} rel="noopener noreferrer" onClick={handleDownload} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary-dark text-light text-xs font-semibold transition cursor-pointer" title={t("Download file")}>
                   <FiDownload className="w-3.5 h-3.5"/>
                   <span>{t("Download")}</span>
                 </a>)}
@@ -252,7 +257,7 @@ const NoticeDetailPage = () => {
                   open document directly in new tab ↗
                 </a>{' '}
                 {t("or")}{' '}
-                <a href={downloadUrl} download={notice.file_name || `${notice.slug || 'notice'}.pdf`} target="_blank" rel="noopener noreferrer" onClick={handleDownload} className="text-primary hover:underline font-medium cursor-pointer">
+                <a href={downloadUrl} download={notice.file_name || `${effectiveSlug}.pdf`} rel="noopener noreferrer" onClick={handleDownload} className="text-primary hover:underline font-medium cursor-pointer">
                   {t("download offline copy")}</a>
                 .
               </span>
