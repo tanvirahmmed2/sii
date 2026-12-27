@@ -124,7 +124,7 @@ const AwardDetailPage = ({ params: paramsPromise }: any) => {
         })
         : null;
     return (<div className="w-full min-h-screen bg-bg-subtle bg-surface py-8 sm:py-12 px-4 sm:px-6 lg:px-8 transition-colors overflow-hidden">
-      <div className="max-w-5xl mx-auto space-y-8 sm:space-y-10">
+      <div className="w-full space-y-8 sm:space-y-10">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-5">
           <div className="flex items-center gap-2 text-xs text-fg-subtle overflow-x-auto whitespace-nowrap">
             <Link href={tenantUrl('/')} className="hover:text-primary transition-colors font-medium">

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Context } from 'src/component/helper/Context';
 import LoadingScreen from 'src/component/common/LoadingScreen';
 import { THEME_STARTER_BLUEPRINTS } from 'src/lib/themes/presets';
-import { FiEdit2, FiEdit3, FiGlobe, FiImage, FiLayout, FiPlus, FiStar, FiTrash2, FiUploadCloud, FiX } from 'react-icons/fi';
+import { FiEdit2, FiEdit3, FiGlobe, FiImage, FiPlus, FiStar, FiTrash2, FiUploadCloud, FiX } from 'react-icons/fi';
 import useTranslation from 'next-translate/useTranslation';
 
 function getModulePermissions(user: any, moduleKey: string | string[]) {
@@ -366,10 +366,6 @@ export default function DeveloperThemesPage() {
             <div className="magic-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                     <div className="flex items-center gap-2 mb-1">
-                        <span className="magic-pill magic-pill-primary">
-                            <FiLayout className="w-3 h-3" />
-                            <span>GrapesJS Studio</span>
-                        </span>
                         <span className="magic-pill tabular-nums">{themes.length} Themes</span>
                     </div>
                     <h1 className="text-base font-semibold text-fg tracking-tight flex items-center gap-2">

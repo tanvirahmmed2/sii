@@ -65,7 +65,7 @@ export default function BlogsPage() {
 
   return (<main className="min-h-screen bg-bg pb-24">
     <section className="relative overflow-hidden bg-bg-subtle magic-grid-bg text-fg pt-16 pb-16 px-4 lg:px-8 border-b border-border">
-      <div className="max-w-6xl mx-auto text-center relative z-10 space-y-4">
+      <div className="w-full mx-auto text-center relative z-10 space-y-4">
         <h1 className="text-3xl sm:text-5xl font-semibold tracking-tight max-w-3xl mx-auto leading-tight">
           {t("The Creator & Builder")} {t("Knowledge Hub")}
         </h1>
@@ -86,7 +86,7 @@ export default function BlogsPage() {
       </div>
     </section>
 
-    <section className="w-full max-w-7xl mx-auto px-4 lg:px-8 pt-10">
+    <section className="w-full mx-auto px-4 lg:px-8 pt-10">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 border-b border-border">
         <div>
           <h2 className="text-xl font-semibold text-fg flex items-center gap-2 tracking-tight">
@@ -134,8 +134,8 @@ export default function BlogsPage() {
       </div>)}
     </section>
 
-    <section className="w-full max-w-7xl mx-auto px-4 lg:px-8 mt-16">
-      <div className="magic-card magic-dot-bg p-8 sm:p-10 flex flex-col md:flex-row items-center justify-between gap-6">
+    <section className="w-full mx-auto px-4 lg:px-8 mt-16">
+      <div className="magic-card p-8 sm:p-10 flex flex-col md:flex-row items-center justify-between gap-6">
         <div className="space-y-2 max-w-xl text-center md:text-left">
           <h3 className="text-2xl font-semibold tracking-tight text-fg">
             {t("Ready to deploy your customized application?")}

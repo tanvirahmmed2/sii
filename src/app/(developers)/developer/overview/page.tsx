@@ -202,9 +202,6 @@ export default function PlatformOverviewPage() {
     return (<div className="w-full space-y-5">
       <div className="magic-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1.5">
-          <div className="flex items-center gap-2">
-            <span className="magic-pill magic-pill-primary text-[11px]">{SITE_NAME} {t("Operations Overview")}</span>
-          </div>
           <h1 className="text-lg font-semibold tracking-tight text-fg">
             {SITE_NAME} {t("Platform Overview")}</h1>
           <p className="text-xs text-fg-muted max-w-xl font-normal">

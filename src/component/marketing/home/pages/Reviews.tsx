@@ -67,7 +67,7 @@ export default function Reviews() {
   };
 
   return (<section className="w-full py-16 sm:py-24 px-4 sm:px-6 lg:px-8 bg-bg-subtle border-b border-border transition-colors">
-    <div className="w-full max-w-7xl mx-auto space-y-10">
+    <div className="w-full mx-auto space-y-10">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 w-full">
         <div className="space-y-3 w-full max-w-3xl">
           <h2 className="text-2xl sm:text-4xl lg:text-5xl font-semibold text-fg tracking-tight leading-snug">

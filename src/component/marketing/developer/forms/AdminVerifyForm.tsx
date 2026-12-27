@@ -146,9 +146,6 @@ export default function AdminVerifyForm() {
     }
     return (<div className="w-full magic-card p-6 sm:p-7 space-y-5">
       <div className="space-y-1.5">
-        <div className="flex items-center gap-2">
-          <span className="magic-pill magic-pill-secondary text-[11px]">{t("Developer Verification")}</span>
-        </div>
         <h1 className="text-xl font-semibold tracking-tight text-fg">
           {SITE_NAME} {t("Developer Verification")}</h1>
         <p className="text-xs font-normal text-fg-muted">

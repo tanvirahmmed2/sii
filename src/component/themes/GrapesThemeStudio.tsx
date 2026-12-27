@@ -642,7 +642,6 @@ export default function GrapesThemeStudio({
                         onChange={(e) => setThemeName(e.target.value)}
                         className="input-style py-1 px-2.5 text-xs font-semibold w-44 sm:w-56"
                     />
-                    <span className="magic-pill magic-pill-primary text-[10px] font-mono uppercase">GrapesJS</span>
                     {isDefault && <FiStar className="w-3.5 h-3.5 text-secondary" title="Default theme" />}
                 </div>
 

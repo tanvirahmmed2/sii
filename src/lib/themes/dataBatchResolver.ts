@@ -1,4 +1,6 @@
+import { createHash } from 'crypto';
 import { queryDb } from 'src/lib/database/db';
+import { fetchFromRedisServer } from 'src/lib/redis/redisClient';
 import { getWebsiteAcademicConfig } from 'src/lib/modules/academicConfig';
 import { extractAllLayoutNodes } from 'src/lib/grapesjs/converter';
 import { getApiSourceSpec } from './apiDataSources';
@@ -14,6 +16,7 @@ type SupportedBatchResource =
     | 'awards'
     | 'clubs'
     | 'admission-status'
+    | 'institution-info'
     | 'institution-head'
     | 'institution-board'
     | 'officers'
@@ -56,6 +59,8 @@ const RESOURCE_ALIAS_MAP: Record<string, SupportedBatchResource> = {
     'home/admission-status': 'admission-status',
     'public/admission-status': 'admission-status',
     'home/public/admission-status': 'admission-status',
+    'institution-info': 'institution-info',
+    'home/institution-info': 'institution-info',
     'institution-heads': 'institution-head',
     'home/institution-heads': 'institution-head',
     'institution-head': 'institution-head',
@@ -422,6 +427,79 @@ async function queryBatchSpec(websiteId: number, spec: BatchSpec): Promise<any> 
             };
         }
 
+        case 'institution-info': {
+            const [siteRes, headRes] = await Promise.all([
+                queryDb(
+                    `SELECT id, name, slug, institution_type, eiin_number, is_verified,
+                            primary_color, secondary_color, font_family, heading_font,
+                            logo, favicon, contact_email, contact_phone, address,
+                            facebook_url, twitter_url, instagram_url, youtube_url, linkedin_url,
+                            currency, default_language
+                     FROM websites WHERE id = $1 LIMIT 1`,
+                    [websiteId]
+                ),
+                queryDb(
+                    `SELECT h.id, h.teacher_id, h.title, h.message, h.start_date, h.end_date, h.is_active,
+                            t.name, t.name AS full_name, t.email, COALESCE(t.phone, t.number) AS phone,
+                            COALESCE(des.title, 'Faculty') AS designation,
+                            COALESCE(NULLIF(h.photo_url, ''), t.photo_url) AS photo_url,
+                            COALESCE(NULLIF(h.photo_url, ''), t.photo_url) AS image
+                     FROM website_institution_heads h
+                     JOIN website_teachers t ON t.id = h.teacher_id AND t.website_id = h.website_id
+                     LEFT JOIN website_teacher_designation des ON des.id = t.designation_id AND des.website_id = t.website_id
+                     WHERE h.website_id = $1 AND h.is_active = TRUE AND t.is_active = TRUE
+                     ORDER BY h.start_date DESC NULLS LAST, h.id DESC
+                     LIMIT 1`,
+                    [websiteId]
+                ).catch(() => ({ rows: [] as any[] })),
+            ]);
+            const site = siteRes.rows[0] || {};
+            const rawHead = headRes.rows[0] || null;
+            const head = rawHead
+                ? {
+                      ...rawHead,
+                      photo_url: rawHead.photo_url ? sanitizeSafeUrl(rawHead.photo_url, '', { allowDataImage: true }) : null,
+                      image: rawHead.image ? sanitizeSafeUrl(rawHead.image, '', { allowDataImage: true }) : null,
+                  }
+                : null;
+            const logoUrl = site.logo ? sanitizeSafeUrl(site.logo, '', { allowDataImage: true }) : '';
+            const info = {
+                id: Number(site.id || websiteId),
+                website_id: Number(site.id || websiteId),
+                name: site.name || '',
+                school_name: site.name || '',
+                slug: site.slug || '',
+                institution_type: site.institution_type || 'School',
+                eiin_number: site.eiin_number || '',
+                is_verified: Boolean(site.is_verified),
+                logo: logoUrl,
+                logo_url: logoUrl,
+                favicon: site.favicon ? sanitizeSafeUrl(site.favicon, '', { allowDataImage: true }) : null,
+                email: site.contact_email || '',
+                contact_email: site.contact_email || '',
+                phone: site.contact_phone || '',
+                contact_phone: site.contact_phone || '',
+                address: site.address || '',
+                facebook_url: site.facebook_url ? sanitizeSafeUrl(site.facebook_url, '') : '',
+                twitter_url: site.twitter_url ? sanitizeSafeUrl(site.twitter_url, '') : '',
+                instagram_url: site.instagram_url ? sanitizeSafeUrl(site.instagram_url, '') : '',
+                youtube_url: site.youtube_url ? sanitizeSafeUrl(site.youtube_url, '') : '',
+                linkedin_url: site.linkedin_url ? sanitizeSafeUrl(site.linkedin_url, '') : '',
+                institution_head: head,
+                head_name: head?.full_name || '',
+                head_title: head?.title || '',
+                head_message: head?.message || '',
+                head_image: head?.image || '',
+            };
+            return {
+                success: true,
+                data: info,
+                institution: info,
+                institution_head: head,
+                payload: { institution: info, institution_head: head },
+            };
+        }
+
         case 'institution-head': {
             const rowsRes = await queryDb(
                 `SELECT h.id, h.website_id, h.teacher_id, h.title, h.message,
@@ -436,8 +514,8 @@ async function queryBatchSpec(websiteId: number, spec: BatchSpec): Promise<any> 
                  LEFT JOIN website_teacher_designation des ON des.id = t.designation_id AND des.website_id = t.website_id
                  WHERE h.website_id = $1 AND h.is_active = TRUE AND t.is_active = TRUE
                  ORDER BY h.start_date ${dir} NULLS LAST, h.id ${dir}
-                 LIMIT $2`,
-                [websiteId, spec.limit]
+                 LIMIT 1`,
+                [websiteId]
             );
             const rows = (rowsRes.rows || []).map((r: any) => ({
                 ...r,
@@ -597,7 +675,15 @@ export async function resolvePageBatchData(
     const results = await Promise.all(
         specs.map(async (spec) => {
             try {
-                const payload = await queryBatchSpec(websiteId, spec);
+                const hash = createHash('sha1')
+                    .update(`${spec.resource}:${spec.endpointKey}:${spec.limit}:${spec.sort}:${spec.categoryId || ''}`)
+                    .digest('hex')
+                    .slice(0, 16);
+                const payload = await fetchFromRedisServer(
+                    `website:${websiteId}:batch:${hash}`,
+                    () => queryBatchSpec(websiteId, spec),
+                    120
+                );
                 return { spec, payload };
             } catch (err) {
                 console.error(`SSR batch resolver error for ${spec.resource}:`, err);

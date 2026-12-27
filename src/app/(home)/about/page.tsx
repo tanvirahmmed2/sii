@@ -50,11 +50,7 @@ const AboutPage = () => {
 
   return (<div className="text-fg bg-bg w-full antialiased">
     <section className="w-full p-4 md:p-10 lg:p-20 bg-bg-subtle magic-grid-bg border-b border-border">
-      <motion.div initial="hidden" animate="visible" variants={stagger} className="w-full max-w-6xl mx-auto">
-        <motion.span variants={fadeUp} className="magic-pill uppercase tracking-[0.2em] text-xs font-semibold text-fg-muted mb-6">
-          {t("About Us")}
-        </motion.span>
-
+      <motion.div initial="hidden" animate="visible" variants={stagger} className="w-full mx-auto">
         <motion.h1 variants={fadeUp} className="text-4xl sm:text-5xl lg:text-7xl font-semibold leading-[1.05] tracking-tight text-fg mb-8">
           <>
             {t("Digital Solutions for")}<br />
@@ -84,7 +80,7 @@ const AboutPage = () => {
       </motion.div>
     </section>
 
-    <section className="w-full py-20 px-6 max-w-7xl mx-auto">
+    <section className="w-full py-20 px-6 w-full mx-auto">
       <motion.div initial="hidden" whileInView="visible" viewport={{ once: false, margin: '-40px' }} variants={stagger} className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {coreValues.map((value: any, i: any) => (<motion.div key={i} variants={fadeUp} className="magic-card p-6 flex flex-col gap-4">
           <div className="p-2.5 bg-surface-muted rounded-md w-fit border border-border">
@@ -96,7 +92,7 @@ const AboutPage = () => {
       </motion.div>
     </section>
 
-    <section className="w-full py-24 px-6 bg-bg-subtle border-y border-border magic-dot-bg">
+    <section className="w-full py-24 px-6 bg-bg-subtle border-y border-border">
       <motion.div className="max-w-4xl mx-auto text-center flex flex-col items-center" initial="hidden" whileInView="visible" viewport={{ once: false }} variants={fadeUp}>
         <h2 className="text-4xl sm:text-6xl font-semibold tracking-tight leading-[1.05] text-fg mb-6">
           {t("every day")},<br />{t("for years.")}
@@ -112,7 +108,7 @@ const AboutPage = () => {
       </motion.div>
     </section>
 
-    <section className="w-full py-16 px-6 max-w-7xl mx-auto border-b border-border">
+    <section className="w-full py-16 px-6 w-full mx-auto border-b border-border">
       <motion.div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6" initial="hidden" whileInView="visible" viewport={{ once: false, margin: '-80px' }} variants={stagger}>
         {metrics.map((m: any, i: any) => (<motion.div key={i} variants={fadeUp} className="magic-card p-6 flex flex-col items-center text-center justify-center">
           <span className="text-4xl md:text-5xl font-semibold text-fg tracking-tight leading-none mb-2 font-mono tabular-nums">
@@ -126,7 +122,7 @@ const AboutPage = () => {
     </section>
 
     <section className="w-full py-20 px-6 bg-bg-subtle border-b border-border">
-      <div className="max-w-6xl mx-auto grid md:grid-cols-[1fr_2fr] gap-16 items-start">
+      <div className="w-full mx-auto grid md:grid-cols-[1fr_2fr] gap-16 items-start">
         <motion.div className="md:sticky md:top-24" initial="hidden" whileInView="visible" viewport={{ once: false }} variants={fadeUp}>
           <h2 className="text-3xl md:text-4xl font-semibold text-fg leading-tight mb-4 tracking-tight">
             {t("Constantly")}<br />{t("Evolving")}
@@ -146,9 +142,8 @@ const AboutPage = () => {
       </div>
     </section>
 
-    <section className="w-full py-20 px-6 max-w-7xl mx-auto border-b border-border">
+    <section className="w-full py-20 px-6 w-full mx-auto border-b border-border">
       <motion.div initial="hidden" whileInView="visible" viewport={{ once: false }} variants={stagger} className="text-center mb-12">
-        <motion.span variants={fadeUp} className="magic-pill magic-pill-primary uppercase tracking-wider mb-3">{t("Continuous Lifecycle")}</motion.span>
         <motion.h3 variants={fadeUp} className="text-3xl font-semibold tracking-tight text-fg">{t("Post-Launch Web Management")}</motion.h3>
       </motion.div>
 
@@ -163,7 +158,7 @@ const AboutPage = () => {
       </div>
     </section>
 
-    <section className="w-full py-24 px-6 max-w-5xl mx-auto">
+    <section className="w-full py-24 px-6 w-full mx-auto">
       <motion.div initial="hidden" whileInView="visible" viewport={{ once: false }} variants={fadeUp} className="text-center">
         <h2 className="text-2xl md:text-4xl font-semibold leading-tight text-fg mb-6 tracking-tight">
           {t("We believe growth happens through real work. People here learn by building, experimenting, failing, and improving.")}

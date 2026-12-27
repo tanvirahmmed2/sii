@@ -68,7 +68,7 @@ function buildThemeCss(t: ThemeSpec): string {
   --font-body: ${t.bodyFont};
 }
 .gt-page { background: var(--bg); color: var(--fg); font-family: var(--font-body); width: 100%; overflow-x: hidden; }
-.gt-container { max-width: 1240px; margin: 0 auto; padding: 0 20px; width: 100%; box-sizing: border-box; }
+.gt-container { width: 100%; margin: 0; padding: 0 24px; box-sizing: border-box; }
 .gt-section { padding: 48px 0; width: 100%; }
 .gt-section-alt { padding: 48px 0; width: 100%; background: var(--surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
 .gt-hero { padding: 64px 0 56px; border-bottom: 1px solid var(--border); background: ${
@@ -103,7 +103,7 @@ function buildThemeCss(t: ThemeSpec): string {
 .gt-meta { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .gt-page-header { padding: 48px 0 36px; border-bottom: 1px solid var(--border); background: ${t.styleVariant === 'heritage' ? t.primary : 'var(--surface)'}; color: ${t.styleVariant === 'heritage' ? '#f8fafc' : 'var(--fg)'}; }
 .gt-navbar { position: sticky; top: 0; z-index: 40; width: 100%; background: ${navBg} color: ${navFg}; border-bottom: 1px solid ${t.styleVariant === 'heritage' ? 'rgba(255,255,255,0.12)' : 'var(--border)'}; }
-.gt-nav-inner { max-width: 1240px; margin: 0 auto; padding: 0 20px; height: 66px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.gt-nav-inner { width: 100%; margin: 0; padding: 0 24px; height: 66px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .gt-nav-links { display: flex; align-items: center; gap: 6px; }
 .gt-nav-link { padding: 7px 11px; border-radius: 8px; font-size: 13px; font-weight: 600; text-decoration: none; color: inherit; white-space: nowrap; }
 .gt-nav-link:hover { background: ${t.styleVariant === 'heritage' ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.06)'}; }
@@ -145,7 +145,10 @@ function buildNavbarDoc(t: ThemeSpec, css: string): GjsDoc {
   return gjs(
     `<header class="gt-navbar">
   <div class="gt-nav-inner">
-    <a href="/" data-gjs-site-brand="true" style="font-weight:800;font-size:17px;text-decoration:none;color:inherit;letter-spacing:-0.02em;">Campus Portal</a>
+    <a href="/" style="display:inline-flex;align-items:center;gap:10px;font-weight:800;font-size:17px;text-decoration:none;color:inherit;letter-spacing:-0.02em;min-width:0;">
+      <img data-gjs-site-logo="true" data-role="logo" src="" alt="Logo" style="width:32px;height:32px;object-fit:contain;border-radius:6px;display:none;flex-shrink:0;" />
+      <span data-gjs-site-brand="true" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Campus Portal</span>
+    </a>
     <nav class="gt-nav-links">
       <a href="/" class="gt-nav-link">Home</a>
       <div class="gt-dd" data-gjs-nav-dropdown="true">
@@ -236,9 +239,17 @@ function buildFooterDoc(t: ThemeSpec, css: string): GjsDoc {
     `<footer class="gt-footer">
   <div class="gt-container">
     <div class="gt-footer-grid">
-      <div style="display:flex;flex-direction:column;gap:10px;">
-        <div data-gjs-site-brand="true" style="font-size:20px;font-weight:800;">Campus Portal</div>
+      <div style="display:flex;flex-direction:column;gap:10px;" data-gjs-api-endpoint="home/institution-info">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <img data-gjs-site-logo="true" data-role="logo" src="" alt="Logo" style="width:34px;height:34px;object-fit:contain;border-radius:6px;display:none;background:#ffffff;padding:2px;" />
+          <div data-gjs-site-brand="true" style="font-size:20px;font-weight:800;">Campus Portal</div>
+        </div>
         <p style="font-size:13px;color:#cbd5e1;margin:0;line-height:1.6;">Official digital academic portal delivering transparent notices, courses, admissions, and campus services.</p>
+        <div style="font-size:12px;color:#cbd5e1;display:flex;flex-direction:column;gap:4px;">
+          <span data-gjs-site-address="true"></span>
+          <span data-gjs-site-email="true"></span>
+          <span data-gjs-site-phone="true"></span>
+        </div>
       </div>
       <div style="display:flex;flex-direction:column;gap:8px;">
         <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:${t.accent};">Academics</div>
@@ -438,13 +449,11 @@ function buildAll30Pages(t: ThemeSpec, css: string): Array<{
     eyebrow: 'Leadership',
     heading: 'Message from Institution Head',
     endpoint: 'home/institution-heads',
-    limit: 2,
+    limit: 1,
     cols: 'gt-grid-2',
     viewAllHref: '/institution-heads',
     emptyText: 'Leadership message coming soon.',
-    cardHtml: `<span class="gt-badge" data-gjs-bind-field="title" data-gjs-bind-fallback="Principal">{{ item.title }}</span>
-<h3 class="gt-h3" data-gjs-bind-field="full_name">{{ item.full_name }}</h3>
-<p class="gt-muted" data-gjs-bind-field="message" data-gjs-bind-formatter="truncate">{{ item.message }}</p>`,
+    cardHtml: `<div style="display:flex;align-items:flex-start;gap:14px;"><img data-gjs-bind-field="photo_url" data-gjs-render-as="image" data-gjs-hide-empty="yes" data-role="photo" src="" alt="" style="width:72px;height:72px;border-radius:12px;object-fit:cover;flex-shrink:0;" /><div style="display:flex;flex-direction:column;gap:6px;min-width:0;"><span class="gt-badge" data-gjs-bind-field="title" data-gjs-bind-fallback="Principal">{{ item.title }}</span><h3 class="gt-h3" data-gjs-bind-field="full_name">{{ item.full_name }}</h3><p class="gt-muted" data-gjs-bind-field="message" data-gjs-bind-formatter="truncate">{{ item.message }}</p></div></div>`,
   })}
   ${dynamicCardSection({
     alt: true,
@@ -485,6 +494,25 @@ function buildAll30Pages(t: ThemeSpec, css: string): Array<{
       2,
       `<div class="gt-page">
   ${pageHead('Institution Profile', 'About Our Campus', 'Our mission, heritage, milestones, and academic collaborations.')}
+  <section class="gt-section">
+    <div class="gt-container">
+      <div class="gt-card" data-gjs-api-endpoint="home/institution-info" style="display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:18px;">
+        <div style="display:flex;align-items:center;gap:14px;min-width:220px;">
+          <img data-gjs-bind-field="logo_url" data-gjs-render-as="image" data-gjs-hide-empty="yes" data-role="logo" src="" alt="Institution Logo" style="width:60px;height:60px;object-fit:contain;border-radius:12px;border:1px solid var(--border);padding:4px;background:#ffffff;flex-shrink:0;" />
+          <div>
+            <span class="gt-badge" data-gjs-bind-field="institution_type" data-gjs-bind-fallback="Institution">{{ data.institution_type }}</span>
+            <h2 class="gt-h2" data-gjs-bind-field="name">{{ data.name }}</h2>
+            <p class="gt-meta" data-gjs-bind-field="address">{{ data.address }}</p>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:4px;font-size:13px;">
+          <span><strong>Email:</strong> <span data-gjs-bind-field="email">{{ data.email }}</span></span>
+          <span><strong>Phone:</strong> <span data-gjs-bind-field="phone">{{ data.phone }}</span></span>
+          <span><strong>EIIN:</strong> <span data-gjs-bind-field="eiin_number" data-gjs-bind-fallback="—">{{ data.eiin_number }}</span></span>
+        </div>
+      </div>
+    </div>
+  </section>
   ${dynamicCardSection({
     heading: 'Overview & Vision',
     endpoint: 'home/about',
@@ -624,19 +652,19 @@ function buildAll30Pages(t: ThemeSpec, css: string): Array<{
       })}</div>`
     ),
 
-    // 9. Institution Heads
+    // 9. Institution Head (Single Active)
     mk(
-      'Institution Heads',
+      'Institution Head',
       'institution-heads',
       'heads',
       9,
-      `<div class="gt-page">${pageHead('Governance', 'Institution Heads', 'Past and present principals and academic leaders.')}${dynamicCardSection({
-        heading: 'Leadership Roster',
+      `<div class="gt-page">${pageHead('Governance', 'Institution Head', 'Message and profile of our current principal and academic leader.')}${dynamicCardSection({
+        heading: 'Current Institution Head',
         endpoint: 'home/institution-heads',
-        limit: 12,
+        limit: 1,
         cols: 'gt-grid-2',
-        emptyText: 'No leadership entries published yet.',
-        cardHtml: `<span class="gt-badge" data-gjs-bind-field="title">{{ item.title }}</span><h3 class="gt-h3" data-gjs-bind-field="full_name">{{ item.full_name }}</h3><p class="gt-muted" data-gjs-bind-field="message">{{ item.message }}</p>`,
+        emptyText: 'No active institution head assigned yet.',
+        cardHtml: `<div style="display:flex;align-items:flex-start;gap:16px;"><img data-gjs-bind-field="photo_url" data-gjs-render-as="image" data-gjs-hide-empty="yes" data-role="photo" src="" alt="" style="width:96px;height:96px;border-radius:14px;object-fit:cover;flex-shrink:0;" /><div style="display:flex;flex-direction:column;gap:8px;min-width:0;"><span class="gt-badge" data-gjs-bind-field="title">{{ item.title }}</span><h3 class="gt-h3" data-gjs-bind-field="full_name">{{ item.full_name }}</h3><span class="gt-meta" data-gjs-bind-field="designation">{{ item.designation }}</span><p class="gt-muted" data-gjs-bind-field="message">{{ item.message }}</p></div></div>`,
       })}</div>`
     ),
 
@@ -939,9 +967,15 @@ function buildAll30Pages(t: ThemeSpec, css: string): Array<{
   <section class="gt-section">
     <div class="gt-container">
       <div class="gt-grid-2">
-        <div class="gt-card" data-gjs-api-endpoint="home/contact">
-          <span class="gt-badge">Directory</span>
-          <h2 class="gt-h2">Office Details</h2>
+        <div class="gt-card" data-gjs-api-endpoint="home/institution-info">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <img data-gjs-bind-field="logo_url" data-gjs-render-as="image" data-gjs-hide-empty="yes" data-role="logo" src="" alt="Institution Logo" style="width:52px;height:52px;object-fit:contain;border-radius:10px;border:1px solid var(--border);padding:4px;background:#ffffff;" />
+            <div>
+              <span class="gt-badge" data-gjs-bind-field="institution_type" data-gjs-bind-fallback="Institution">{{ data.institution_type }}</span>
+              <h2 class="gt-h2" data-gjs-bind-field="name">{{ data.name }}</h2>
+            </div>
+          </div>
+          <p class="gt-muted"><strong>EIIN:</strong> <span data-gjs-bind-field="eiin_number" data-gjs-bind-fallback="—">{{ data.eiin_number }}</span></p>
           <p class="gt-muted"><strong>Email:</strong> <span data-gjs-bind-field="email">{{ data.email }}</span></p>
           <p class="gt-muted"><strong>Phone:</strong> <span data-gjs-bind-field="phone">{{ data.phone }}</span></p>
           <p class="gt-muted"><strong>Address:</strong> <span data-gjs-bind-field="address">{{ data.address }}</span></p>

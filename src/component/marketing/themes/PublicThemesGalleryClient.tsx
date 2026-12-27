@@ -8,7 +8,6 @@ import {
     FiEye,
     FiImage,
     FiLayers,
-    FiLayout,
     FiSearch,
     FiStar,
 } from 'react-icons/fi';
@@ -78,7 +77,7 @@ function ThemeGalleryCard({
                                 className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
                             />
                         ) : (
-                            <div className="w-full h-full flex flex-col justify-between p-3 select-none bg-bg-subtle text-fg magic-dot-bg">
+                            <div className="w-full h-full flex flex-col justify-between p-3 select-none bg-bg-subtle text-fg">
                                 <div className="rounded-md px-2.5 py-1.5 flex items-center justify-between bg-primary text-light">
                                     <div className="flex items-center gap-1.5 min-w-0">
                                         <span className="w-3 h-3 rounded bg-light/30 shrink-0" />
@@ -214,12 +213,8 @@ export default function PublicThemesGalleryClient({
     return (
         <div className="min-h-screen w-full bg-bg text-fg transition-colors">
             <section className="w-full border-b border-border bg-bg-subtle magic-grid-bg">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+                <div className="w-full mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
                     <div className="space-y-3 max-w-2xl">
-                        <span className="magic-pill magic-pill-primary uppercase tracking-wider text-xs font-semibold">
-                            <FiLayout className="w-3.5 h-3.5" />
-                            <span>{__t('Cricen EdTech Theme Gallery')}</span>
-                        </span>
                         <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-fg">
                             {__t('Production-Ready Website Themes for Education')}
                         </h1>
@@ -252,7 +247,7 @@ export default function PublicThemesGalleryClient({
                 </div>
             </section>
 
-            <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+            <section className="w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
                 <div className="magic-card p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-1.5">
                         {categories.map((cat) => (

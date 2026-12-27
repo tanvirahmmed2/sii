@@ -160,7 +160,7 @@ export default function PayHomePage() {
         ]
         : [];
     return (<div className="w-full min-h-screen bg-bg-subtle bg-surface text-fg py-10 sm:py-16 px-4 sm:px-6 lg:px-8 transition-colors overflow-hidden">
-      <div className="max-w-7xl mx-auto space-y-8 sm:space-y-10">
+      <div className="w-full mx-auto space-y-8 sm:space-y-10">
         {bannerNotice && (
           <div className={`p-4 rounded-xl border text-xs font-semibold flex items-center justify-between ${
             bannerNotice.type === 'success'

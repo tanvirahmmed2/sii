@@ -433,7 +433,7 @@ function CheckoutContent() {
         </div>
       </nav>
 
-      <main className="flex-1 w-full max-w-5xl mx-auto p-4 sm:p-6 space-y-4">
+      <main className="flex-1 w-full p-4 sm:p-6 space-y-4">
         {!creator ? (
           <div className="magic-card p-6 max-w-md mx-auto mt-8 text-center space-y-4">
             <div className="space-y-1">

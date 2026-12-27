@@ -107,7 +107,7 @@ export default function PackagesPage() {
       });
   }, [packages, billingCycle, currency]);
 
-  return (<div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-14 relative">
+  return (<div className="w-full mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-14 relative">
     {wishlistToast && (<div className="fixed top-20 right-6 z-50 flex items-center gap-2 bg-surface text-fg px-4 py-2.5 rounded-md border border-border text-xs font-medium">
       <BiSolidHeart className="text-primary text-base"/>
       <span>{wishlistToast}</span>
@@ -222,7 +222,7 @@ export default function PackagesPage() {
       </div>
     </div>
 
-    <div className="magic-card magic-dot-bg p-8 sm:p-10">
+    <div className="magic-card p-8 sm:p-10">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8">
         <div className="space-y-4 max-w-2xl">
           <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-fg leading-snug">

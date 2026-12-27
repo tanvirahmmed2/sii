@@ -56,7 +56,7 @@ const PublicMonthlyFeesPage = () => {
 
   return (
     <div className="w-full min-h-screen bg-bg-subtle bg-surface py-10 sm:py-16 px-4 sm:px-6 lg:px-8 transition-colors overflow-hidden">
-      <div className="max-w-7xl mx-auto space-y-10 sm:space-y-12">
+      <div className="w-full mx-auto space-y-10 sm:space-y-12">
         <motion.div
           initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}

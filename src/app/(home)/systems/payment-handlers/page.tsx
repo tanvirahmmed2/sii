@@ -211,11 +211,7 @@ export default function PaymentHandlersPage() {
   return (
     <div className="text-fg bg-bg w-full antialiased pt-6">
       <section className="w-full p-4 md:p-10 lg:p-20 bg-bg-subtle magic-grid-bg border-b border-border">
-        <motion.div initial="hidden" animate="visible" variants={stagger} className="w-full max-w-6xl mx-auto">
-          <motion.span variants={fadeUp} className="magic-pill uppercase tracking-[0.2em] text-xs font-semibold text-fg-muted mb-6">
-            {t("Payment Gateway Architecture")}
-          </motion.span>
-
+        <motion.div initial="hidden" animate="visible" variants={stagger} className="w-full mx-auto">
           <motion.h1 variants={fadeUp} className="text-4xl sm:text-5xl lg:text-7xl font-semibold leading-[1.05] tracking-tight text-fg mb-8">
             <>
               {t("Multi-Currency")}<br />
@@ -247,7 +243,7 @@ export default function PaymentHandlersPage() {
         </motion.div>
       </section>
 
-      <section className="w-full py-20 px-6 max-w-7xl mx-auto border-b border-border">
+      <section className="w-full py-20 px-6 w-full mx-auto border-b border-border">
         <motion.div initial="hidden" whileInView="visible" viewport={{ once: false, margin: '-40px' }} variants={stagger} className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {CORE_HIGHLIGHTS.map((item, i) => (
             <motion.div key={i} variants={fadeUp} className="magic-card p-6 flex flex-col gap-4">
@@ -262,9 +258,8 @@ export default function PaymentHandlersPage() {
       </section>
 
       <section className="w-full py-20 px-6 bg-bg-subtle border-b border-border">
-        <div className="max-w-6xl mx-auto grid md:grid-cols-[1fr_2fr] gap-16 items-start">
+        <div className="w-full mx-auto grid md:grid-cols-[1fr_2fr] gap-16 items-start">
           <motion.div className="md:sticky md:top-24" initial="hidden" whileInView="visible" viewport={{ once: false }} variants={fadeUp}>
-            <span className="magic-pill magic-pill-primary uppercase tracking-wider mb-3">{t("Gateway Adapter Drivers")}</span>
             <h2 className="text-3xl md:text-4xl font-semibold text-fg leading-tight mb-4 tracking-tight">
               {t("10 Supported Payment")}<br />{t("Gateway Integrations")}
             </h2>
@@ -298,11 +293,8 @@ export default function PaymentHandlersPage() {
         </div>
       </section>
 
-      <section className="w-full py-20 px-6 max-w-7xl mx-auto">
+      <section className="w-full py-20 px-6 w-full mx-auto">
         <motion.div initial="hidden" whileInView="visible" viewport={{ once: false }} variants={stagger} className="text-center mb-12 max-w-3xl mx-auto">
-          <motion.span variants={fadeUp} className="magic-pill magic-pill-primary uppercase tracking-wider mb-3">
-            {t("Intelligent Routing Engine")}
-          </motion.span>
           <motion.h2 variants={fadeUp} className="text-3xl sm:text-4xl font-semibold tracking-tight text-fg mb-3">
             {t("Fee Purpose Assignment & Failover Matrix")}
           </motion.h2>
@@ -325,9 +317,8 @@ export default function PaymentHandlersPage() {
         </div>
       </section>
 
-      <section className="w-full py-20 px-6 bg-bg-subtle border-y border-border magic-dot-bg">
-        <motion.div className="mx-auto text-center flex flex-col items-center max-w-5xl" initial="hidden" whileInView="visible" viewport={{ once: false }} variants={fadeUp}>
-          <span className="magic-pill magic-pill-primary uppercase tracking-wider mb-4">{t("Four-Stage Orchestration Pipeline")}</span>
+      <section className="w-full py-20 px-6 bg-bg-subtle border-y border-border">
+        <motion.div className="mx-auto text-center flex flex-col items-center w-full" initial="hidden" whileInView="visible" viewport={{ once: false }} variants={fadeUp}>
           <h2 className="text-3xl sm:text-5xl font-semibold tracking-tight leading-[1.08] text-fg mb-8">
             {t("Encrypt. Route.")}<br />{t("Initiate. Settle.")}
           </h2>
@@ -364,9 +355,8 @@ export default function PaymentHandlersPage() {
         </motion.div>
       </section>
 
-      <section className="w-full py-20 px-6 max-w-7xl mx-auto border-b border-border">
+      <section className="w-full py-20 px-6 w-full mx-auto border-b border-border">
         <div className="text-center mb-12 max-w-3xl mx-auto">
-          <span className="magic-pill magic-pill-primary uppercase tracking-wider mb-3">{t("Frontend Systems")}</span>
           <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight text-fg">
             {t("Interactive Checkout & Administration Interfaces")}
           </h2>
@@ -395,9 +385,8 @@ export default function PaymentHandlersPage() {
         </div>
       </section>
 
-      <section className="w-full py-20 px-6 max-w-7xl mx-auto">
+      <section className="w-full py-20 px-6 w-full mx-auto">
         <motion.div initial="hidden" whileInView="visible" viewport={{ once: false }} variants={stagger} className="text-center mb-12 max-w-3xl mx-auto">
-          <motion.span variants={fadeUp} className="magic-pill magic-pill-primary uppercase tracking-wider mb-3">{t("Backend Handler Pipeline")}</motion.span>
           <motion.h2 variants={fadeUp} className="text-3xl sm:text-4xl font-semibold tracking-tight text-fg">
             {t("Server-Side Processing, Callbacks & Webhooks")}
           </motion.h2>

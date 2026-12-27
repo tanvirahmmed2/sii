@@ -71,11 +71,8 @@ export default function SystemsPanelsPage() {
   const { t } = useTranslation('common');
   return (
     <div className="w-full min-h-screen bg-bg text-fg py-16 px-4 sm:px-6 lg:px-8 transition-colors">
-      <div className="w-full max-w-7xl mx-auto space-y-12">
+      <div className="w-full mx-auto space-y-12">
         <div className="max-w-3xl space-y-4">
-          <span className="magic-pill magic-pill-primary uppercase tracking-wider">
-            {t("Role-Scoped Portals")} • {SITE_NAME}
-          </span>
           <h1 className="text-3xl sm:text-5xl font-semibold tracking-tight text-fg leading-tight">
             {t("Six purpose-built panels for every stakeholder")}
           </h1>

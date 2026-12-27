@@ -272,7 +272,7 @@ export default function AdminCommunicationThemesPage() {
   }
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-12 text-xs text-fg">
+    <div className="space-y-6 w-full mx-auto pb-12 text-xs text-fg">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border pb-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-fg tracking-tight">

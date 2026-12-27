@@ -177,7 +177,7 @@ export default function DeveloperDatabaseBackupPage() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <div className="w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-5">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-2 text-[11px] font-medium text-primary">

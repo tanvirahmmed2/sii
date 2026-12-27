@@ -10,7 +10,7 @@ const Life = () => {
     const { website, websiteSettings, tenantUrl } = useContext<any>(TenantWebsiteContext);
     const schoolName = website?.name || websiteSettings?.school_name || SCHOOL_NAME;
     return (<section className="w-full bg-surface border-b border-border py-16 px-4 sm:px-6 lg:px-8 transition-colors">
-      <div className="w-full max-w-6xl mx-auto space-y-10">
+      <div className="w-full space-y-10">
         <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.2 }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }} className="text-center max-w-2xl mx-auto space-y-2">
           <span className="text-xs uppercase tracking-[0.25em] font-semibold text-primary block">
             {t("Campus Experience")}</span>

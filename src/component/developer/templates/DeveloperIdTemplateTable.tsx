@@ -395,7 +395,6 @@ export default function DeveloperIdTemplateTable() {
             <div className="magic-card p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
                     <div className="flex items-center gap-2 mb-1">
-                        <span className="magic-pill magic-pill-primary">{__t("Dual-Sided Studio")}</span>
                         <span className="magic-pill tabular-nums">{templates.length} {__t("template")}{templates.length !== 1 ? 's' : ''}</span>
                     </div>
                     <h1 className="text-xl font-semibold text-fg tracking-tight">
@@ -502,7 +501,7 @@ export default function DeveloperIdTemplateTable() {
                                             </div>
 
                                             {/* Mini Live Preview Box */}
-                                            <div className="w-full h-44 bg-bg-subtle magic-dot-bg rounded-lg border border-border flex items-center justify-center overflow-hidden">
+                                            <div className="w-full h-44 bg-bg-subtle rounded-lg border border-border flex items-center justify-center overflow-hidden">
                                                 <div
                                                     style={{
                                                         width: `${pxW}px`,
@@ -796,7 +795,7 @@ export default function DeveloperIdTemplateTable() {
                                         </div>
 
                                         {/* Exact Physical Size Rendered Cards */}
-                                        <div className="flex flex-wrap items-start gap-6 p-4 rounded-lg bg-bg-subtle magic-dot-bg border border-border overflow-x-auto">
+                                        <div className="flex flex-wrap items-start gap-6 p-4 rounded-lg bg-bg-subtle border border-border overflow-x-auto">
                                             {(sideView === 'front' || sideView === 'both') && (
                                                 <div className="space-y-1.5 shrink-0">
                                                     <div className="text-[10px] font-mono uppercase text-fg-muted tabular-nums">

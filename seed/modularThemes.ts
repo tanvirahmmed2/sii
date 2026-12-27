@@ -32,8 +32,8 @@ const STYLES_CSS = `.cricen-theme-root {
   flex-direction: column;
 }
 .cricen-theme-root .ct-container {
-  max-width: 1200px;
-  margin: 0 auto;
+  width: 100%;
+  margin: 0;
   padding: 0 1.25rem;
 }
 .cricen-theme-root .ct-topbar {

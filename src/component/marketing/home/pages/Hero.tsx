@@ -8,8 +8,8 @@ import { SITE_NAME } from 'src/lib/database/secret';
 export default function Hero() {
   const { t } = useTranslation('common');
 
-  return (<section className="relative overflow-hidden w-full bg-bg-subtle border-b border-border magic-dot-bg transition-colors">
-    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 sm:py-28 relative z-10">
+  return (<section className="relative overflow-hidden w-full bg-bg-subtle border-b border-border transition-colors">
+    <div className="w-full mx-auto px-4 sm:px-6 lg:px-8 py-20 sm:py-28 relative z-10">
       <div className="space-y-6 text-center lg:text-left max-w-4xl">
         <h2 className="text-4xl md:text-6xl lg:text-7xl font-semibold text-fg tracking-tight leading-tight">
           {t('home.heroHeadlinePrefix')} <span className="text-primary">{SITE_NAME}</span> {t('home.heroHeadlineSuffix')}

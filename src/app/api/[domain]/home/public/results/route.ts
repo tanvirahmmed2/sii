@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
-import { resolveWebsiteFromRequest } from 'src/lib/middleware/creator';
+import { resolveWebsiteFromRequest } from 'src/lib/middleware/websiteResolver';
+import { fetchExamsCache } from 'src/lib/redis/redisClient';
 export async function GET(request: any, context: any) {
     try {
         const website = await resolveWebsiteFromRequest(request, context);
@@ -11,19 +12,26 @@ export async function GET(request: any, context: any) {
         const regNo = searchParams.get('reg_no')?.trim();
         const examIdParam = searchParams.get('exam_id')?.trim();
         const examId = examIdParam ? parseInt(examIdParam, 10) : null;
-        const publishedExamsRes = await queryDb(`
-      SELECT e.id, e.name, e.term, e.exam_category, e.start_date, e.end_date,
-             d.name AS department_name, c.name AS class_name, ses.name AS session_name, sec.name AS section_name
-      FROM website_exams e
-      LEFT JOIN website_departments d ON d.id = e.department_id
-      LEFT JOIN website_classes c ON c.id = e.class_id
-      LEFT JOIN website_sessions ses ON ses.id = e.session_id
-      LEFT JOIN website_sections sec ON sec.id = e.section_id
-      WHERE e.website_id = $1 AND e.is_published = TRUE
-      ORDER BY e.start_date DESC, e.id DESC
-      LIMIT 20
-    `, [website.id]);
-        const publishedExams = publishedExamsRes.rows;
+        const publishedExams = await fetchExamsCache(
+            website.id,
+            'public:published-exams',
+            async () => {
+                const publishedExamsRes = await queryDb(`
+                  SELECT e.id, e.name, e.term, e.exam_category, e.start_date, e.end_date,
+                         d.name AS department_name, c.name AS class_name, ses.name AS session_name, sec.name AS section_name
+                  FROM website_exams e
+                  LEFT JOIN website_departments d ON d.id = e.department_id
+                  LEFT JOIN website_classes c ON c.id = e.class_id
+                  LEFT JOIN website_sessions ses ON ses.id = e.session_id
+                  LEFT JOIN website_sections sec ON sec.id = e.section_id
+                  WHERE e.website_id = $1 AND e.is_published = TRUE
+                  ORDER BY e.start_date DESC, e.id DESC
+                  LIMIT 20
+                `, [website.id]);
+                return publishedExamsRes.rows || [];
+            },
+            120
+        );
         if (!regNo) {
             return NextResponse.json({
                 success: true,

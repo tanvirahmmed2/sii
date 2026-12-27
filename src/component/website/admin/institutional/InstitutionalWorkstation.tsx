@@ -407,7 +407,7 @@ export default function InstitutionalWorkstation({ initialTab = 'missions' }: an
 
     return (
         <div className="w-full min-h-[calc(100vh-80px)] bg-surface p-4 sm:p-6 lg:p-8">
-            <div className="max-w-7xl mx-auto space-y-6">
+            <div className="w-full mx-auto space-y-6">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-5">
                     <div>
                         <span className="text-xs text-fg-subtle font-mono">{website?.domain || 'Portal'}</span>

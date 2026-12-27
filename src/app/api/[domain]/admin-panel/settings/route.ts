@@ -5,7 +5,7 @@ import { getAdminSession, hasAdminModulePermission } from 'src/lib/middleware/ad
 import { uploadImage, deleteImage, CLOUDINARY_FOLDERS } from 'src/lib/database/cloudinary';
 import { ensureWebsiteCurrencies, setWebsiteBaseCurrency, getGatewaysForCurrency } from 'src/lib/database/paymentGateways';
 import { ensureWebsiteCustomThemeExtracted } from 'src/lib/themes/themeService';
-import { invalidateWebsiteThemeAndPagesCache } from 'src/lib/redis/redisClient';
+import { invalidateInstitutionCache, invalidateWebsiteThemeAndPagesCache } from 'src/lib/redis/redisClient';
 async function authorizeSettingsAccess(request: any, website: any, action: any = 'view') {
     const adminSession = await getAdminSession(request);
     if (adminSession) {
@@ -292,7 +292,10 @@ export async function PUT(request: any, context: any) {
                 syncColors: false,
             }).catch(() => null);
         }
-        await invalidateWebsiteThemeAndPagesCache(website.id).catch(() => {});
+        await Promise.all([
+            invalidateWebsiteThemeAndPagesCache(website.id).catch(() => {}),
+            invalidateInstitutionCache(website.id).catch(() => {}),
+        ]);
         const updatedCurrency = updatedWebsite.currency || 'BDT';
         const updatedCurrencies = await ensureWebsiteCurrencies(website.id, updatedCurrency);
         const compatibleGateways = await getGatewaysForCurrency(updatedCurrency);

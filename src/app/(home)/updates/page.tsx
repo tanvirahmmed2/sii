@@ -81,7 +81,7 @@ export default function UpdatesPage() {
       </div>
     </section>
 
-    <section className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 space-y-6">
+    <section className="w-full mx-auto px-4 sm:px-6 lg:px-8 pt-10 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border">
         <div>
           <h2 className="text-xl font-semibold text-fg flex items-center gap-2 tracking-tight">

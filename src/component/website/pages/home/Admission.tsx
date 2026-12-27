@@ -10,7 +10,7 @@ const Admission = () => {
     const { website, websiteSettings, tenantUrl } = useContext<any>(TenantWebsiteContext);
     const schoolName = website?.name || websiteSettings?.school_name || SCHOOL_NAME;
     return (<section className="w-full bg-bg-subtle bg-surface border-b border-border py-16 px-4 sm:px-6 lg:px-8 transition-colors overflow-hidden">
-      <motion.div initial={{ opacity: 0, y: 25 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.2 }} transition={{ duration: 0.5, ease: 'easeOut' }} className="w-full max-w-6xl mx-auto bg-surface border border-border rounded-3xl p-8 sm:p-12 flex flex-col md:flex-row items-start md:items-center justify-between gap-8 hover:shadow-primary/5 hover:border-primary/40 transition-all duration-300">
+      <motion.div initial={{ opacity: 0, y: 25 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.2 }} transition={{ duration: 0.5, ease: 'easeOut' }} className="w-full bg-surface border border-border rounded-3xl p-8 sm:p-12 flex flex-col md:flex-row items-start md:items-center justify-between gap-8 hover:shadow-primary/5 hover:border-primary/40 transition-all duration-300">
         <div className="space-y-3.5 max-w-2xl">
           <span className="text-xs uppercase tracking-[0.25em] font-semibold text-primary block">
             {t("Admissions Enrollment")}</span>

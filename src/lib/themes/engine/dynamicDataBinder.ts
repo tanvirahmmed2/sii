@@ -1,6 +1,6 @@
 import { createHash } from 'crypto';
 import { queryDb } from 'src/lib/database/db';
-import { fetchWithCache } from 'src/lib/redis/redisClient';
+import { fetchFromRedisServer } from 'src/lib/redis/redisClient';
 import { sanitizeSafeUrl } from '../validation';
 import {
     DEMO_ADMISSION_STATUS,
@@ -393,16 +393,63 @@ async function resolveDbBinding(
         return single ? res.rows[0] || null : res.rows || [];
     }
 
-    if (clean === 'institution-heads' || clean === 'institution-head') {
-        const res = await queryDb(
+    if (clean === 'institution-info') {
+        const headRes = await queryDb(
             `SELECT h.id, h.teacher_id, h.title, h.message, h.start_date, h.end_date, h.is_active,
-                    t.name, t.email, COALESCE(t.phone, t.number) AS phone, t.photo_url AS image, des.title AS designation
+                    t.name, t.name AS full_name, t.email, COALESCE(t.phone, t.number) AS phone,
+                    COALESCE(NULLIF(h.photo_url, ''), t.photo_url) AS image,
+                    COALESCE(NULLIF(h.photo_url, ''), t.photo_url) AS photo_url,
+                    des.title AS designation
              FROM website_institution_heads h
              JOIN website_teachers t ON t.id = h.teacher_id AND t.website_id = h.website_id
              LEFT JOIN website_teacher_designation des ON des.id = t.designation_id AND des.website_id = t.website_id
-             WHERE h.website_id = $1 AND h.is_active = TRUE
-             ORDER BY h.id DESC LIMIT $2 OFFSET $3`,
-            [websiteId, limit, offset]
+             WHERE h.website_id = $1 AND h.is_active = TRUE AND t.is_active = TRUE
+             ORDER BY h.start_date DESC NULLS LAST, h.id DESC LIMIT 1`,
+            [websiteId]
+        ).catch(() => ({ rows: [] }));
+        const rawHead = headRes.rows[0] || null;
+        const logoUrl = website?.logo ? sanitizeSafeUrl(String(website.logo), '', { allowDataImage: true }) : '';
+        return {
+            id: websiteId,
+            website_id: websiteId,
+            name: website?.name || '',
+            school_name: website?.name || '',
+            institution_type: website?.institution_type || 'School',
+            eiin_number: website?.eiin_number || '',
+            logo: logoUrl,
+            logo_url: logoUrl,
+            favicon: website?.favicon ? sanitizeSafeUrl(String(website.favicon), '', { allowDataImage: true }) : '',
+            email: website?.contact_email || website?.email || '',
+            contact_email: website?.contact_email || website?.email || '',
+            phone: website?.contact_phone || website?.phone || '',
+            contact_phone: website?.contact_phone || website?.phone || '',
+            address: website?.address || '',
+            facebook_url: website?.facebook_url ? sanitizeSafeUrl(String(website.facebook_url), '') : '',
+            twitter_url: website?.twitter_url ? sanitizeSafeUrl(String(website.twitter_url), '') : '',
+            instagram_url: website?.instagram_url ? sanitizeSafeUrl(String(website.instagram_url), '') : '',
+            youtube_url: website?.youtube_url ? sanitizeSafeUrl(String(website.youtube_url), '') : '',
+            linkedin_url: website?.linkedin_url ? sanitizeSafeUrl(String(website.linkedin_url), '') : '',
+            institution_head: rawHead,
+            head_name: rawHead?.full_name || '',
+            head_title: rawHead?.title || '',
+            head_message: rawHead?.message || '',
+            head_image: rawHead?.image || '',
+        };
+    }
+
+    if (clean === 'institution-heads' || clean === 'institution-head') {
+        const res = await queryDb(
+            `SELECT h.id, h.teacher_id, h.title, h.message, h.start_date, h.end_date, h.is_active,
+                    t.name, t.name AS full_name, t.email, COALESCE(t.phone, t.number) AS phone,
+                    COALESCE(NULLIF(h.photo_url, ''), t.photo_url) AS image,
+                    COALESCE(NULLIF(h.photo_url, ''), t.photo_url) AS photo_url,
+                    des.title AS designation
+             FROM website_institution_heads h
+             JOIN website_teachers t ON t.id = h.teacher_id AND t.website_id = h.website_id
+             LEFT JOIN website_teacher_designation des ON des.id = t.designation_id AND des.website_id = t.website_id
+             WHERE h.website_id = $1 AND h.is_active = TRUE AND t.is_active = TRUE
+             ORDER BY h.start_date DESC NULLS LAST, h.id DESC LIMIT 1`,
+            [websiteId]
         ).catch(() => ({ rows: [] }));
         return single ? res.rows[0] || null : res.rows || [];
     }
@@ -545,10 +592,10 @@ export async function resolveDynamicBindings(opts: {
                 .digest('hex')
                 .slice(0, 16);
             const cacheKey = `website:${websiteId}:binding:${hash}`;
-            const value = await fetchWithCache(
+            const value = await fetchFromRedisServer(
                 cacheKey,
                 () => resolveDbBinding(websiteId, website, b.resolvedApi, b.resolvedFilters, b.single),
-                90
+                120
             );
             return { as: b.as, value };
         })

@@ -113,11 +113,7 @@ export default function CareersPage() {
   return (
     <div className="text-fg bg-bg w-full antialiased pt-6">
       <section className="w-full p-4 md:p-10 lg:p-20 bg-bg-subtle magic-grid-bg border-b border-border">
-        <motion.div initial="hidden" animate="visible" variants={stagger} className="w-full max-w-6xl mx-auto">
-          <motion.span variants={fadeUp} className="magic-pill uppercase tracking-[0.2em] text-xs font-semibold text-fg-muted mb-6">
-            {`${t("Careers at")} ${SITE_NAME}`}
-          </motion.span>
-
+        <motion.div initial="hidden" animate="visible" variants={stagger} className="w-full mx-auto">
           <motion.h1 variants={fadeUp} className="text-4xl sm:text-5xl lg:text-7xl font-semibold leading-[1.05] tracking-tight text-fg mb-8">
             <>
               {t("Build the Infrastructure")}<br />
@@ -149,11 +145,8 @@ export default function CareersPage() {
         </motion.div>
       </section>
 
-      <section id="culture" className="w-full py-20 px-6 max-w-7xl mx-auto scroll-mt-20">
+      <section id="culture" className="w-full py-20 px-6 w-full mx-auto scroll-mt-20">
         <div className="text-center max-w-2xl mx-auto mb-12">
-          <span className="magic-pill magic-pill-primary uppercase tracking-wider mb-3">
-            {t("Culture & Benefits")}
-          </span>
           <h2 className="text-3xl sm:text-4xl font-semibold text-fg tracking-tight">
             {t("Why People Grow With Us")}
           </h2>
@@ -179,11 +172,8 @@ export default function CareersPage() {
       </section>
 
       <section id="teams" className="w-full py-20 px-6 bg-bg-subtle border-y border-border scroll-mt-20">
-        <div className="max-w-6xl mx-auto grid md:grid-cols-[1fr_2fr] gap-16 items-start">
+        <div className="w-full mx-auto grid md:grid-cols-[1fr_2fr] gap-16 items-start">
           <div className="md:sticky md:top-24">
-            <span className="magic-pill magic-pill-primary uppercase tracking-wider mb-3">
-              {t("Inside")} {SITE_NAME}
-            </span>
             <h2 className="text-3xl md:text-4xl font-semibold text-fg leading-tight mb-4 tracking-tight">
               {t("Core Teams &")}<br />{t("Disciplines")}
             </h2>
@@ -207,12 +197,9 @@ export default function CareersPage() {
         </div>
       </section>
 
-      <section className="w-full py-20 px-6 bg-bg magic-dot-bg">
-        <div className="max-w-5xl mx-auto space-y-10">
+      <section className="w-full py-20 px-6 bg-bg">
+        <div className="w-full mx-auto space-y-10">
           <div className="text-center space-y-3">
-            <span className="magic-pill magic-pill-primary uppercase tracking-wider">
-              {t("How We Hire")}
-            </span>
             <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight text-fg">{t("Clear, Respectful Hiring Process")}</h2>
           </div>
 

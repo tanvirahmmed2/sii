@@ -39,8 +39,7 @@ const EXTRA_DEMO_DATA: Record<string, any[]> = {
     { id: 603, name: 'Engr. Sajjad Hossain', designation: 'Member Secretary', organization: 'Campus Foundation', bio: 'Digital infrastructure & research sponsor.' },
   ],
   'institution-heads': [
-    { id: 501, name: 'Prof. Dr. Mahbub Alam', designation: 'Principal', tenure: '2021 – Present', message: 'We cultivate curiosity, discipline, and intellectual courage in every scholar.', image: '' },
-    { id: 502, name: 'Dr. Shamsun Nahar', designation: 'Vice Principal', tenure: '2022 – Present', message: 'Student well-being and academic excellence advance hand in hand.', image: '' },
+    { id: 501, name: 'Prof. Dr. Mahbub Alam', full_name: 'Prof. Dr. Mahbub Alam', title: 'Principal', designation: 'Professor', tenure: '2021 – Present', message: 'We cultivate curiosity, discipline, and intellectual courage in every scholar.', image: '', photo_url: '' },
   ],
   alumni: [
     { id: 401, name: 'Tanvir Ahmed', batch: '2018', achievement: 'Senior Systems Engineer, Global Cloud Lab', department: 'Science' },
@@ -121,6 +120,38 @@ function getDemoPayload(resource: string, slugParam: string | null, limit: numbe
     return { ...DEMO_ADMISSION_STATUS, success: true };
   }
 
+  if (resource === 'institution-info') {
+    const demoHead = EXTRA_DEMO_DATA['institution-heads'][0];
+    const info = {
+      id: 1,
+      website_id: 1,
+      name: 'Cricen International Academy',
+      school_name: 'Cricen International Academy',
+      institution_type: 'School & College',
+      eiin_number: '123456',
+      is_verified: true,
+      logo: '/school-logo.png',
+      logo_url: '/school-logo.png',
+      favicon: '/icon.png',
+      email: 'info@campus.edu',
+      contact_email: 'info@campus.edu',
+      phone: '+880 1700-000000',
+      contact_phone: '+880 1700-000000',
+      address: '120 Academic Avenue, Dhaka 1212',
+      facebook_url: 'https://facebook.com',
+      twitter_url: '',
+      instagram_url: '',
+      youtube_url: '',
+      linkedin_url: '',
+      institution_head: demoHead,
+      head_name: demoHead.full_name,
+      head_title: demoHead.title,
+      head_message: demoHead.message,
+      head_image: demoHead.image,
+    };
+    return { success: true, data: info, institution: info, institution_head: demoHead, meta: { total: 1, limit: 1, offset: 0 } };
+  }
+
   const list = baseMap[resource] || DEMO_NOTICES;
   if (slugParam) {
     const found =
@@ -187,6 +218,26 @@ const LIVE_TABLE_QUERIES: Record<string, { sql: string; detailSql?: string }> = 
     sql: `SELECT id, title, description, awarded_date, recipient_name, image_url AS image
           FROM website_awards WHERE website_id = $1 ORDER BY id DESC LIMIT $2`,
   },
+  'institution-heads': {
+    sql: `SELECT h.id, h.teacher_id, h.title, h.message, h.start_date, h.end_date, h.is_active,
+                 t.name, t.name AS full_name, t.email, COALESCE(t.phone, t.number) AS phone,
+                 COALESCE(des.title, 'Faculty') AS designation,
+                 COALESCE(NULLIF(h.photo_url, ''), t.photo_url) AS image,
+                 COALESCE(NULLIF(h.photo_url, ''), t.photo_url) AS photo_url
+          FROM website_institution_heads h
+          JOIN website_teachers t ON t.id = h.teacher_id AND t.website_id = h.website_id
+          LEFT JOIN website_teacher_designation des ON des.id = t.designation_id AND des.website_id = t.website_id
+          WHERE h.website_id = $1 AND h.is_active = TRUE AND t.is_active = TRUE
+          ORDER BY h.start_date DESC NULLS LAST, h.id DESC LIMIT 1`,
+  },
+  'institution-info': {
+    sql: `SELECT id, name, slug, institution_type, eiin_number, is_verified,
+                 logo, logo AS logo_url, favicon,
+                 contact_email AS email, contact_email,
+                 contact_phone AS phone, contact_phone,
+                 address, facebook_url, twitter_url, instagram_url, youtube_url, linkedin_url
+          FROM websites WHERE id = $1 LIMIT 1`,
+  },
 };
 
 export async function GET(request: Request, context: { params: Promise<{ path: string[] }> }) {
@@ -228,8 +279,31 @@ export async function GET(request: Request, context: { params: Promise<{ path: s
               meta: { total: row ? 1 : 0, limit: 1, offset: 0 },
             });
           }
-          const res = await queryDb(spec.sql, [websiteIdParam, limit]);
+          const res = await queryDb(spec.sql, resource === 'institution-info' || resource === 'institution-heads' ? [websiteIdParam] : [websiteIdParam, limit]);
           if (res.rows.length > 0) {
+            if (resource === 'institution-info') {
+              const siteRow = res.rows[0];
+              const headRes = await queryDb(LIVE_TABLE_QUERIES['institution-heads'].sql, [websiteIdParam]).catch(() => ({ rows: [] as any[] }));
+              const head = headRes.rows[0] || null;
+              const info = {
+                ...siteRow,
+                school_name: siteRow.name,
+                institution_head: head,
+                head_name: head?.full_name || '',
+                head_title: head?.title || '',
+                head_message: head?.message || '',
+                head_image: head?.image || '',
+              };
+              return NextResponse.json({
+                success: true,
+                source: 'live_db',
+                website_id: websiteIdParam,
+                data: info,
+                institution: info,
+                institution_head: head,
+                meta: { total: 1, limit: 1, offset: 0 },
+              });
+            }
             return NextResponse.json({
               success: true,
               source: 'live_db',

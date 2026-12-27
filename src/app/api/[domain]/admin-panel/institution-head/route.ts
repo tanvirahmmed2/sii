@@ -9,6 +9,7 @@ import {
 import {
   fetchInstitutionCache,
   invalidateInstitutionCache,
+  invalidateWebsiteThemeAndPagesCache,
   safeRevalidateWebsiteTags,
 } from 'src/lib/redis/redisClient';
 import {
@@ -167,6 +168,7 @@ export async function POST(request: any, context: any) {
     });
 
     await invalidateInstitutionCache(websiteId);
+    await invalidateWebsiteThemeAndPagesCache(websiteId).catch(() => {});
     safeRevalidateWebsiteTags(websiteId);
 
     return NextResponse.json({
@@ -294,6 +296,7 @@ export async function PUT(request: any, context: any) {
 
     await cleanupReplacedCloudinaryAsset(existing.photo_id, nextPhotoId);
     await invalidateInstitutionCache(websiteId);
+    await invalidateWebsiteThemeAndPagesCache(websiteId).catch(() => {});
     safeRevalidateWebsiteTags(websiteId);
 
     return NextResponse.json({
@@ -335,6 +338,7 @@ export async function DELETE(request: any, context: any) {
 
     await cleanupReplacedCloudinaryAsset(delRes.rows[0]?.photo_id);
     await invalidateInstitutionCache(websiteId);
+    await invalidateWebsiteThemeAndPagesCache(websiteId).catch(() => {});
     safeRevalidateWebsiteTags(websiteId);
 
     return NextResponse.json({ success: true, message: 'Institution head removed.' });

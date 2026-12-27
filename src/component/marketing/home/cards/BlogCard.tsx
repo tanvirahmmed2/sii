@@ -24,7 +24,7 @@ export default function HomeBlogCard({ blog }: any) {
           {coverImage ? (
             <Image src={coverImage} alt={blog.title || t('Blog Cover')} fill sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw" className="object-cover group-hover:scale-105 transition-transform duration-300" />
           ) : (
-            <div className="w-full h-full magic-dot-bg flex flex-col items-center justify-center text-fg-muted p-6 text-center">
+            <div className="w-full h-full flex flex-col items-center justify-center text-fg-muted p-6 text-center">
               <div className="w-12 h-12 rounded-xl bg-surface border border-border flex items-center justify-center text-fg mb-2">
                 <BiBookOpen className="text-2xl" />
               </div>

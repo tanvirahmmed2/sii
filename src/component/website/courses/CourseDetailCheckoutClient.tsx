@@ -138,7 +138,7 @@ export default function CourseDetailCheckoutClient({ slug }: { slug: string }) {
 
   if (loading) {
     return (
-      <div className="max-w-5xl mx-auto p-10 flex justify-center items-center">
+      <div className="w-full p-10 flex justify-center items-center">
         <div className="loader loader-md" />
       </div>
     );
@@ -170,7 +170,7 @@ export default function CourseDetailCheckoutClient({ slug }: { slug: string }) {
     'w-full px-3 py-2 rounded-lg border border-border bg-bg-subtle bg-surface text-xs text-fg placeholder:text-fg-subtle focus:outline-hidden focus:ring-1 focus:ring-primary';
 
   return (
-    <div className="max-w-6xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       <Link href={tenantUrl('/courses')} className="text-xs font-semibold text-primary hover:underline inline-block">
         {"← "}{t("All Courses")}</Link>
 

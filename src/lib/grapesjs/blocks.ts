@@ -8,13 +8,13 @@ export const THEME_ATOMIC_BLOCKS: BuilderBlockSpec[] = [
     id: 'gjs-section',
     label: 'Section',
     category: 'Layout',
-    content: `<section style="padding:48px 16px;width:100%;"><div style="max-width:1280px;margin:0 auto;padding:0 16px;"><p style="color:#64748b;font-size:13px;">Drop blocks into this section</p></div></section>`,
+    content: `<section style="padding:48px 24px;width:100%;"><div style="width:100%;padding:0 16px;"><p style="color:#64748b;font-size:13px;">Drop blocks into this section</p></div></section>`,
   },
   {
     id: 'gjs-container',
     label: 'Container',
     category: 'Layout',
-    content: `<div style="max-width:1280px;margin:0 auto;padding:16px;width:100%;"></div>`,
+    content: `<div style="width:100%;padding:16px;"></div>`,
   },
   {
     id: 'gjs-flex-row',
@@ -93,6 +93,18 @@ export const THEME_ATOMIC_BLOCKS: BuilderBlockSpec[] = [
 
   // Dynamic Data (Allowlisted Public API Blocks)
   {
+    id: 'gjs-api-institution-info',
+    label: 'Institution Info',
+    category: 'Dynamic Data',
+    content: `<div data-gjs-api-endpoint="home/institution-info" style="border:1px solid #e2e8f0;border-radius:14px;padding:20px;background:#ffffff;display:flex;flex-direction:column;gap:10px;width:100%;"><div style="display:flex;align-items:center;gap:12px;"><img data-gjs-bind-field="logo_url" data-gjs-render-as="image" data-gjs-hide-empty="yes" data-role="logo" src="" alt="Institution Logo" style="width:48px;height:48px;border-radius:10px;object-fit:contain;border:1px solid #e2e8f0;padding:4px;background:#ffffff;" /><div><h3 data-gjs-bind-field="name" style="font-size:18px;font-weight:800;color:#0f172a;margin:0;">{{ data.name }}</h3><span data-gjs-bind-field="institution_type" style="font-size:11px;font-weight:600;color:#2563eb;">{{ data.institution_type }}</span></div></div><p style="font-size:13px;color:#475569;margin:0;"><strong>Address:</strong> <span data-gjs-bind-field="address">{{ data.address }}</span></p><p style="font-size:13px;color:#475569;margin:0;"><strong>Email:</strong> <span data-gjs-bind-field="email">{{ data.email }}</span></p><p style="font-size:13px;color:#475569;margin:0;"><strong>Phone:</strong> <span data-gjs-bind-field="phone">{{ data.phone }}</span></p></div>`,
+  },
+  {
+    id: 'gjs-api-institution-head',
+    label: 'Institution Head',
+    category: 'Dynamic Data',
+    content: `<div data-gjs-api-endpoint="home/institution-heads" style="border:1px solid #e2e8f0;border-radius:14px;padding:20px;background:#ffffff;display:flex;align-items:flex-start;gap:16px;width:100%;"><img data-gjs-bind-field="photo_url" data-gjs-render-as="image" data-gjs-hide-empty="yes" data-role="photo" src="" alt="Institution Head" style="width:80px;height:80px;border-radius:12px;object-fit:cover;flex-shrink:0;border:1px solid #e2e8f0;" /><div style="display:flex;flex-direction:column;gap:6px;min-width:0;"><span data-gjs-bind-field="title" data-gjs-bind-fallback="Principal" style="display:inline-flex;align-self:flex-start;padding:2px 10px;border-radius:999px;font-size:10px;font-weight:700;background:#eff6ff;color:#1d4ed8;">{{ data.title }}</span><h3 data-gjs-bind-field="full_name" style="font-size:17px;font-weight:800;color:#0f172a;margin:0;">{{ data.full_name }}</h3><p data-gjs-bind-field="message" style="font-size:13px;line-height:1.6;color:#475569;margin:0;">{{ data.message }}</p></div></div>`,
+  },
+  {
     id: 'gjs-dynamic-list',
     label: 'Dynamic List',
     category: 'Dynamic Data',
@@ -146,13 +158,13 @@ export const THEME_ATOMIC_BLOCKS: BuilderBlockSpec[] = [
     id: 'gjs-navbar',
     label: 'Navbar',
     category: 'Chrome',
-    content: `<header style="position:sticky;top:0;z-index:40;width:100%;background:#ffffff;border-bottom:1px solid #e2e8f0;"><div style="max-width:1280px;margin:0 auto;padding:0 16px;height:64px;display:flex;align-items:center;justify-content:space-between;gap:12px;"><a href="/" data-gjs-site-brand="true" style="font-weight:700;font-size:16px;color:#0f172a;text-decoration:none;">Campus Portal</a><nav style="display:flex;align-items:center;gap:16px;font-size:13px;font-weight:600;"><a href="/" style="color:#334155;text-decoration:none;">Home</a><a href="/notices" style="color:#334155;text-decoration:none;">Notices</a><a href="/courses" style="color:#334155;text-decoration:none;">Courses</a><a href="/contact" style="color:#334155;text-decoration:none;">Contact</a></nav><div style="display:flex;align-items:center;gap:8px;"><a href="/pay" style="padding:7px 14px;border-radius:8px;background:#2563eb;color:#ffffff;font-size:12px;font-weight:600;text-decoration:none;">Pay Fees</a><button type="button" data-gjs-sidebar-toggle="true" style="padding:6px 10px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;cursor:pointer;">☰</button></div></div></header>`,
+    content: `<header style="position:sticky;top:0;z-index:40;width:100%;background:#ffffff;border-bottom:1px solid #e2e8f0;"><div style="width:100%;padding:0 24px;height:64px;display:flex;align-items:center;justify-content:space-between;gap:12px;"><a href="/" data-gjs-site-brand="true" style="font-weight:700;font-size:16px;color:#0f172a;text-decoration:none;">Campus Portal</a><nav style="display:flex;align-items:center;gap:16px;font-size:13px;font-weight:600;"><a href="/" style="color:#334155;text-decoration:none;">Home</a><a href="/notices" style="color:#334155;text-decoration:none;">Notices</a><a href="/courses" style="color:#334155;text-decoration:none;">Courses</a><a href="/contact" style="color:#334155;text-decoration:none;">Contact</a></nav><div style="display:flex;align-items:center;gap:8px;"><a href="/pay" style="padding:7px 14px;border-radius:8px;background:#2563eb;color:#ffffff;font-size:12px;font-weight:600;text-decoration:none;">Pay Fees</a><button type="button" data-gjs-sidebar-toggle="true" style="padding:6px 10px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;cursor:pointer;">☰</button></div></div></header>`,
   },
   {
     id: 'gjs-footer',
     label: 'Footer',
     category: 'Chrome',
-    content: `<footer style="width:100%;background:#0f172a;color:#f8fafc;padding:40px 16px;"><div style="max-width:1280px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:24px;"><div><div data-gjs-site-brand="true" style="font-size:18px;font-weight:700;margin-bottom:8px;">Campus Portal</div><p style="font-size:12px;opacity:0.75;">Official digital academic portal.</p></div><div><h4 style="font-size:11px;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">Quick Links</h4><div style="display:flex;flex-direction:column;gap:6px;font-size:12px;"><a href="/notices" style="color:#cbd5e1;text-decoration:none;">Notices</a><a href="/events" style="color:#cbd5e1;text-decoration:none;">Events</a><a href="/admissions" style="color:#cbd5e1;text-decoration:none;">Admissions</a></div></div><div><h4 style="font-size:11px;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">Support</h4><div style="display:flex;flex-direction:column;gap:6px;font-size:12px;"><a href="/faqs" style="color:#cbd5e1;text-decoration:none;">FAQs</a><a href="/policies" style="color:#cbd5e1;text-decoration:none;">Policies</a><a href="/contact" style="color:#cbd5e1;text-decoration:none;">Contact</a></div></div></div></footer>`,
+    content: `<footer style="width:100%;background:#0f172a;color:#f8fafc;padding:40px 24px;"><div style="width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:24px;"><div><div data-gjs-site-brand="true" style="font-size:18px;font-weight:700;margin-bottom:8px;">Campus Portal</div><p style="font-size:12px;opacity:0.75;">Official digital academic portal.</p></div><div><h4 style="font-size:11px;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">Quick Links</h4><div style="display:flex;flex-direction:column;gap:6px;font-size:12px;"><a href="/notices" style="color:#cbd5e1;text-decoration:none;">Notices</a><a href="/events" style="color:#cbd5e1;text-decoration:none;">Events</a><a href="/admissions" style="color:#cbd5e1;text-decoration:none;">Admissions</a></div></div><div><h4 style="font-size:11px;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">Support</h4><div style="display:flex;flex-direction:column;gap:6px;font-size:12px;"><a href="/faqs" style="color:#cbd5e1;text-decoration:none;">FAQs</a><a href="/policies" style="color:#cbd5e1;text-decoration:none;">Policies</a><a href="/contact" style="color:#cbd5e1;text-decoration:none;">Contact</a></div></div></div></footer>`,
   },
 ];
 

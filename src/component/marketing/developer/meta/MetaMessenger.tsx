@@ -473,7 +473,7 @@ export default function MetaMessenger({
             </div>
           )}
 
-          <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-bg-subtle magic-dot-bg">
+          <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-bg-subtle">
             {loadingMsgs && messages.length === 0 ? (
               <div className="h-full flex items-center justify-center p-8">
                 <div className="loader loader-sm" />

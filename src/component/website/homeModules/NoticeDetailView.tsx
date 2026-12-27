@@ -123,7 +123,7 @@ const NoticeDetailPage = () => {
     const noticeDate = dateValue ? new Date(dateValue) : null;
     const isPinned = Boolean(notice.is_pinned);
     return (<div className="w-full min-h-[calc(100vh-120px)] bg-bg-subtle bg-surface py-8 sm:py-12 px-4 sm:px-6 lg:px-8 transition-colors overflow-hidden">
-      <div className="max-w-6xl mx-auto space-y-6 sm:space-y-8">
+      <div className="w-full space-y-6 sm:space-y-8">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <Link href={tenantUrl ? tenantUrl('/notices') : '/notices'} className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-border bg-surface/80 bg-surface backdrop-blur-sm text-xs font-semibold text-fg-muted hover:text-primary hover:border-primary/40 transition-colors self-start">
             <FiArrowLeft className="w-4 h-4"/>

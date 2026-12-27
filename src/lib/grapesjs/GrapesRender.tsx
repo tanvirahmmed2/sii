@@ -190,6 +190,52 @@ export function GrapesRender({
       });
     }
 
+    // Hydrate institution branding/contact shortcut tags from cached `/api/[domain]/home/institution-info`
+    const hasSiteShortcut = root.querySelector(
+      '[data-gjs-site-logo="true"], [data-gjs-site-address="true"], [data-gjs-site-email="true"], [data-gjs-site-phone="true"], [data-gjs-site-brand="true"]'
+    );
+    if (hasSiteShortcut) {
+      const infoUrl = typeof websiteCtx.getApiEndpoint === 'function'
+        ? websiteCtx.getApiEndpoint('home/institution-info')
+        : `/api/preview/home/institution-info${previewWebsiteId ? `?websiteId=${previewWebsiteId}` : ''}`;
+      fetchTenantPublicApiCached(infoUrl)
+        .then((payload) => {
+          const info = payload?.institution || payload?.data || payload;
+          if (!info || typeof info !== 'object') return;
+          if (info.name) {
+            root.querySelectorAll('[data-gjs-site-brand="true"]').forEach((el) => {
+              el.textContent = String(info.name);
+            });
+          }
+          if (info.logo_url || info.logo) {
+            const safeLogo = sanitizeSafeUrl(String(info.logo_url || info.logo), '', { allowDataImage: true });
+            if (safeLogo) {
+              root.querySelectorAll<HTMLImageElement>('[data-gjs-site-logo="true"]').forEach((img) => {
+                img.src = safeLogo;
+                img.alt = String(info.name || 'Institution Logo');
+                img.style.display = '';
+              });
+            }
+          }
+          if (info.address) {
+            root.querySelectorAll('[data-gjs-site-address="true"]').forEach((el) => {
+              el.textContent = String(info.address);
+            });
+          }
+          if (info.email) {
+            root.querySelectorAll('[data-gjs-site-email="true"]').forEach((el) => {
+              el.textContent = String(info.email);
+            });
+          }
+          if (info.phone) {
+            root.querySelectorAll('[data-gjs-site-phone="true"]').forEach((el) => {
+              el.textContent = String(info.phone);
+            });
+          }
+        })
+        .catch(() => {});
+    }
+
     // Hydrate real scannable QR codes on ID cards, certificates, TCs, receipts, admit cards
     root.querySelectorAll<HTMLElement>('[data-gjs-qr]').forEach((el) => {
       const qrVal = el.getAttribute('data-gjs-qr') || el.textContent?.trim() || 'VERIFY';

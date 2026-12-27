@@ -7,6 +7,7 @@ import { uploadImage, deleteImage, CLOUDINARY_FOLDERS } from 'src/lib/database/c
 import { normalizeWebsiteFont } from 'src/lib/themes/fonts';
 import { ensureWebsiteCustomThemeExtracted } from 'src/lib/themes/themeService';
 import { normalizeLocale } from 'src/lib/i18n/dictionaries';
+import { invalidateInstitutionCache, invalidateWebsiteThemeAndPagesCache } from 'src/lib/redis/redisClient';
 
 export async function GET(request: any, context: any) {
     try {
@@ -232,7 +233,11 @@ export async function PUT(request: any, context: any) {
             meta_title: `${updated.name} - Academic Excellence & Growth`,
             meta_description: `Official portal for ${updated.name}.`,
         };
-        await invalidateWebsiteCache(websiteId);
+        await Promise.all([
+            invalidateWebsiteCache(websiteId),
+            invalidateInstitutionCache(websiteId).catch(() => {}),
+            invalidateWebsiteThemeAndPagesCache(websiteId).catch(() => {}),
+        ]);
         return NextResponse.json({
             success: true,
             message: 'Website settings updated successfully',

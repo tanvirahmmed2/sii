@@ -67,7 +67,7 @@ export default function HomePromos() {
 
   return (
     <section
-      className="w-full relative overflow-hidden bg-bg-subtle select-text border-y border-border magic-dot-bg"
+      className="w-full relative overflow-hidden bg-bg-subtle select-text border-y border-border"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
@@ -89,7 +89,7 @@ export default function HomePromos() {
               key={promo.id}
               className="w-full shrink-0 grow-0 basis-full py-8 sm:py-10 px-4 sm:px-8 flex items-center justify-center"
             >
-              <div className="w-full max-w-6xl mx-auto magic-card p-6 flex flex-col md:flex-row items-center justify-between gap-6">
+              <div className="w-full mx-auto magic-card p-6 flex flex-col md:flex-row items-center justify-between gap-6">
                 <div className="flex flex-col items-center sm:flex-row sm:items-center gap-4 text-center sm:text-left">
                   <div className="w-16 h-16 rounded-full bg-primary text-light shrink-0 flex flex-col items-center justify-center text-center border border-primary-dark">
                     <span className="text-lg sm:text-xl font-semibold font-mono tabular-nums leading-none">

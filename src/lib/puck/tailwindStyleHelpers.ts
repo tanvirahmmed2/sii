@@ -13,8 +13,8 @@ export const MAX_WIDTH_OPTIONS = [
     { label: 'Readable (max-w-4xl)', value: 'max-w-4xl mx-auto' },
     { label: 'Medium (max-w-5xl)', value: 'max-w-5xl mx-auto' },
     { label: 'Standard (max-w-6xl)', value: 'max-w-6xl mx-auto' },
-    { label: 'Wide (max-w-7xl)', value: 'max-w-7xl mx-auto' },
-    { label: 'Full Bleed (w-full)', value: 'max-w-full w-full' },
+    { label: 'Wide (w-full)', value: 'w-full mx-auto' },
+    { label: 'Full Bleed (w-full)', value: 'max-w-full' },
 ];
 
 export const PADDING_OPTIONS = [

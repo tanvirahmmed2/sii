@@ -177,11 +177,7 @@ export default function AcademicsPage() {
   return (
     <div className="text-fg bg-bg w-full antialiased pt-6">
       <section className="w-full p-4 md:p-10 lg:p-20 bg-bg-subtle magic-grid-bg border-b border-border">
-        <motion.div initial="hidden" animate="visible" variants={stagger} className="w-full max-w-6xl mx-auto">
-          <motion.span variants={fadeUp} className="magic-pill uppercase tracking-[0.2em] text-xs font-semibold text-fg-muted mb-6">
-            {t("Tenant Academic Architecture")}
-          </motion.span>
-
+        <motion.div initial="hidden" animate="visible" variants={stagger} className="w-full mx-auto">
           <motion.h1 variants={fadeUp} className="text-4xl sm:text-5xl lg:text-7xl font-semibold leading-[1.05] tracking-tight text-fg mb-8">
             <>
               {t("Modular Systems for")}<br />
@@ -213,7 +209,7 @@ export default function AcademicsPage() {
         </motion.div>
       </section>
 
-      <section className="w-full py-20 px-6 max-w-7xl mx-auto border-b border-border">
+      <section className="w-full py-20 px-6 w-full mx-auto border-b border-border">
         <motion.div initial="hidden" whileInView="visible" viewport={{ once: false, margin: '-40px' }} variants={stagger} className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {CORE_PILLARS.map((value, i) => (
             <motion.div key={i} variants={fadeUp} className="magic-card p-6 flex flex-col gap-4">
@@ -228,9 +224,8 @@ export default function AcademicsPage() {
       </section>
 
       <section className="w-full py-20 px-6 bg-bg-subtle border-b border-border">
-        <div className="max-w-6xl mx-auto grid md:grid-cols-[1fr_2fr] gap-16 items-start">
+        <div className="w-full mx-auto grid md:grid-cols-[1fr_2fr] gap-16 items-start">
           <motion.div className="md:sticky md:top-24" initial="hidden" whileInView="visible" viewport={{ once: false }} variants={fadeUp}>
-            <span className="magic-pill magic-pill-primary uppercase tracking-wider mb-3">{t("Hierarchy Engine")}</span>
             <h2 className="text-3xl md:text-4xl font-semibold text-fg leading-tight mb-4 tracking-tight">
               {t("Four Institutional")}<br />{t("Structure Models")}
             </h2>
@@ -268,11 +263,8 @@ export default function AcademicsPage() {
         </div>
       </section>
 
-      <section className="w-full py-20 px-6 max-w-7xl mx-auto">
+      <section className="w-full py-20 px-6 w-full mx-auto">
         <motion.div initial="hidden" whileInView="visible" viewport={{ once: false }} variants={stagger} className="text-center mb-12 max-w-3xl mx-auto">
-          <motion.span variants={fadeUp} className="magic-pill magic-pill-primary uppercase tracking-wider mb-3">
-            {t("Relational Architecture")}
-          </motion.span>
           <motion.h2 variants={fadeUp} className="text-3xl sm:text-4xl font-semibold tracking-tight text-fg mb-3">
             {t("How Tenant Academic Records Connect")}
           </motion.h2>
@@ -295,9 +287,8 @@ export default function AcademicsPage() {
         </div>
       </section>
 
-      <section className="w-full py-20 px-6 bg-bg-subtle border-y border-border magic-dot-bg">
-        <motion.div className="mx-auto text-center flex flex-col items-center max-w-5xl" initial="hidden" whileInView="visible" viewport={{ once: false }} variants={fadeUp}>
-          <span className="magic-pill magic-pill-primary uppercase tracking-wider mb-4">{t("End-to-End Student Lifecycle")}</span>
+      <section className="w-full py-20 px-6 bg-bg-subtle border-y border-border">
+        <motion.div className="mx-auto text-center flex flex-col items-center w-full" initial="hidden" whileInView="visible" viewport={{ once: false }} variants={fadeUp}>
           <h2 className="text-3xl sm:text-5xl font-semibold tracking-tight leading-[1.08] text-fg mb-8">
             {t("Admission to Alumni.")}<br />{t("Unified in One Core.")}
           </h2>
@@ -330,9 +321,8 @@ export default function AcademicsPage() {
         </motion.div>
       </section>
 
-      <section className="w-full py-20 px-6 max-w-7xl mx-auto border-b border-border">
+      <section className="w-full py-20 px-6 w-full mx-auto border-b border-border">
         <div className="text-center mb-12 max-w-3xl mx-auto">
-          <span className="magic-pill magic-pill-primary uppercase tracking-wider mb-3">{t("Frontend Portals")}</span>
           <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight text-fg">
             {t("Tailored Interfaces for Every Campus Role")}
           </h2>
@@ -361,9 +351,8 @@ export default function AcademicsPage() {
         </div>
       </section>
 
-      <section className="w-full py-20 px-6 max-w-7xl mx-auto">
+      <section className="w-full py-20 px-6 w-full mx-auto">
         <motion.div initial="hidden" whileInView="visible" viewport={{ once: false }} variants={stagger} className="text-center mb-12 max-w-3xl mx-auto">
-          <motion.span variants={fadeUp} className="magic-pill magic-pill-primary uppercase tracking-wider mb-3">{t("Backend Service Layer")}</motion.span>
           <motion.h2 variants={fadeUp} className="text-3xl sm:text-4xl font-semibold tracking-tight text-fg">
             {t("How Academic Server Handlers Operate")}
           </motion.h2>

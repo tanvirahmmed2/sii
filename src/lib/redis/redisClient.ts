@@ -786,17 +786,10 @@ export async function fetchWithCache<T>(
           return cached as unknown as T;
         }
       }
-    } else {
-      const memCached = l1Get(key);
-      if (memCached !== null) {
-        try {
-          return JSON.parse(memCached) as T;
-        } catch {
-          return memCached as unknown as T;
-        }
-      }
     }
-  } catch {}
+  } catch (err: any) {
+    console.warn(`[Redis] GET failed for "${key}":`, err?.message || err);
+  }
 
   const state = getState();
   const withTimeout = <R>(promise: Promise<R>, timeoutMs: number, label: string): Promise<R> => {
@@ -825,13 +818,14 @@ export async function fetchWithCache<T>(
     const result = await withTimeout(fetcher(), 15000, `Cache fetch (${key})`);
     if (result !== undefined && result !== null) {
       const payload = typeof result === 'string' ? result : JSON.stringify(result);
-      l1Set(key, payload, ttl);
       try {
         const client = await ensureRedisReady();
         if (client && isRedisConnected()) {
           await client.set(key, payload, 'EX', ttl);
         }
-      } catch {}
+      } catch (err: any) {
+        console.warn(`[Redis] SET failed for "${key}":`, err?.message || err);
+      }
     }
     return result;
   })().finally(() => {
@@ -1395,14 +1389,6 @@ export async function setWebsiteContextCache(input: {
   const aliasSetKey = `website:context:aliases:${numericId}`;
   const aliases = buildWebsiteHostAliases(input);
 
-  l1Set(idKey, serializedContext, ttl);
-  if (contextPayload.academicConfig) {
-    l1Set(cfgKey, serializedConfig, ttl);
-  }
-  for (const alias of aliases) {
-    l1Set(`website:context:domain:${alias}`, serializedContext, ttl);
-  }
-
   try {
     const client = await ensureRedisReady();
     if (client && isRedisConnected()) {
@@ -1420,7 +1406,9 @@ export async function setWebsiteContextCache(input: {
       }
       await pipeline.exec();
     }
-  } catch {}
+  } catch (err: any) {
+    console.warn('[Redis] setWebsiteContextCache failed:', err?.message || err);
+  }
 
   return contextPayload;
 }
@@ -1448,23 +1436,14 @@ export async function getWebsiteContextFromCache(
           try {
             const parsed = JSON.parse(cached) as CachedWebsiteContext;
             if (parsed?.websiteId) {
-              l1Set(key, cached, 300);
               return parsed;
             }
           } catch {}
         }
       }
     }
-  } catch {}
-
-  for (const key of candidateKeys) {
-    const mem = l1Get(key);
-    if (mem) {
-      try {
-        const parsed = JSON.parse(mem) as CachedWebsiteContext;
-        if (parsed?.websiteId) return parsed;
-      } catch {}
-    }
+  } catch (err: any) {
+    console.warn('[Redis] getWebsiteContextFromCache failed:', err?.message || err);
   }
   return null;
 }
@@ -2216,7 +2195,7 @@ export async function fetchInstitutionCache<T = any>(
 ): Promise<T> {
   const cleanId = String(websiteId || '').trim();
   if (!cleanId) return fetcher();
-  return fetchWithCache(`website:institution:${cleanId}:${normalizeCacheSubKey(queryKey)}`, fetcher, ttlSeconds);
+  return fetchFromRedisServer(`website:institution:${cleanId}:${normalizeCacheSubKey(queryKey)}`, fetcher, ttlSeconds);
 }
 
 export async function invalidateInstitutionCache(websiteId?: number | string): Promise<void> {
@@ -2379,6 +2358,8 @@ export async function invalidateWebsiteThemeAndPagesCache(
       invalidateCache('website:*:page:*'),
       invalidateCache('website:*:modular-files'),
       invalidateCache('website:*:binding:*'),
+      invalidateCache('website:*:batch:*'),
+      invalidateCache('website:institution:*'),
     ]);
     return;
   }
@@ -2387,6 +2368,8 @@ export async function invalidateWebsiteThemeAndPagesCache(
     invalidateCache(`website:${cleanId}`),
     invalidateCache(`website:${cleanId}:modular-files`),
     invalidateCache(`website:${cleanId}:binding:*`),
+    invalidateCache(`website:${cleanId}:batch:*`),
+    invalidateCache(`website:institution:${cleanId}:*`),
   ];
   if (slug) {
     const cleanSlug = String(slug).trim().toLowerCase().replace(/^\/+|\/+$/g, '');

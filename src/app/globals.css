@@ -85,11 +85,6 @@
   background-size: 28px 28px;
 }
 
-.magic-dot-bg {
-  background-image: radial-gradient(var(--border-hover) 1px, transparent 1px);
-  background-size: 18px 18px;
-}
-
 @layer components {
 .magic-card {
   background-color: var(--surface);

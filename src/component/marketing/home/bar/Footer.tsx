@@ -25,9 +25,9 @@ const Footer = () => {
   const isDark = theme === 'dark';
 
   return (<footer className="w-full bg-bg-subtle border-t border-border px-4 sm:px-6 lg:px-8 py-12 sm:py-16 text-fg transition-colors">
-    <div className="w-full max-w-7xl mx-auto flex flex-col space-y-14">
+    <div className="w-full flex flex-col space-y-14">
 
-      <div className="p-6 sm:p-8 magic-card magic-dot-bg">
+      <div className="p-6 sm:p-8 magic-card">
         <SubscribeForm source="HOME_FOOTER" />
       </div>
 
@@ -98,7 +98,7 @@ const Footer = () => {
       </div>
 
       <div className="py-4 flex flex-col items-center justify-center gap-3 text-center">
-        <Image src={'/icon.png'} alt={`${SITE_NAME} ${t('Logo')}`} width={88} height={88} className='w-12 h-12 object-contain'/>
+        <Image src={'/icon.png'} alt={`${SITE_NAME} ${t('Logo')}`} width={88} height={88} className='w-12 h-12 object-contain' />
         <Link href="/" className="text-4xl sm:text-7xl lg:text-8xl uppercase font-semibold tracking-tight text-fg hover:text-primary transition-colors inline-block">
           {SITE_NAME}
         </Link>
@@ -120,10 +120,10 @@ const Footer = () => {
           <LanguageSwitcher scope="platform" variant="compact" />
           <div className="inline-flex items-center p-0.5 rounded-md border border-border bg-surface text-xs">
             <button type="button" onClick={() => (typeof setTheme === 'function' ? setTheme('light') : typeof toggleTheme === 'function' ? toggleTheme() : null)} className={`px-2 py-1 rounded text-xs font-medium transition-colors cursor-pointer ${!isDark ? 'bg-primary text-light' : 'text-fg-muted hover:text-fg'}`} title={t("Light Mode")}>
-              <CgSun/>
+              <CgSun />
             </button>
             <button type="button" onClick={() => (typeof setTheme === 'function' ? setTheme('dark') : typeof toggleTheme === 'function' ? toggleTheme() : null)} className={`px-2 py-1 rounded text-xs font-medium transition-colors cursor-pointer ${isDark ? 'bg-primary text-light' : 'text-fg-muted hover:text-fg'}`} title={t("Dark Mode")}>
-              <CgMoon/>
+              <CgMoon />
             </button>
           </div>
 

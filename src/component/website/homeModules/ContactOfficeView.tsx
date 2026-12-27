@@ -74,7 +74,7 @@ const Contact = () => {
         }
     };
     return (<div className="w-full min-h-[calc(100vh-120px)] bg-bg-subtle bg-surface py-10 px-4 sm:px-6 lg:px-8 overflow-hidden">
-      <div className="w-full max-w-6xl mx-auto space-y-8">
+      <div className="w-full space-y-8">
 
         <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }} className="border-b border-border pb-6">
           <h1 className="font-serif text-3xl sm:text-4xl font-normal text-fg tracking-tight">

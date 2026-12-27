@@ -78,7 +78,7 @@ export default function CreatorAuthLayout({
         </div>
       </div>
 
-      <div className="flex-1 flex flex-col justify-center items-center px-4 py-8 sm:px-6 lg:p-10 bg-bg w-full min-h-screen lg:min-h-0 magic-dot-bg">
+      <div className="flex-1 flex flex-col justify-center items-center px-4 py-8 sm:px-6 lg:p-10 bg-bg w-full min-h-screen lg:min-h-0">
         <div className="w-full max-w-sm sm:max-w-md mx-auto my-auto flex flex-col justify-center">
           <div className="lg:hidden w-full mb-4 flex items-center justify-between px-1 shrink-0">
             <Link

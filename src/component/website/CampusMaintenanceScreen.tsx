@@ -169,7 +169,7 @@ export default function CampusMaintenanceScreen() {
       />
 
       {/* Main Content Area styled like main (home) editorial sections */}
-      <main className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20 space-y-12 relative z-10 flex-1 flex flex-col justify-center">
+      <main className="w-full px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20 space-y-12 relative z-10 flex-1 flex flex-col justify-center">
         <section className="text-center space-y-6 max-w-3xl mx-auto">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-secondary-soft border border-secondary-border text-secondary text-xs font-semibold tracking-wide uppercase">
             <span className="relative flex h-2 w-2">
@@ -262,7 +262,7 @@ export default function CampusMaintenanceScreen() {
 
       {/* Structured Footer matching main (home) Footer.tsx */}
       <footer className="w-full bg-primary bg-surface px-4 sm:px-6 lg:px-8 py-10 text-fg-muted transition-colors border-t border-border relative z-10">
-        <div className="max-w-6xl mx-auto space-y-8">
+        <div className="w-full space-y-8">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pb-8 border-b border-border">
             <div className="space-y-2">
               <p className="text-sm font-bold text-light tracking-tight">{name}</p>

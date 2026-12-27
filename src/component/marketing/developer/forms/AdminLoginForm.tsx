@@ -151,9 +151,6 @@ export default function AdminLoginForm() {
     };
     return (<div className="w-full magic-card p-6 sm:p-7 space-y-5 relative overflow-hidden">
       <div className="space-y-1.5">
-        <div className="flex items-center gap-2">
-          <span className="magic-pill magic-pill-primary text-[11px]">{t("Developer Access")}</span>
-        </div>
         <h1 className="text-xl font-semibold tracking-tight text-fg">
           {SITE_NAME} {t("Developer Access")}</h1>
         <p className="text-xs font-normal text-fg-muted">

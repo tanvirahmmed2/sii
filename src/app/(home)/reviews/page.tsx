@@ -56,7 +56,7 @@ export default function PublicReviewsPage() {
     setPage(1);
   };
 
-  return (<div className="min-h-screen py-12 px-4 sm:px-6 lg:px-8 w-full max-w-7xl mx-auto space-y-10">
+  return (<div className="min-h-screen py-12 px-4 sm:px-6 lg:px-8 w-full mx-auto space-y-10">
     <div className="text-center max-w-3xl mx-auto space-y-3">
       <h1 className="text-3xl sm:text-5xl font-semibold text-fg tracking-tight leading-tight">
         {t("Loved by Creators, Trusted Worldwide")}
@@ -197,7 +197,7 @@ export default function PublicReviewsPage() {
       </button>
     </div>)}
 
-    <div className="magic-card magic-dot-bg p-8 sm:p-10 text-center w-full space-y-5">
+    <div className="magic-card p-8 sm:p-10 text-center w-full space-y-5">
       <h2 className="text-2xl sm:text-3xl font-semibold text-fg tracking-tight">
         {t("Ready to Elevate Your Institution?")}
       </h2>

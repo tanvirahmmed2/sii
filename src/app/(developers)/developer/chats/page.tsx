@@ -392,7 +392,7 @@ export default function DeveloperChatsPage() {
                 </button>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-bg-subtle magic-dot-bg">
+              <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-bg-subtle">
                 {loadingMessages ? (<div className="py-16 text-center">
                     <LoadingScreen fullScreen={false} size="sm" label="Loading messages..."/>
                   </div>) : messages.length === 0 ? (<div className="py-20 text-center text-fg-subtle text-xs">

@@ -59,7 +59,7 @@ export default function AdmissionPortalPage() {
             return true;
         });
     }, [circulars, methodFilter, searchQuery]);
-    return (<div className="w-full min-h-screen bg-bg-subtle bg-surface py-10 px-4 sm:px-6 lg:px-8 space-y-8 transition-colors max-w-6xl mx-auto overflow-hidden">
+    return (<div className="w-full min-h-screen bg-bg-subtle bg-surface py-10 px-4 sm:px-6 lg:px-8 space-y-8 transition-colors w-full overflow-hidden">
       <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }} className="w-full border-b border-border pb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
 

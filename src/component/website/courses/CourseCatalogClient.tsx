@@ -65,7 +65,7 @@ export default function CourseCatalogClient({ scope }: CourseCatalogClientProps)
   }, [courses, search, priceFilter, levelFilter]);
 
   return (
-    <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <div className="w-full mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-border pb-5">
         <div className="space-y-1">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-primary">

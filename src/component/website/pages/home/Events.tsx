@@ -49,7 +49,7 @@ const Events = () => {
         return list.slice(0, 3);
     }, [events, activeTab]);
     return (<section className="w-full bg-surface border-b border-border py-16 px-4 sm:px-6 lg:px-8 transition-colors overflow-hidden">
-      <div className="w-full max-w-6xl mx-auto space-y-8">
+      <div className="w-full space-y-8">
         <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.2 }} transition={{ duration: 0.5 }} className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-border pb-5">
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-[10px] font-semibold uppercase tracking-wider">

@@ -60,7 +60,7 @@ export default function TutorialsPage() {
 
   return (<main className="min-h-screen bg-bg pb-24">
     <section className="relative overflow-hidden bg-bg-subtle magic-grid-bg text-fg pt-16 pb-16 px-4 lg:px-8 border-b border-border">
-      <div className="max-w-6xl mx-auto text-center relative z-10 space-y-4">
+      <div className="w-full mx-auto text-center relative z-10 space-y-4">
         <h1 className="text-3xl sm:text-5xl font-semibold tracking-tight max-w-3xl mx-auto leading-tight">
           {t("Learn How to Build, Customize & Scale")}
         </h1>
@@ -81,7 +81,7 @@ export default function TutorialsPage() {
       </div>
     </section>
 
-    <section className="w-full max-w-7xl mx-auto px-4 lg:px-8 pt-10">
+    <section className="w-full mx-auto px-4 lg:px-8 pt-10">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 border-b border-border">
         <div>
           <h2 className="text-xl font-semibold text-fg flex items-center gap-2 tracking-tight">
@@ -135,7 +135,7 @@ export default function TutorialsPage() {
           return (<a key={tut.id} href={videoLink} target="_blank" rel="noopener noreferrer" className="magic-card group flex flex-col justify-between overflow-hidden cursor-pointer" title={t('Watch "{{title}}" on YouTube', { title: tut.title })}>
             <div>
               <div className="relative aspect-16/10 overflow-hidden bg-surface-muted border-b border-border flex items-center justify-center">
-                {thumbUrl ? (<Image src={thumbUrl} alt={tut.title || t('Tutorial video cover')} fill sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw" className="object-cover group-hover:scale-105 transition-transform duration-300"/>) : (<div className="w-full h-full magic-dot-bg flex flex-col items-center justify-center text-fg-muted p-6 text-center">
+                {thumbUrl ? (<Image src={thumbUrl} alt={tut.title || t('Tutorial video cover')} fill sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw" className="object-cover group-hover:scale-105 transition-transform duration-300"/>) : (<div className="w-full h-full flex flex-col items-center justify-center text-fg-muted p-6 text-center">
                   <BiVideo className="text-3xl text-fg-subtle mb-2"/>
                   <span className="text-xs font-medium uppercase tracking-wider text-fg-muted">
                     {t("YouTube Guide")}
@@ -174,8 +174,8 @@ export default function TutorialsPage() {
       </div>)}
     </section>
 
-    <section className="w-full max-w-7xl mx-auto px-4 lg:px-8 mt-16">
-      <div className="magic-card magic-dot-bg p-8 sm:p-10 flex flex-col md:flex-row items-center justify-between gap-6">
+    <section className="w-full mx-auto px-4 lg:px-8 mt-16">
+      <div className="magic-card p-8 sm:p-10 flex flex-col md:flex-row items-center justify-between gap-6">
         <div className="space-y-2 max-w-xl text-center md:text-left">
           <h3 className="text-2xl font-semibold tracking-tight text-fg">
             {t("Ready to master your creator presence?")}

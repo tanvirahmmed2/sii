@@ -85,7 +85,7 @@ function AcademicResultsContent() {
         }
     };
     return (<div className="w-full min-h-[calc(100vh-120px)] bg-bg-subtle bg-surface py-10 sm:py-16 px-4 sm:px-6 lg:px-8 transition-colors overflow-hidden">
-      <div className="w-full max-w-5xl mx-auto space-y-8 sm:space-y-10">
+      <div className="w-full space-y-8 sm:space-y-10">
         
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-5">
           <div className="flex items-center gap-2">

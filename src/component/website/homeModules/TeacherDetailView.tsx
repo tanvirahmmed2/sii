@@ -37,7 +37,7 @@ const TeacherPublicProfilePage = () => {
             return null;
         return new Date(date).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
     };
-    return (<div className="w-full min-h-[calc(100vh-120px)] bg-bg-subtle bg-surface py-10 px-4 sm:px-6 lg:px-8 space-y-8 transition-colors max-w-5xl mx-auto">
+    return (<div className="w-full min-h-[calc(100vh-120px)] bg-bg-subtle bg-surface py-10 px-4 sm:px-6 lg:px-8 space-y-8 transition-colors w-full">
       <div className="flex items-center justify-between border-b border-border pb-4">
         <Link href={tenantUrl('/teachers')} className="px-4 py-2 rounded-xl border border-border text-xs font-medium text-fg-muted hover:border-primary/50 hover:text-primary transition-all">
           {"← "}{t("Back to Faculty Roster")}</Link>

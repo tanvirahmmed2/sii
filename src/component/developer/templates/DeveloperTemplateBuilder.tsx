@@ -67,7 +67,6 @@ export default function DeveloperTemplateBuilder({
     if (loading) {
         return (
             <div className="h-screen w-screen flex flex-col items-center justify-center bg-bg magic-grid-bg text-fg-muted text-xs gap-2">
-                <span className="magic-pill magic-pill-primary font-mono uppercase tracking-wider">{title}</span>
                 <span>{t('Loading GrapesJS Template Studio...')}</span>
             </div>
         );

@@ -122,7 +122,6 @@ export default function PosterTemplateTable() {
       <div className="magic-card p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="magic-pill magic-pill-primary">{t("Template Registry")}</span>
             <span className="magic-pill tabular-nums">{templates.length} {t("template")}{templates.length !== 1 ? 's' : ''}</span>
           </div>
           <h1 className="text-xl font-semibold text-fg tracking-tight">

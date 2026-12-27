@@ -37,7 +37,7 @@ const FinanceSystem: React.FC = () => {
   const { t } = useTranslation('common');
   return (
     <section className="w-full py-16 sm:py-24 px-4 sm:px-6 lg:px-8 bg-bg-subtle border-b border-border transition-colors">
-      <div className="w-full max-w-7xl mx-auto space-y-12">
+      <div className="w-full mx-auto space-y-12">
         <div className="text-center space-y-3 max-w-3xl mx-auto">
           <h2 className="text-2xl sm:text-4xl lg:text-5xl font-semibold text-fg tracking-tight leading-snug">
             {t('home.financeTitle')}

@@ -739,31 +739,12 @@ export async function resolveWebsite(identifier: string | number, options: any =
   const now = Date.now();
   const bypassCache = options.bypassCache === true;
 
-  if (!bypassCache && websiteCache.has(cleanId)) {
-    const cached = websiteCache.get(cleanId);
-    if (cached && now < cached.expiresAt) {
-      return cached.website;
-    }
-    websiteCache.delete(cleanId);
-  }
-
   if (!bypassCache) {
     const redisData = await getCachedWebsiteFromRedis(cleanId);
     if (redisData === '__NULL__') {
-      websiteCache.set(cleanId, {
-        website: null,
-        expiresAt: now + DEFAULT_NEGATIVE_CACHE_TTL_MS,
-      });
       return null;
     }
     if (redisData && typeof redisData === 'object') {
-      const ttl = options.ttlMs || DEFAULT_CACHE_TTL_MS;
-      const entry = { website: redisData, expiresAt: now + ttl };
-      websiteCache.set(cleanId, entry);
-      if (redisData.slug) websiteCache.set(String(redisData.slug).toLowerCase(), entry);
-      if (redisData.subdomain) websiteCache.set(String(redisData.subdomain).toLowerCase(), entry);
-      if (redisData.custom_domain) websiteCache.set(String(redisData.custom_domain).toLowerCase(), entry);
-      if (redisData.id) websiteCache.set(String(redisData.id), entry);
       return redisData;
     }
   }

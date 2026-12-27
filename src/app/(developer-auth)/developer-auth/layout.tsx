@@ -12,7 +12,7 @@ export default async function DeveloperAuthLayout({ children }: any) {
     if (session && session.isActive !== false) {
         redirect('/developer');
     }
-    return (<div className="min-h-screen bg-bg magic-dot-bg text-fg flex flex-col justify-center items-center p-4 antialiased">
+    return (<div className="min-h-screen bg-bg text-fg flex flex-col justify-center items-center p-4 antialiased">
       <div className="w-full max-w-sm">
         {children}
       </div>

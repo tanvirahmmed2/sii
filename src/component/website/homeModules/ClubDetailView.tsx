@@ -66,7 +66,7 @@ const ClubDetailsPage = () => {
       </div>);
     }
     return (<div className="w-full min-h-[calc(100vh-120px)] bg-bg-subtle bg-surface py-10 px-4 sm:px-6 lg:px-8 transition-colors overflow-hidden">
-      <div className="max-w-5xl mx-auto space-y-6">
+      <div className="w-full space-y-6">
 
         <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.3 }}>
           <button onClick={() => router.push(tenantUrl('/clubs'))} className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-border bg-surface/80 bg-surface backdrop-blur-sm text-xs font-semibold text-fg-muted hover:text-primary hover:border-primary/40 transition-colors cursor-pointer">

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { resolveWebsiteFromRequest } from 'src/lib/middleware/websiteResolver';
 import { getWebsiteAcademicConfig } from 'src/lib/modules/academicConfig';
+import { fetchInstitutionCache } from 'src/lib/redis/redisClient';
 
 export async function GET(request: any, context: any) {
     try {
@@ -10,10 +11,14 @@ export async function GET(request: any, context: any) {
             return NextResponse.json({ success: false, error: 'Educational institution portal not found.' }, { status: 404 });
         }
 
-        const academicConfig = await getWebsiteAcademicConfig(website);
-        const primaryCol = academicConfig.primary_col || 'class';
+        const payload = await fetchInstitutionCache(
+            website.id,
+            'public:academic-config-full',
+            async () => {
+                const academicConfig = await getWebsiteAcademicConfig(website);
+                const primaryCol = academicConfig.primary_col || 'class';
 
-        const [deptRes, classRes, sessionRes, semesterRes, sectionRes] = await Promise.all([
+                const [deptRes, classRes, sessionRes, semesterRes, sectionRes] = await Promise.all([
             academicConfig.use_department || primaryCol === 'department'
                 ? queryDb(
                     `SELECT d.id,
@@ -108,24 +113,27 @@ export async function GET(request: any, context: any) {
                             ? sections
                             : classes;
 
-        const payload = {
-            academic_config: academicConfig,
-            primary_col: primaryCol,
-            primary_label: academicConfig.labels?.[primaryCol] || 'Academic',
-            primary_items: primaryItems,
-            departments,
-            classes,
-            sessions,
-            semesters,
-            sections,
-        };
+                return {
+                    academic_config: academicConfig,
+                    primary_col: primaryCol,
+                    primary_label: academicConfig.labels?.[primaryCol] || 'Academic',
+                    primary_items: primaryItems,
+                    departments,
+                    classes,
+                    sessions,
+                    semesters,
+                    sections,
+                };
+            },
+            300
+        );
 
         return NextResponse.json({
             success: true,
-            data: primaryItems,
+            data: payload.primary_items,
             meta: {
-                total: primaryItems.length,
-                limit: primaryItems.length || 1,
+                total: payload.primary_items.length,
+                limit: payload.primary_items.length || 1,
                 offset: 0,
                 hasMore: false,
             },

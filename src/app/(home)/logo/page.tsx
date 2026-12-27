@@ -16,7 +16,7 @@ export default function LogoPage() {
   };
   return (
     <section
-      className="min-h-[calc(100vh-8rem)] w-full flex flex-col items-center justify-center px-4 py-24 bg-bg magic-dot-bg transition-colors"
+      className="min-h-[calc(100vh-8rem)] w-full flex flex-col items-center justify-center px-4 py-24 bg-bg transition-colors"
       aria-label={`${SITE_NAME} Logo`}
     >
       <script

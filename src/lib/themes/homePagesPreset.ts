@@ -97,7 +97,7 @@ function makeCollectionPage(opts: {
                         alignment: 'text-left',
                         fontFamilyClass: 'font-sans',
                         paddingClass: 'py-10 sm:py-14 px-4 sm:px-6 lg:px-8',
-                        maxWidthClass: 'max-w-6xl mx-auto',
+                        maxWidthClass: 'w-full',
                         tailwindClasses: 'border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60',
                     },
                 },
@@ -125,7 +125,7 @@ function makeCollectionPage(opts: {
                         cardShadowClass: 'shadow-xs',
                         cardPaddingClass: 'p-5',
                         paddingClass: 'py-10 px-4 sm:px-6 lg:px-8',
-                        maxWidthClass: 'max-w-6xl mx-auto',
+                        maxWidthClass: 'w-full',
                     },
                 },
                 ...(opts.extraBlocks || []),
@@ -271,7 +271,7 @@ export const ALL_HOME_PAGE_BLUEPRINTS: HomePageBlueprintSpec[] = [
                                     columnsTablet: 2,
                                     columnsMobile: 1,
                                     gapClass: 'gap-5',
-                                    maxWidthClass: 'max-w-6xl mx-auto',
+                                    maxWidthClass: 'w-full',
                                     paddingClass: 'p-0',
                                     col_0: [
                                         {
@@ -497,7 +497,7 @@ export const ALL_HOME_PAGE_BLUEPRINTS: HomePageBlueprintSpec[] = [
                         enableSearch: false,
                         columnsDesktop: 1,
                         paddingClass: 'py-10 px-4 sm:px-6 lg:px-8',
-                        maxWidthClass: 'max-w-5xl mx-auto',
+                        maxWidthClass: 'w-full',
                     },
                 },
                 {
@@ -522,7 +522,7 @@ export const ALL_HOME_PAGE_BLUEPRINTS: HomePageBlueprintSpec[] = [
                         viewAllHref: '',
                         viewAllLabel: '',
                         paddingClass: 'py-10 px-4 sm:px-6 lg:px-8',
-                        maxWidthClass: 'max-w-6xl mx-auto',
+                        maxWidthClass: 'w-full',
                     },
                 },
             ],
@@ -587,7 +587,7 @@ export const ALL_HOME_PAGE_BLUEPRINTS: HomePageBlueprintSpec[] = [
                     enableSearch: false,
                     columnsDesktop: 1,
                     paddingClass: 'py-8 px-4 sm:px-6 lg:px-8',
-                    maxWidthClass: 'max-w-5xl mx-auto',
+                    maxWidthClass: 'w-full',
                 },
             },
         ],
@@ -696,7 +696,7 @@ export const ALL_HOME_PAGE_BLUEPRINTS: HomePageBlueprintSpec[] = [
                                     columnsTablet: 2,
                                     columnsMobile: 1,
                                     gapClass: 'gap-5',
-                                    maxWidthClass: 'max-w-6xl mx-auto',
+                                    maxWidthClass: 'w-full',
                                     paddingClass: 'p-0',
                                     col_0: [
                                         {
@@ -996,7 +996,7 @@ export const ALL_HOME_PAGE_BLUEPRINTS: HomePageBlueprintSpec[] = [
                                     columnsTablet: 2,
                                     columnsMobile: 1,
                                     gapClass: 'gap-5',
-                                    maxWidthClass: 'max-w-6xl mx-auto',
+                                    maxWidthClass: 'w-full',
                                     paddingClass: 'p-0',
                                     col_0: [
                                         {

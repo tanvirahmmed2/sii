@@ -29,7 +29,7 @@ const News = () => {
         fetchNews();
     }, [getApiEndpoint]);
     return (<section className="w-full bg-bg-subtle bg-surface border-b border-border py-16 px-4 sm:px-6 lg:px-8 transition-colors overflow-hidden">
-      <div className="w-full max-w-6xl mx-auto space-y-8">
+      <div className="w-full space-y-8">
         <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.2 }} transition={{ duration: 0.5 }} className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-border pb-5">
           <div>
             <span className="text-xs uppercase tracking-[0.25em] font-semibold text-primary block">

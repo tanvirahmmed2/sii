@@ -1,7 +1,7 @@
 'use client';
 import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
-import { BiFile, BiSearch, BiTime, BiCheck, BiCheckShield, BiChevronDown, BiCopy, BiRefresh } from 'react-icons/bi';
+import { BiFile, BiSearch, BiTime, BiCheck, BiChevronDown, BiCopy, BiRefresh } from 'react-icons/bi';
 import LoadingScreen from 'src/component/common/LoadingScreen';
 import useTranslation from 'next-translate/useTranslation';
 
@@ -63,10 +63,6 @@ export default function PoliciesPage() {
 
   return (<div className="w-full min-h-screen bg-bg py-14 px-4 sm:px-6 lg:px-8 space-y-10">
     <div className="max-w-4xl mx-auto text-center space-y-4">
-      <div className="magic-pill magic-pill-primary uppercase tracking-wider text-xs font-semibold">
-        <BiCheckShield className="text-sm"/> {t("Compliance & Trust Center")}
-      </div>
-
       <h1 className="text-3xl sm:text-5xl font-semibold text-fg tracking-tight leading-tight">
         {t("Platform Policies & Legal Terms")}
       </h1>

@@ -192,7 +192,7 @@ export default function CandidateAdmissionPaymentPage() {
       </div>);
     }
     return (<div className="w-full min-h-screen bg-bg-subtle bg-surface text-fg py-10 sm:py-16 px-4 sm:px-6 lg:px-8 transition-colors">
-      <div className="max-w-7xl mx-auto space-y-8 sm:space-y-10">
+      <div className="w-full mx-auto space-y-8 sm:space-y-10">
 
         <div className="flex flex-col items-start gap-2 border-b border-border pb-8">
           <div className="flex flex-wrap items-center gap-2 mb-1">

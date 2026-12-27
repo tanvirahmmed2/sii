@@ -10,7 +10,7 @@ export default function ResultsHubPage() {
   const { t } = useTranslation('common');
     const [activeTab, setActiveTab] = useState<any>('admission');
     return (<div className="w-full min-h-[calc(100vh-120px)] bg-bg-subtle bg-surface py-8 sm:py-12 px-4 sm:px-6 lg:px-8 overflow-hidden">
-      <div className="w-full max-w-5xl mx-auto space-y-8">
+      <div className="w-full space-y-8">
         
         <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }} className="text-center space-y-3">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-primary/10 text-primary border border-primary/20 rounded-full text-xs font-semibold uppercase tracking-wider">

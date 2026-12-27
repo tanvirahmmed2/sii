@@ -140,7 +140,7 @@ export default function SingleBlogPage({ params }: any) {
       </div>
     </section>)}
 
-    <div className="w-full py-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+    <div className="w-full py-10 w-full mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
       <section className="space-y-4">
         <div className="flex flex-wrap items-center gap-3 text-xs text-fg-muted">
           {blog.category && (<span className="magic-pill magic-pill-secondary">

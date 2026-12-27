@@ -108,7 +108,7 @@ const ClassDetailsPage = () => {
         fetchData();
     }, [rawSlug, getApiEndpoint]);
     return (<div className="w-full min-h-[calc(100vh-120px)] bg-bg-subtle bg-surface py-10 px-4 sm:px-6 lg:px-8 overflow-hidden">
-      <div className="w-full max-w-6xl mx-auto space-y-8">
+      <div className="w-full space-y-8">
 
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="flex items-center justify-between border-b border-border pb-4">
           <button onClick={() => router.push(tenantUrl('/classes'))} className="text-xs font-semibold text-primary hover:underline cursor-pointer inline-flex items-center gap-1">

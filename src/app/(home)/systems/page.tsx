@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { BiBookOpen, BiCreditCard, BiGridAlt, BiRightArrowAlt, BiShieldQuarter } from 'react-icons/bi';
+import { BiBookOpen, BiCreditCard, BiGridAlt, BiRightArrowAlt } from 'react-icons/bi';
 import { SITE_NAME } from 'src/lib/database/secret';
 import useTranslation from 'next-translate/useTranslation';
 
@@ -35,12 +35,8 @@ export default function SystemsOverviewPage() {
   const { t } = useTranslation('common');
   return (
     <div className="w-full min-h-screen bg-bg text-fg py-16 px-4 sm:px-6 lg:px-8 transition-colors">
-      <div className="w-full max-w-7xl mx-auto space-y-12">
+      <div className="w-full mx-auto space-y-12">
         <div className="max-w-3xl space-y-4">
-          <span className="magic-pill magic-pill-primary uppercase tracking-wider">
-            <BiShieldQuarter className="text-base" />
-            <span>{SITE_NAME} {t("System Architecture")}</span>
-          </span>
           <h1 className="text-3xl sm:text-5xl font-semibold tracking-tight text-fg leading-tight">
             {t("Unified academic, finance, and portal infrastructure")}
           </h1>
@@ -73,7 +69,7 @@ export default function SystemsOverviewPage() {
           })}
         </div>
 
-        <div className="magic-card magic-dot-bg p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="magic-card p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <h2 className="text-lg font-semibold text-fg">{t("Ready to launch your institutional workspace?")}</h2>
             <p className="text-xs text-fg-muted">

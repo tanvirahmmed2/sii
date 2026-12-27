@@ -54,7 +54,7 @@ export default function ContactPage() {
     }
   };
 
-  return (<div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-12">
+  return (<div className="w-full mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-12">
     <div className="w-full flex flex-col gap-4 border-b border-border pb-10">
       <h1 className="text-3xl sm:text-5xl lg:text-6xl font-semibold tracking-tight text-fg leading-tight">
         {t("We are here to assist your academic journey")}
@@ -123,7 +123,7 @@ export default function ContactPage() {
       </form>)}
     </div>
 
-    <div className="magic-card magic-dot-bg p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="magic-card p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div className="space-y-1.5 max-w-2xl">
         <h4 className="font-semibold text-xl text-fg tracking-tight">{t("Need Instant Assistance?")}</h4>
         <p className="text-xs sm:text-sm text-fg-muted leading-relaxed">
