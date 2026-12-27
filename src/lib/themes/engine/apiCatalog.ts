@@ -438,6 +438,14 @@ export const MODULAR_API_CATALOG: ApiCatalogEndpointSpec[] = [
         samplePayload: { data: [{ id: 1, title: 'Principal', name: 'Prof. Dr. Tariqul Islam', full_name: 'Prof. Dr. Tariqul Islam', designation: 'Professor', message: 'Dedicated to academic excellence and discipline.' }] },
     },
     {
+        api: 'home/officers',
+        label: 'Administrative Officers Directory',
+        category: 'Campus Life & Profile',
+        supportedFilters: ['limit', 'offset', 'search', 'department'],
+        description: 'Published campus administrative officers and departmental staff.',
+        samplePayload: { data: [{ id: 1, name: 'Md. Karim Rahman', designation: 'Registrar', department: 'Administration' }] },
+    },
+    {
         api: 'home/gallery',
         label: 'Campus Photo Gallery',
         category: 'Campus Life & Profile',

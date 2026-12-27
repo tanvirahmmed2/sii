@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { hasModulePermission } from 'src/lib/middleware/developer';
 import { invalidateMarketingHomeCache } from 'src/lib/redis/redisClient';
+import { buildApiCacheKey, fetchApiRedisCache, invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 export async function GET(request: any) {
     try {
         const auth = await hasModulePermission(request, 'reviews');
@@ -55,11 +56,18 @@ export async function GET(request: any) {
             }
         }
         queryText += ' ORDER BY r.created_at DESC, r.id DESC';
-        const res = await queryDb(queryText, params).catch(() => ({ rows: [] }));
+        const rows = await fetchApiRedisCache(
+            buildApiCacheKey('dev:reviews', 'global', request.url),
+            async () => {
+                const res = await queryDb(queryText, params).catch(() => ({ rows: [] }));
+                return res.rows || [];
+            },
+            60
+        );
         return NextResponse.json({
             success: true,
-            reviews: res.rows || [],
-            records: res.rows || [],
+            reviews: rows,
+            records: rows,
         });
     }
     catch (error: any) {
@@ -107,7 +115,10 @@ export async function PUT(request: any) {
         }
         const updatedRow = res.rows[0];
         const newStatus = updatedRow.is_approved ? 'APPROVED' : 'PENDING';
-        await invalidateMarketingHomeCache('reviews').catch(() => {});
+        await Promise.all([
+            invalidateMarketingHomeCache('reviews').catch(() => {}),
+            invalidateApiRedisNamespace('dev:reviews').catch(() => {}),
+        ]);
         return NextResponse.json({
             success: true,
             message: `Review #${reviewId} has been successfully updated to ${newStatus}.`,
@@ -143,7 +154,10 @@ export async function DELETE(request: any) {
         if (res.rows.length === 0) {
             return NextResponse.json({ success: false, error: 'Review not found' }, { status: 404 });
         }
-        await invalidateMarketingHomeCache('reviews').catch(() => {});
+        await Promise.all([
+            invalidateMarketingHomeCache('reviews').catch(() => {}),
+            invalidateApiRedisNamespace('dev:reviews').catch(() => {}),
+        ]);
         return NextResponse.json({
             success: true,
             message: 'Review permanently removed.',

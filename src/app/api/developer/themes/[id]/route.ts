@@ -5,6 +5,7 @@ import { hasModulePermission } from 'src/lib/middleware/developer';
 import {
     deleteDeveloperTheme,
     getDeveloperThemeWithPages,
+    slugifyTheme,
     updateDeveloperTheme,
 } from 'src/lib/themes/themeService';
 import { ThemeUpdateSchema, sanitizePuckDataUrls } from 'src/lib/themes/validation';
@@ -107,7 +108,7 @@ export async function PATCH(request: any, context: any) {
 
         const theme = await updateDeveloperTheme(themeId, {
             name: body.name,
-            slug: body.slug,
+            ...(body.name ? { slug: slugifyTheme(body.name) } : {}),
             category: body.category,
             description: body.description !== undefined ? body.description : undefined,
             image: nextImage,

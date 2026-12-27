@@ -7,7 +7,7 @@ import { uploadImage, deleteImage, CLOUDINARY_FOLDERS } from 'src/lib/database/c
 import { normalizeWebsiteFont } from 'src/lib/themes/fonts';
 import { ensureWebsiteCustomThemeExtracted } from 'src/lib/themes/themeService';
 import { normalizeLocale } from 'src/lib/i18n/dictionaries';
-import { invalidateInstitutionCache, invalidateWebsiteThemeAndPagesCache } from 'src/lib/redis/redisClient';
+import { ensureRedisReady, fetchFromRedisServer, invalidateInstitutionCache, invalidateWebsiteThemeAndPagesCache, isRedisConnected } from 'src/lib/redis/redisClient';
 
 export async function GET(request: any, context: any) {
     try {
@@ -15,60 +15,66 @@ export async function GET(request: any, context: any) {
         if (!website) {
             return NextResponse.json({ success: false, error: 'Educational institution portal not found.' }, { status: 404 });
         }
-        const schoolName = website.name || SCHOOL_NAME;
-        const logoUrl = website.logo || LOGO_URL;
-        const faviconUrl = website.favicon || null;
-        const metaTitle = `${schoolName} - Academic Excellence & Growth`;
-        const metaDescription = `Official portal for ${schoolName}.`;
-        const payloadSettings = {
-            id: website.id,
-            website_id: website.id,
-            school_name: schoolName,
-            name: schoolName,
-            slug: website.slug,
-            domain: website.domain || website.subdomain || website.slug,
-            currency: website.currency || 'BDT',
-            default_language: website.default_language || 'en',
-            logo_url: logoUrl,
-            logo: logoUrl,
-            logo_id: website.logo_id || null,
-            favicon: faviconUrl,
-            favicon_id: website.favicon_id || null,
-            meta_title: metaTitle,
-            meta_description: metaDescription,
-            contact_phone: website.contact_phone || '',
-            contact_email: website.contact_email || '',
-            address: website.address || '',
-            facebook_url: website.facebook_url || '',
-            twitter_url: website.twitter_url || '',
-            instagram_url: website.instagram_url || '',
-            youtube_url: website.youtube_url || '',
-            linkedin_url: website.linkedin_url || '',
-            primary_color: website.primary_color || '#1e40af',
-            secondary_color: website.secondary_color || '#0ea5e9',
-            theme_id: website.theme_id ? Number(website.theme_id) : null,
-            active_custom_theme_id: website.active_custom_theme_id ? Number(website.active_custom_theme_id) : null,
-            font_family: website.font_family || 'Inter',
-            heading_font: website.heading_font || website.font_family || 'Inter',
-            institution_type: website.institution_type || 'School',
-            eiin_number: website.eiin_number || '',
-            is_maintenance_mode: Boolean(website.is_maintenance_mode),
-            maintenance_message: website.maintenance_message || 'Our campus portal is temporarily under scheduled maintenance. Please check back shortly.',
-            status: website.status || 'active',
-            subdomain: website.subdomain || '',
-            custom_domain: website.custom_domain || '',
-            is_available_student_panel: website.is_available_student_panel !== false,
-            is_available_teacher_panel: website.is_available_teacher_panel !== false,
-            is_available_admin_panel: website.is_available_admin_panel !== false,
-            is_available_officer_panel: website.is_available_officer_panel !== false,
-            is_available_applicant_panel: website.is_available_applicant_panel !== false,
-            is_available_learner_panel: website.is_available_learner_panel !== false,
-            is_course_allowed: Boolean(website.is_course_allowed),
-            is_payment_gateway_allowed: website.is_payment_gateway_allowed !== false,
-            is_available_custom_domain: Boolean(website.is_available_custom_domain),
-            created_at: website.created_at,
-            updated_at: website.updated_at,
-        };
+        const payloadSettings = await fetchFromRedisServer(
+            `website:${website.id}:settings:public`,
+            async () => {
+                const schoolName = website.name || SCHOOL_NAME;
+                const logoUrl = website.logo || LOGO_URL;
+                const faviconUrl = website.favicon || null;
+                const metaTitle = `${schoolName} - Academic Excellence & Growth`;
+                const metaDescription = `Official portal for ${schoolName}.`;
+                return {
+                    id: website.id,
+                    website_id: website.id,
+                    school_name: schoolName,
+                    name: schoolName,
+                    slug: website.slug,
+                    domain: website.domain || website.subdomain || website.slug,
+                    currency: website.currency || 'BDT',
+                    default_language: website.default_language || 'en',
+                    logo_url: logoUrl,
+                    logo: logoUrl,
+                    logo_id: website.logo_id || null,
+                    favicon: faviconUrl,
+                    favicon_id: website.favicon_id || null,
+                    meta_title: metaTitle,
+                    meta_description: metaDescription,
+                    contact_phone: website.contact_phone || '',
+                    contact_email: website.contact_email || '',
+                    address: website.address || '',
+                    facebook_url: website.facebook_url || '',
+                    twitter_url: website.twitter_url || '',
+                    instagram_url: website.instagram_url || '',
+                    youtube_url: website.youtube_url || '',
+                    linkedin_url: website.linkedin_url || '',
+                    primary_color: website.primary_color || '#1e40af',
+                    secondary_color: website.secondary_color || '#0ea5e9',
+                    theme_id: website.theme_id ? Number(website.theme_id) : null,
+                    active_custom_theme_id: website.active_custom_theme_id ? Number(website.active_custom_theme_id) : null,
+                    font_family: website.font_family || 'Inter',
+                    heading_font: website.heading_font || website.font_family || 'Inter',
+                    institution_type: website.institution_type || 'School',
+                    eiin_number: website.eiin_number || '',
+                    is_maintenance_mode: Boolean(website.is_maintenance_mode),
+                    maintenance_message: website.maintenance_message || 'Our campus portal is temporarily under scheduled maintenance. Please check back shortly.',
+                    status: website.status || 'active',
+                    subdomain: website.subdomain || '',
+                    custom_domain: website.custom_domain || '',
+                    is_available_student_panel: website.is_available_student_panel !== false,
+                    is_available_teacher_panel: website.is_available_teacher_panel !== false,
+                    is_available_admin_panel: website.is_available_admin_panel !== false,
+                    is_available_officer_panel: website.is_available_officer_panel !== false,
+                    is_available_applicant_panel: website.is_available_applicant_panel !== false,
+                    is_available_learner_panel: website.is_available_learner_panel !== false,
+                    is_course_allowed: Boolean(website.is_course_allowed),
+                    is_payment_gateway_allowed: website.is_payment_gateway_allowed !== false,
+                    is_available_custom_domain: Boolean(website.is_available_custom_domain),
+                    created_at: website.created_at,
+                    updated_at: website.updated_at,
+                };
+            },
+            300
+        );
         return NextResponse.json({
             success: true,
             payload: {
@@ -237,6 +243,12 @@ export async function PUT(request: any, context: any) {
             invalidateWebsiteCache(websiteId),
             invalidateInstitutionCache(websiteId).catch(() => {}),
             invalidateWebsiteThemeAndPagesCache(websiteId).catch(() => {}),
+            (async () => {
+                const client = await ensureRedisReady();
+                if (client && isRedisConnected()) {
+                    await client.del(`website:${websiteId}:settings:public`);
+                }
+            })().catch(() => {}),
         ]);
         return NextResponse.json({
             success: true,

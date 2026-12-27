@@ -6,6 +6,7 @@ import {
   ensureStarterCommunicationThemes,
   invalidateCommunicationThemesCache,
 } from 'src/lib/communications/themeRenderer';
+import { buildApiCacheKey, fetchApiRedisCache, invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 
 export const dynamic = 'force-dynamic';
 
@@ -70,11 +71,18 @@ export async function GET(request: any) {
       ${where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''}
       ORDER BY is_default DESC, id DESC
     `;
-    const res = await queryDb(sql, params);
+    const rows = await fetchApiRedisCache(
+      buildApiCacheKey('dev:email-themes', 'global', request.url),
+      async () => {
+        const res = await queryDb(sql, params);
+        return res.rows;
+      },
+      120
+    );
     return NextResponse.json({
       success: true,
-      themes: res.rows,
-      total: res.rows.length,
+      themes: rows,
+      total: rows.length,
     });
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message || 'Failed to load email themes' }, { status: 500 });
@@ -131,7 +139,10 @@ export async function POST(request: any) {
       ]
     );
 
-    await invalidateCommunicationThemesCache();
+    await Promise.all([
+      invalidateCommunicationThemesCache(),
+      invalidateApiRedisNamespace('dev:email-themes').catch(() => {}),
+    ]);
     return NextResponse.json({ success: true, theme: inserted.rows[0] }, { status: 201 });
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message || 'Failed to create email theme' }, { status: 500 });
@@ -162,7 +173,10 @@ export async function PUT(request: any) {
       if (res.rows.length === 0) {
         return NextResponse.json({ success: false, error: 'Email theme not found.' }, { status: 404 });
       }
-      await invalidateCommunicationThemesCache();
+      await Promise.all([
+      invalidateCommunicationThemesCache(),
+      invalidateApiRedisNamespace('dev:email-themes').catch(() => {}),
+    ]);
       return NextResponse.json({ success: true, theme: res.rows[0] });
     }
 
@@ -177,7 +191,10 @@ export async function PUT(request: any) {
       if (res.rows.length === 0) {
         return NextResponse.json({ success: false, error: 'Email theme not found.' }, { status: 404 });
       }
-      await invalidateCommunicationThemesCache();
+      await Promise.all([
+      invalidateCommunicationThemesCache(),
+      invalidateApiRedisNamespace('dev:email-themes').catch(() => {}),
+    ]);
       return NextResponse.json({ success: true, theme: res.rows[0] });
     }
 
@@ -229,7 +246,10 @@ export async function PUT(request: any) {
     if (updated.rows.length === 0) {
       return NextResponse.json({ success: false, error: 'Email theme not found.' }, { status: 404 });
     }
-    await invalidateCommunicationThemesCache();
+    await Promise.all([
+      invalidateCommunicationThemesCache(),
+      invalidateApiRedisNamespace('dev:email-themes').catch(() => {}),
+    ]);
     return NextResponse.json({ success: true, theme: updated.rows[0] });
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message || 'Failed to update email theme' }, { status: 500 });
@@ -267,7 +287,10 @@ export async function DELETE(request: any) {
       );
     }
 
-    await invalidateCommunicationThemesCache();
+    await Promise.all([
+      invalidateCommunicationThemesCache(),
+      invalidateApiRedisNamespace('dev:email-themes').catch(() => {}),
+    ]);
     return NextResponse.json({ success: true });
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message || 'Failed to delete email theme' }, { status: 500 });

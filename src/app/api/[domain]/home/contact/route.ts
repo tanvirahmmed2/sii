@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { queryDb } from 'src/lib/database/db';
 import { resolveWebsiteFromRequest } from 'src/lib/middleware/websiteResolver';
 import { notifyAdminAllowed } from 'src/lib/notifications/service';
-import { ensureRedisReady, isRedisConnected } from 'src/lib/redis/redisClient';
+import { ensureRedisReady, fetchFromRedisServer, isRedisConnected } from 'src/lib/redis/redisClient';
 
 const ContactSubmissionSchema = z.object({
   name: z.string().trim().min(1, 'Full name is required.').max(255),
@@ -46,14 +46,18 @@ export async function GET(request: any, context: any) {
     if (!website) {
       return NextResponse.json({ success: false, message: 'Educational institution portal not found.' }, { status: 404 });
     }
-    const institution = {
-      id: website.id,
-      name: website.name,
-      email: website.email || null,
-      phone: website.phone || null,
-      address: website.address || null,
-      eiin: website.eiin || null,
-    };
+    const institution = await fetchFromRedisServer(
+      `website:${website.id}:contact:info`,
+      async () => ({
+        id: website.id,
+        name: website.name,
+        email: website.email || null,
+        phone: website.phone || null,
+        address: website.address || null,
+        eiin: website.eiin || null,
+      }),
+      300
+    );
     return NextResponse.json({
       success: true,
       data: [institution],

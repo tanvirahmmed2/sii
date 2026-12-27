@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { queryDb } from 'src/lib/database/db';
 import { resolveWebsiteFromRequest } from 'src/lib/middleware/websiteResolver';
-import { checkRateLimit } from 'src/lib/redis/redisClient';
+import { checkRateLimit, fetchFromRedisServer } from 'src/lib/redis/redisClient';
 import { sanitizeSafeUrl } from 'src/lib/themes/validation';
 
 const VerifyQuerySchema = z.object({
@@ -32,51 +32,57 @@ export async function GET(request: any, context: any) {
     }
     const q = parsed.data.reg;
 
-    const res = await queryDb(
-      `SELECT s.id,
-              s.registration_no AS registration_number,
-              s.roll_no,
-              s.status,
-              i.student_unique_id,
-              COALESCE(i.name, i.data->>'name', 'Student') AS name,
-              c.name AS class_name,
-              sec.name AS section_name,
-              ses.name AS session_name,
-              sem.name AS semester_name,
-              (SELECT p.image_url FROM website_student_pictures p WHERE p.student_id = s.id AND p.is_primary = TRUE ORDER BY p.id DESC LIMIT 1) AS image
-       FROM website_students s
-       LEFT JOIN website_student_info i ON i.student_id = s.id
-       LEFT JOIN website_classes c ON c.id = s.class_id AND c.website_id = s.website_id
-       LEFT JOIN website_sections sec ON sec.id = s.section_id AND sec.website_id = s.website_id
-       LEFT JOIN website_sessions ses ON ses.id = s.session_id AND ses.website_id = s.website_id
-       LEFT JOIN website_semesters sem ON sem.id = s.semester_id AND sem.website_id = s.website_id
-       WHERE s.website_id = $1
-         AND (
-           LOWER(COALESCE(s.registration_no, '')) = LOWER($2)
-           OR LOWER(COALESCE(i.student_unique_id, '')) = LOWER($2)
-         )
-       LIMIT 1`,
-      [website.id, q]
+    const student = await fetchFromRedisServer(
+      `website:${website.id}:verify:stu:data:${q.toLowerCase()}`,
+      async () => {
+        const res = await queryDb(
+          `SELECT s.id,
+                  s.registration_no AS registration_number,
+                  s.roll_no,
+                  s.status,
+                  i.student_unique_id,
+                  COALESCE(i.name, i.data->>'name', 'Student') AS name,
+                  c.name AS class_name,
+                  sec.name AS section_name,
+                  ses.name AS session_name,
+                  sem.name AS semester_name,
+                  (SELECT p.image_url FROM website_student_pictures p WHERE p.student_id = s.id AND p.is_primary = TRUE ORDER BY p.id DESC LIMIT 1) AS image
+           FROM website_students s
+           LEFT JOIN website_student_info i ON i.student_id = s.id
+           LEFT JOIN website_classes c ON c.id = s.class_id AND c.website_id = s.website_id
+           LEFT JOIN website_sections sec ON sec.id = s.section_id AND sec.website_id = s.website_id
+           LEFT JOIN website_sessions ses ON ses.id = s.session_id AND ses.website_id = s.website_id
+           LEFT JOIN website_semesters sem ON sem.id = s.semester_id AND sem.website_id = s.website_id
+           WHERE s.website_id = $1
+             AND (
+               LOWER(COALESCE(s.registration_no, '')) = LOWER($2)
+               OR LOWER(COALESCE(i.student_unique_id, '')) = LOWER($2)
+             )
+           LIMIT 1`,
+          [website.id, q]
+        );
+        if (res.rows.length === 0) return null;
+        const row = res.rows[0];
+        return {
+          id: row.id,
+          name: row.name,
+          registration_number: row.registration_number || row.student_unique_id || q,
+          student_unique_id: row.student_unique_id || null,
+          roll_no: row.roll_no || null,
+          class_name: row.class_name || null,
+          section_name: row.section_name || null,
+          session_name: row.session_name || null,
+          semester_name: row.semester_name || null,
+          status: row.status || 'active',
+          image: row.image ? sanitizeSafeUrl(String(row.image), '', { allowDataImage: true }) : null,
+        };
+      },
+      120
     );
 
-    if (res.rows.length === 0) {
+    if (!student) {
       return NextResponse.json({ success: false, error: 'No verified student record found.' }, { status: 404 });
     }
-
-    const row = res.rows[0];
-    const student = {
-      id: row.id,
-      name: row.name,
-      registration_number: row.registration_number || row.student_unique_id || q,
-      student_unique_id: row.student_unique_id || null,
-      roll_no: row.roll_no || null,
-      class_name: row.class_name || null,
-      section_name: row.section_name || null,
-      session_name: row.session_name || null,
-      semester_name: row.semester_name || null,
-      status: row.status || 'active',
-      image: row.image ? sanitizeSafeUrl(String(row.image), '', { allowDataImage: true }) : null,
-    };
 
     return NextResponse.json({
       success: true,

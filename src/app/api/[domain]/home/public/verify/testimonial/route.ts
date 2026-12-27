@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { queryDb } from 'src/lib/database/db';
 import { resolveWebsiteFromRequest } from 'src/lib/middleware/websiteResolver';
-import { checkRateLimit } from 'src/lib/redis/redisClient';
+import { checkRateLimit, fetchFromRedisServer } from 'src/lib/redis/redisClient';
 
 const VerifyQuerySchema = z.object({
   q: z.string().trim().min(2, 'Testimonial reference or registration number is required.').max(120),
@@ -31,39 +31,44 @@ export async function GET(request: any, context: any) {
     }
     const q = parsed.data.q;
 
-    const res = await queryDb(
-      `SELECT t.id,
-              COALESCE(t.testimonial_no, t.certificate_number) AS testimonial_no,
-              t.certificate_number,
-              t.certificate_type,
-              t.issue_date,
-              t.academic_character,
-              t.conduct,
-              t.passing_year,
-              t.gpa,
-              t.status,
-              COALESCE(i.name, i.data->>'name', 'Student') AS student_name,
-              s.registration_no AS registration_number
-       FROM website_student_testimonials t
-       JOIN website_students s ON s.id = t.student_id AND s.website_id = t.website_id
-       LEFT JOIN website_student_info i ON i.student_id = s.id
-       WHERE t.website_id = $1
-         AND t.status IN ('approved', 'issued')
-         AND (
-           LOWER(COALESCE(t.testimonial_no, '')) = LOWER($2)
-           OR LOWER(COALESCE(t.certificate_number, '')) = LOWER($2)
-           OR LOWER(COALESCE(s.registration_no, '')) = LOWER($2)
-         )
-       ORDER BY t.id DESC
-       LIMIT 1`,
-      [website.id, q]
+    const testimonial = await fetchFromRedisServer(
+      `website:${website.id}:verify:testimonial:data:${q.toLowerCase()}`,
+      async () => {
+        const res = await queryDb(
+          `SELECT t.id,
+                  COALESCE(t.testimonial_no, t.certificate_number) AS testimonial_no,
+                  t.certificate_number,
+                  t.certificate_type,
+                  t.issue_date,
+                  t.academic_character,
+                  t.conduct,
+                  t.passing_year,
+                  t.gpa,
+                  t.status,
+                  COALESCE(i.name, i.data->>'name', 'Student') AS student_name,
+                  s.registration_no AS registration_number
+           FROM website_student_testimonials t
+           JOIN website_students s ON s.id = t.student_id AND s.website_id = t.website_id
+           LEFT JOIN website_student_info i ON i.student_id = s.id
+           WHERE t.website_id = $1
+             AND t.status IN ('approved', 'issued')
+             AND (
+               LOWER(COALESCE(t.testimonial_no, '')) = LOWER($2)
+               OR LOWER(COALESCE(t.certificate_number, '')) = LOWER($2)
+               OR LOWER(COALESCE(s.registration_no, '')) = LOWER($2)
+             )
+           ORDER BY t.id DESC
+           LIMIT 1`,
+          [website.id, q]
+        );
+        return res.rows[0] || null;
+      },
+      120
     );
 
-    if (res.rows.length === 0) {
+    if (!testimonial) {
       return NextResponse.json({ success: false, error: 'No matching issued Testimonial found.' }, { status: 404 });
     }
-
-    const testimonial = res.rows[0];
     return NextResponse.json({
       success: true,
       data: [testimonial],

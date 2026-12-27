@@ -50,9 +50,6 @@ function ThemeGalleryCard({
                             <span className="w-2 h-2 rounded-full bg-border-hover shrink-0" />
                             <span className="w-2 h-2 rounded-full bg-border-hover shrink-0" />
                             <span className="w-2 h-2 rounded-full bg-border-hover shrink-0" />
-                            <span className="ml-1.5 text-[10px] font-mono text-fg-muted truncate">
-                                /{t.slug || t.id}
-                            </span>
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
                             {t.is_default && (
@@ -197,7 +194,6 @@ export default function PublicThemesGalleryClient({
                 const q = search.toLowerCase().trim();
                 return (
                     String(t.name || '').toLowerCase().includes(q) ||
-                    String(t.slug || '').toLowerCase().includes(q) ||
                     String(t.category || '').toLowerCase().includes(q) ||
                     String(t.description || '').toLowerCase().includes(q)
                 );

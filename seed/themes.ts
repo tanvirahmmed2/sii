@@ -1,6 +1,9 @@
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { pool } from './db.ts';
+import { seedUiuAcademicTheme } from './uiuAcademicTheme.ts';
+
+export { seedUiuAcademicTheme };
 
 interface GjsDoc {
   gjs: true;
@@ -1177,6 +1180,9 @@ export async function seedThemes(): Promise<{ themes_seeded: number; pages_seede
     }
 
     await client.query('COMMIT');
+    const uiu = await seedUiuAcademicTheme();
+    themesSeeded += 1;
+    pagesSeeded += uiu.pages_upserted;
     console.log(`✅ Cleared old themes & seeded ${themesSeeded} native GrapesJS themes (${pagesSeeded} pages).`);
     return { themes_seeded: themesSeeded, pages_seeded: pagesSeeded };
   } catch (err) {

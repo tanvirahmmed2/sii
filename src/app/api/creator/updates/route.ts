@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { getCreatorSession } from 'src/lib/middleware/creator';
+import { buildApiCacheKey, fetchApiRedisCache, invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 
 export async function GET(request: any) {
     try {
@@ -8,44 +9,57 @@ export async function GET(request: any) {
         const creatorId = sessionCreator?.id ? Number(sessionCreator.id) : null;
 
         if (creatorId) {
-            await queryDb(
-                `INSERT INTO creator_updates (creator_id, update_id)
-                 SELECT $1, u.id FROM updates u
-                 WHERE COALESCE(u.is_published, TRUE) = TRUE
-                 ON CONFLICT (creator_id, update_id) DO NOTHING`,
-                [creatorId]
-            ).catch(() => { });
+            const payload = await fetchApiRedisCache(
+                buildApiCacheKey('creator:updates', creatorId, request.url),
+                async () => {
+                    await queryDb(
+                        `INSERT INTO creator_updates (creator_id, update_id)
+                         SELECT $1, u.id FROM updates u
+                         WHERE COALESCE(u.is_published, TRUE) = TRUE
+                         ON CONFLICT (creator_id, update_id) DO NOTHING`,
+                        [creatorId]
+                    ).catch(() => { });
 
-            const res = await queryDb(
-                `SELECT u.id, u.version, u.title, u.slug, u.description, u.changelog, u.release_date, u.created_at,
-                        COALESCE(cu.is_read, FALSE) AS is_read,
-                        cu.read_at,
-                        cu.emailed_at
-                 FROM updates u
-                 LEFT JOIN creator_updates cu ON cu.update_id = u.id AND cu.creator_id = $1
-                 WHERE COALESCE(u.is_published, TRUE) = TRUE
-                 ORDER BY COALESCE(u.release_date, u.created_at::date) DESC, u.id DESC
-                 LIMIT 50`,
-                [creatorId]
-            ).catch(() => ({ rows: [] }));
+                    const res = await queryDb(
+                        `SELECT u.id, u.version, u.title, u.slug, u.description, u.changelog, u.release_date, u.created_at,
+                                COALESCE(cu.is_read, FALSE) AS is_read,
+                                cu.read_at,
+                                cu.emailed_at
+                         FROM updates u
+                         LEFT JOIN creator_updates cu ON cu.update_id = u.id AND cu.creator_id = $1
+                         WHERE COALESCE(u.is_published, TRUE) = TRUE
+                         ORDER BY COALESCE(u.release_date, u.created_at::date) DESC, u.id DESC
+                         LIMIT 50`,
+                        [creatorId]
+                    ).catch(() => ({ rows: [] }));
 
-            const unreadCount = res.rows.filter((u: any) => !u.is_read).length;
+                    const unreadCount = res.rows.filter((u: any) => !u.is_read).length;
+                    return { updates: res.rows, unreadCount };
+                },
+                60
+            );
             return NextResponse.json({
                 success: true,
-                updates: res.rows,
-                unreadCount,
+                ...payload,
             });
         }
 
-        const res = await queryDb(
-            `SELECT id, version, title, slug, description, changelog, release_date, created_at
-             FROM updates
-             WHERE COALESCE(is_published, TRUE) = TRUE
-             ORDER BY COALESCE(release_date, created_at::date) DESC, id DESC
-             LIMIT 25`
-        ).catch(() => ({ rows: [] }));
+        const rows = await fetchApiRedisCache(
+            buildApiCacheKey('creator:updates', 'public', request.url),
+            async () => {
+                const res = await queryDb(
+                    `SELECT id, version, title, slug, description, changelog, release_date, created_at
+                     FROM updates
+                     WHERE COALESCE(is_published, TRUE) = TRUE
+                     ORDER BY COALESCE(release_date, created_at::date) DESC, id DESC
+                     LIMIT 25`
+                ).catch(() => ({ rows: [] }));
+                return res.rows;
+            },
+            120
+        );
 
-        return NextResponse.json({ success: true, updates: res.rows, unreadCount: 0 });
+        return NextResponse.json({ success: true, updates: rows, unreadCount: 0 });
     }
     catch (error: any) {
         console.error('Updates GET API error:', error);
@@ -75,6 +89,7 @@ export async function POST(request: any) {
                  DO UPDATE SET is_read = TRUE, read_at = COALESCE(creator_updates.read_at, CURRENT_TIMESTAMP)`,
                 [creatorId]
             );
+            await invalidateApiRedisNamespace('creator:updates', creatorId).catch(() => {});
             return NextResponse.json({ success: true, unreadCount: 0 });
         }
 
@@ -90,6 +105,7 @@ export async function POST(request: any) {
              DO UPDATE SET is_read = TRUE, read_at = COALESCE(creator_updates.read_at, CURRENT_TIMESTAMP)`,
             [creatorId, updateId]
         );
+        await invalidateApiRedisNamespace('creator:updates', creatorId).catch(() => {});
 
         const unreadRes = await queryDb(
             `SELECT COUNT(*)::int AS cnt

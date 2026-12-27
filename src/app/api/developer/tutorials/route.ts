@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { hasModulePermission } from 'src/lib/middleware/developer';
 import { invalidateMarketingHomeCache } from 'src/lib/redis/redisClient';
+import { buildApiCacheKey, fetchApiRedisCache, invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 import { queryDb } from 'src/lib/database/db';
 export async function GET(request: any) {
     try {
@@ -11,29 +12,43 @@ export async function GET(request: any) {
         const { searchParams } = new URL(request.url);
         const id = searchParams.get('id');
         if (id) {
-            const res = await queryDb(`SELECT id, title, description, youtube_link, is_published, created_at, updated_at
+            const tutorial = await fetchApiRedisCache(
+                buildApiCacheKey('dev:tutorials', 'global', request.url, `id:${Number(id)}`),
+                async () => {
+                    const res = await queryDb(`SELECT id, title, description, youtube_link, is_published, created_at, updated_at
          FROM tutorials
          WHERE id = $1 LIMIT 1`, [Number(id)]).catch(() => ({ rows: [] }));
-            if (res.rows.length === 0) {
+                    return res.rows[0] || null;
+                },
+                120
+            );
+            if (!tutorial) {
                 return NextResponse.json({ success: false, error: 'Tutorial not found.' }, { status: 404 });
             }
-            return NextResponse.json({ success: true, tutorial: res.rows[0], record: res.rows[0] });
+            return NextResponse.json({ success: true, tutorial, record: tutorial });
         }
-        const res = await queryDb(`
+        const rows = await fetchApiRedisCache(
+            buildApiCacheKey('dev:tutorials', 'global', request.url, 'list'),
+            async () => {
+                const res = await queryDb(`
       SELECT id, title, description, youtube_link, is_published, created_at, updated_at
       FROM tutorials
       ORDER BY created_at DESC
     `).catch((err: any) => {
-            console.warn('tutorials query error:', err.message);
-            return { rows: [] };
-        });
+                    console.warn('tutorials query error:', err.message);
+                    return { rows: [] };
+                });
+                return res.rows || [];
+            },
+            120
+        );
         const currentStaff = auth.user || auth.staff;
         const perms = Array.isArray(currentStaff?.permissions) ? currentStaff.permissions : [];
         const canManage = perms.includes('tutorials') || currentStaff?.role === 'admin' || currentStaff?.role === 'manager';
         return NextResponse.json({
             success: true,
-            tutorials: res.rows || [],
-            records: res.rows || [],
+            tutorials: rows,
+            records: rows,
             canManage,
         });
     }
@@ -62,7 +77,10 @@ export async function POST(request: any) {
             youtube_link.trim(),
             isPublishedVal,
         ]);
-        await invalidateMarketingHomeCache('tutorials').catch(() => {});
+        await Promise.all([
+            invalidateMarketingHomeCache('tutorials').catch(() => {}),
+            invalidateApiRedisNamespace('dev:tutorials').catch(() => {}),
+        ]);
         return NextResponse.json({
             success: true,
             tutorial: res.rows[0],
@@ -100,7 +118,10 @@ export async function PUT(request: any) {
        SET title = $1, description = $2, youtube_link = $3, is_published = $4, updated_at = CURRENT_TIMESTAMP 
        WHERE id = $5 
        RETURNING id, title, description, youtube_link, is_published, created_at, updated_at`, [newTitle, newDescription, newYoutubeLink, newIsPublished, current.id]);
-        await invalidateMarketingHomeCache('tutorials').catch(() => {});
+        await Promise.all([
+            invalidateMarketingHomeCache('tutorials').catch(() => {}),
+            invalidateApiRedisNamespace('dev:tutorials').catch(() => {}),
+        ]);
         return NextResponse.json({
             success: true,
             tutorial: res.rows[0],
@@ -128,7 +149,10 @@ export async function PATCH(request: any) {
         if (res.rows.length === 0) {
             return NextResponse.json({ success: false, error: 'Tutorial not found.' }, { status: 404 });
         }
-        await invalidateMarketingHomeCache('tutorials').catch(() => {});
+        await Promise.all([
+            invalidateMarketingHomeCache('tutorials').catch(() => {}),
+            invalidateApiRedisNamespace('dev:tutorials').catch(() => {}),
+        ]);
         return NextResponse.json({ success: true, record: res.rows[0], message: 'Status updated.' });
     }
     catch (error: any) {
@@ -155,7 +179,10 @@ export async function DELETE(request: any) {
         if (res.rows.length === 0) {
             return NextResponse.json({ success: false, error: 'Tutorial not found or already deleted.' }, { status: 404 });
         }
-        await invalidateMarketingHomeCache('tutorials').catch(() => {});
+        await Promise.all([
+            invalidateMarketingHomeCache('tutorials').catch(() => {}),
+            invalidateApiRedisNamespace('dev:tutorials').catch(() => {}),
+        ]);
         return NextResponse.json({ success: true, message: 'Tutorial deleted successfully.' });
     }
     catch (error: any) {

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { requireDeveloperPermission } from 'src/lib/middleware/developer';
 import { invalidateMarketingHomeCache } from 'src/lib/redis/redisClient';
+import { buildApiCacheKey, fetchApiRedisCache, invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 export async function GET(request: any) {
     try {
         const auth = await requireDeveloperPermission(request, ['faqs', 'faq'], 'view');
@@ -11,17 +12,31 @@ export async function GET(request: any) {
         const { searchParams } = new URL(request.url);
         const id = searchParams.get('id');
         if (id) {
-            const res = await queryDb('SELECT id, question, answer, created_at, updated_at FROM faq WHERE id = $1 LIMIT 1', [Number(id)]);
-            if (res.rows.length === 0) {
+            const payload = await fetchApiRedisCache(
+                buildApiCacheKey('dev:faqs', 'global', request.url, `id:${Number(id)}`),
+                async () => {
+                    const res = await queryDb('SELECT id, question, answer, created_at, updated_at FROM faq WHERE id = $1 LIMIT 1', [Number(id)]);
+                    return res.rows[0] || null;
+                },
+                120
+            );
+            if (!payload) {
                 return NextResponse.json({ success: false, error: 'FAQ not found.' }, { status: 404 });
             }
-            return NextResponse.json({ success: true, record: res.rows[0], faq: res.rows[0] });
+            return NextResponse.json({ success: true, record: payload, faq: payload });
         }
-        const res = await queryDb('SELECT id, question, answer, created_at, updated_at FROM faq ORDER BY id ASC').catch((err: any) => {
-            console.warn('FAQ list query error:', err.message);
-            return { rows: [] };
-        });
-        return NextResponse.json({ success: true, table: 'faq', records: res.rows, faqs: res.rows });
+        const rows = await fetchApiRedisCache(
+            buildApiCacheKey('dev:faqs', 'global', request.url, 'list'),
+            async () => {
+                const res = await queryDb('SELECT id, question, answer, created_at, updated_at FROM faq ORDER BY id ASC').catch((err: any) => {
+                    console.warn('FAQ list query error:', err.message);
+                    return { rows: [] };
+                });
+                return res.rows;
+            },
+            120
+        );
+        return NextResponse.json({ success: true, table: 'faq', records: rows, faqs: rows });
     }
     catch (error: any) {
         console.error('Error fetching FAQs:', error);
@@ -41,7 +56,10 @@ export async function POST(request: any) {
             return NextResponse.json({ success: false, error: 'Both question and answer are required.' }, { status: 400 });
         }
         const res = await queryDb(`INSERT INTO faq (question, answer) VALUES ($1, $2) RETURNING id, question, answer, created_at, updated_at`, [question, answer]);
-        await invalidateMarketingHomeCache('faqs').catch(() => {});
+        await Promise.all([
+            invalidateMarketingHomeCache('faqs').catch(() => {}),
+            invalidateApiRedisNamespace('dev:faqs').catch(() => {}),
+        ]);
         return NextResponse.json({ success: true, record: res.rows[0], faq: res.rows[0], message: 'FAQ created successfully.' }, { status: 201 });
     }
     catch (error: any) {
@@ -69,7 +87,10 @@ export async function PUT(request: any) {
         if (res.rows.length === 0) {
             return NextResponse.json({ success: false, error: 'FAQ item not found.' }, { status: 404 });
         }
-        await invalidateMarketingHomeCache('faqs').catch(() => {});
+        await Promise.all([
+            invalidateMarketingHomeCache('faqs').catch(() => {}),
+            invalidateApiRedisNamespace('dev:faqs').catch(() => {}),
+        ]);
         return NextResponse.json({ success: true, record: res.rows[0], faq: res.rows[0], message: 'FAQ updated successfully.' });
     }
     catch (error: any) {
@@ -96,7 +117,10 @@ export async function DELETE(request: any) {
         if (res.rows.length === 0) {
             return NextResponse.json({ success: false, error: 'FAQ item not found or already deleted.' }, { status: 404 });
         }
-        await invalidateMarketingHomeCache('faqs').catch(() => {});
+        await Promise.all([
+            invalidateMarketingHomeCache('faqs').catch(() => {}),
+            invalidateApiRedisNamespace('dev:faqs').catch(() => {}),
+        ]);
         return NextResponse.json({ success: true, message: 'FAQ deleted successfully.' });
     }
     catch (error: any) {

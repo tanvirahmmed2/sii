@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { requireDeveloperPermission } from 'src/lib/middleware/developer';
 import { invalidateMarketingHomeCache } from 'src/lib/redis/redisClient';
+import { buildApiCacheKey, fetchApiRedisCache, invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 function slugify(text: any) {
     return text
         .toString()
@@ -39,23 +40,42 @@ export async function GET(request: any) {
         const id = searchParams.get('id');
         const slug = searchParams.get('slug');
         if (id) {
-            const res = await queryDb('SELECT *, is_active AS is_published FROM policies WHERE id = $1 LIMIT 1', [Number(id)]);
-            if (res.rows.length === 0) {
+            const policy = await fetchApiRedisCache(
+                buildApiCacheKey('dev:policies', 'global', request.url, `id:${Number(id)}`),
+                async () => {
+                    const res = await queryDb('SELECT *, is_active AS is_published FROM policies WHERE id = $1 LIMIT 1', [Number(id)]);
+                    return res.rows[0] || null;
+                },
+                120
+            );
+            if (!policy) {
                 return NextResponse.json({ success: false, error: 'Policy not found.' }, { status: 404 });
             }
-            await invalidateMarketingHomeCache('policies').catch(() => {});
-            return NextResponse.json({ success: true, record: res.rows[0], policy: res.rows[0] });
+            return NextResponse.json({ success: true, record: policy, policy });
         }
         if (slug) {
-            const res = await queryDb('SELECT *, is_active AS is_published FROM policies WHERE slug = $1 LIMIT 1', [slug]);
-            if (res.rows.length === 0) {
+            const policy = await fetchApiRedisCache(
+                buildApiCacheKey('dev:policies', 'global', request.url, `slug:${slug}`),
+                async () => {
+                    const res = await queryDb('SELECT *, is_active AS is_published FROM policies WHERE slug = $1 LIMIT 1', [slug]);
+                    return res.rows[0] || null;
+                },
+                120
+            );
+            if (!policy) {
                 return NextResponse.json({ success: false, error: 'Policy not found.' }, { status: 404 });
             }
-            await invalidateMarketingHomeCache('policies').catch(() => {});
-            return NextResponse.json({ success: true, record: res.rows[0], policy: res.rows[0] });
+            return NextResponse.json({ success: true, record: policy, policy });
         }
-        const res = await queryDb('SELECT *, is_active AS is_published FROM policies ORDER BY id ASC').catch(() => ({ rows: [] }));
-        return NextResponse.json({ success: true, table: 'policies', records: res.rows, policies: res.rows });
+        const rows = await fetchApiRedisCache(
+            buildApiCacheKey('dev:policies', 'global', request.url, 'list'),
+            async () => {
+                const res = await queryDb('SELECT *, is_active AS is_published FROM policies ORDER BY id ASC').catch(() => ({ rows: [] }));
+                return res.rows;
+            },
+            120
+        );
+        return NextResponse.json({ success: true, table: 'policies', records: rows, policies: rows });
     }
     catch (error: any) {
         console.error('Error fetching developer policies:', error);
@@ -79,7 +99,10 @@ export async function POST(request: any) {
         const res = await queryDb(`INSERT INTO policies (title, slug, description, is_active) 
        VALUES ($1, $2, $3, $4) 
        RETURNING *, is_active AS is_published`, [title, slug, description, isActive]);
-        await invalidateMarketingHomeCache('policies').catch(() => {});
+        await Promise.all([
+            invalidateMarketingHomeCache('policies').catch(() => {}),
+            invalidateApiRedisNamespace('dev:policies').catch(() => {}),
+        ]);
         return NextResponse.json({ success: true, record: res.rows[0], policy: res.rows[0], message: 'Policy created successfully.' }, { status: 201 });
     }
     catch (error: any) {
@@ -112,7 +135,10 @@ export async function PUT(request: any) {
         if (res.rows.length === 0) {
             return NextResponse.json({ success: false, error: 'Policy item not found.' }, { status: 404 });
         }
-        await invalidateMarketingHomeCache('policies').catch(() => {});
+        await Promise.all([
+            invalidateMarketingHomeCache('policies').catch(() => {}),
+            invalidateApiRedisNamespace('dev:policies').catch(() => {}),
+        ]);
         return NextResponse.json({ success: true, record: res.rows[0], policy: res.rows[0], message: 'Policy updated successfully.' });
     }
     catch (error: any) {
@@ -137,7 +163,10 @@ export async function PATCH(request: any) {
             if (res.rows.length === 0) {
                 return NextResponse.json({ success: false, error: 'Policy not found.' }, { status: 404 });
             }
-            await invalidateMarketingHomeCache('policies').catch(() => {});
+            await Promise.all([
+                invalidateMarketingHomeCache('policies').catch(() => {}),
+                invalidateApiRedisNamespace('dev:policies').catch(() => {}),
+            ]);
             return NextResponse.json({
                 success: true,
                 record: res.rows[0],
@@ -171,7 +200,10 @@ export async function DELETE(request: any) {
         if (res.rows.length === 0) {
             return NextResponse.json({ success: false, error: 'Policy not found or already deleted.' }, { status: 404 });
         }
-        await invalidateMarketingHomeCache('policies').catch(() => {});
+        await Promise.all([
+            invalidateMarketingHomeCache('policies').catch(() => {}),
+            invalidateApiRedisNamespace('dev:policies').catch(() => {}),
+        ]);
         return NextResponse.json({
             success: true,
             message: `Policy "${res.rows[0].title}" deleted successfully.`,

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { getCreatorSession } from 'src/lib/middleware/creator';
+import { buildApiCacheKey, fetchApiRedisCache, invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 import {
     applyCreatorThemeToWebsite,
     deleteCreatorTheme,
@@ -18,24 +19,33 @@ export async function GET(request: any) {
             return NextResponse.json({ success: false, error: 'Unauthorized: Creator login required' }, { status: 401 });
         }
 
-        const [publishedThemes, myThemes, websitesRes] = await Promise.all([
-            listPublishedThemesForCreator(),
-            listCreatorThemes(Number(creator.id)),
-            queryDb(
-                `SELECT id, name, slug, theme_id, active_custom_theme_id, primary_color, secondary_color, status
-                 FROM websites
-                 WHERE creator_id = $1
-                 ORDER BY id ASC`,
-                [creator.id]
-            ),
-        ]);
+        const payload = await fetchApiRedisCache(
+            buildApiCacheKey('creator:themes', creator.id, request.url),
+            async () => {
+                const [publishedThemes, myThemes, websitesRes] = await Promise.all([
+                    listPublishedThemesForCreator(),
+                    listCreatorThemes(Number(creator.id)),
+                    queryDb(
+                        `SELECT id, name, slug, theme_id, active_custom_theme_id, primary_color, secondary_color, status
+                         FROM websites
+                         WHERE creator_id = $1
+                         ORDER BY id ASC`,
+                        [creator.id]
+                    ),
+                ]);
+                return {
+                    themes: publishedThemes,
+                    publishedThemes,
+                    myThemes,
+                    websites: websitesRes.rows || [],
+                };
+            },
+            60
+        );
 
         return NextResponse.json({
             success: true,
-            themes: publishedThemes,
-            publishedThemes,
-            myThemes,
-            websites: websitesRes.rows || [],
+            ...payload,
         });
     } catch (error: any) {
         console.error('Creator themes GET error:', error);
@@ -71,6 +81,7 @@ export async function POST(request: any) {
             applyImmediately: Boolean(websiteId && body.apply_immediately),
             preserveContent: Boolean(body.preserve_content),
         });
+        await invalidateApiRedisNamespace('creator:themes', creator.id).catch(() => {});
         if (websiteId && body.apply_immediately && body.sync_website_colors && extracted?.design_tokens) {
             const pCol = extracted.design_tokens.primaryColor;
             const sCol = extracted.design_tokens.secondaryColor;

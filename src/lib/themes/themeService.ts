@@ -454,16 +454,15 @@ export async function updateDeveloperTheme(
 
     if (updates.name !== undefined) pushField('name', updates.name.trim());
     if (updates.slug !== undefined && updates.slug.trim()) {
-        const cleanSlug = slugifyTheme(updates.slug);
-        if (cleanSlug) {
+        const baseSlug = slugifyTheme(updates.slug);
+        if (baseSlug) {
+            let cleanSlug = baseSlug;
             const dup = await queryDb(
                 `SELECT id FROM website_themes WHERE LOWER(slug) = LOWER($1) AND id <> $2 LIMIT 1`,
                 [cleanSlug, themeId]
             );
             if (dup.rows.length > 0) {
-                const err: any = new Error('Another theme already uses this slug.');
-                err.statusCode = 409;
-                throw err;
+                cleanSlug = `${baseSlug}-${themeId}`;
             }
             pushField('slug', cleanSlug);
         }

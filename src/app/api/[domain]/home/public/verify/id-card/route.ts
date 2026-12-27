@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { queryDb } from 'src/lib/database/db';
 import { resolveWebsiteFromRequest } from 'src/lib/middleware/websiteResolver';
-import { checkRateLimit } from 'src/lib/redis/redisClient';
+import { checkRateLimit, fetchFromRedisServer } from 'src/lib/redis/redisClient';
 
 const VerifyQuerySchema = z.object({
   q: z.string().trim().min(2, 'ID Card number or Registration number is required.').max(120),
@@ -31,38 +31,43 @@ export async function GET(request: any, context: any) {
     }
     const q = parsed.data.q;
 
-    const res = await queryDb(
-      `SELECT sid.id,
-              sid.card_number AS id_card_no,
-              sid.issue_date,
-              COALESCE(sid.expiry_date, sid.valid_upto) AS expiry_date,
-              sid.card_status AS status,
-              COALESCE(i.name, i.data->>'name', 'Student') AS student_name,
-              s.roll_no AS roll,
-              s.registration_no AS registration_number,
-              c.name AS class_name,
-              sec.name AS section_name
-       FROM website_student_ids sid
-       JOIN website_students s ON s.id = sid.student_id AND s.website_id = sid.website_id
-       LEFT JOIN website_student_info i ON i.student_id = s.id
-       LEFT JOIN website_classes c ON c.id = COALESCE(sid.class_id, s.class_id) AND c.website_id = sid.website_id
-       LEFT JOIN website_sections sec ON sec.id = COALESCE(sid.section_id, s.section_id) AND sec.website_id = sid.website_id
-       WHERE sid.website_id = $1
-         AND COALESCE(sid.card_status, 'active') <> 'revoked'
-         AND (
-           LOWER(COALESCE(sid.card_number, '')) = LOWER($2)
-           OR LOWER(COALESCE(s.registration_no, '')) = LOWER($2)
-         )
-       ORDER BY sid.id DESC
-       LIMIT 1`,
-      [website.id, q]
+    const idCard = await fetchFromRedisServer(
+      `website:${website.id}:verify:idcard:data:${q.toLowerCase()}`,
+      async () => {
+        const res = await queryDb(
+          `SELECT sid.id,
+                  sid.card_number AS id_card_no,
+                  sid.issue_date,
+                  COALESCE(sid.expiry_date, sid.valid_upto) AS expiry_date,
+                  sid.card_status AS status,
+                  COALESCE(i.name, i.data->>'name', 'Student') AS student_name,
+                  s.roll_no AS roll,
+                  s.registration_no AS registration_number,
+                  c.name AS class_name,
+                  sec.name AS section_name
+           FROM website_student_ids sid
+           JOIN website_students s ON s.id = sid.student_id AND s.website_id = sid.website_id
+           LEFT JOIN website_student_info i ON i.student_id = s.id
+           LEFT JOIN website_classes c ON c.id = COALESCE(sid.class_id, s.class_id) AND c.website_id = sid.website_id
+           LEFT JOIN website_sections sec ON sec.id = COALESCE(sid.section_id, s.section_id) AND sec.website_id = sid.website_id
+           WHERE sid.website_id = $1
+             AND COALESCE(sid.card_status, 'active') <> 'revoked'
+             AND (
+               LOWER(COALESCE(sid.card_number, '')) = LOWER($2)
+               OR LOWER(COALESCE(s.registration_no, '')) = LOWER($2)
+             )
+           ORDER BY sid.id DESC
+           LIMIT 1`,
+          [website.id, q]
+        );
+        return res.rows[0] || null;
+      },
+      120
     );
 
-    if (res.rows.length === 0) {
+    if (!idCard) {
       return NextResponse.json({ success: false, error: 'No active issued student ID card found.' }, { status: 404 });
     }
-
-    const idCard = res.rows[0];
     return NextResponse.json({
       success: true,
       data: [idCard],

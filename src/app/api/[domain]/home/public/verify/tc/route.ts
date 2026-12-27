@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { queryDb } from 'src/lib/database/db';
 import { resolveWebsiteFromRequest } from 'src/lib/middleware/websiteResolver';
-import { checkRateLimit } from 'src/lib/redis/redisClient';
+import { checkRateLimit, fetchFromRedisServer } from 'src/lib/redis/redisClient';
 
 const VerifyQuerySchema = z.object({
   q: z.string().trim().min(2, 'TC reference or registration number is required.').max(120),
@@ -31,39 +31,44 @@ export async function GET(request: any, context: any) {
     }
     const q = parsed.data.q;
 
-    const res = await queryDb(
-      `SELECT tc.id,
-              tc.tc_number,
-              tc.issue_date,
-              tc.leaving_date,
-              COALESCE(tc.last_class_passed, lc.name) AS last_class_attended,
-              tc.promoted_class AS promoted_to_class,
-              tc.reason_for_leaving,
-              tc.destination_school,
-              tc.conduct,
-              tc.status,
-              COALESCE(i.name, i.data->>'name', 'Student') AS student_name,
-              s.registration_no AS registration_number
-       FROM website_student_tcs tc
-       JOIN website_students s ON s.id = tc.student_id AND s.website_id = tc.website_id
-       LEFT JOIN website_student_info i ON i.student_id = s.id
-       LEFT JOIN website_classes lc ON lc.id = tc.last_class_id AND lc.website_id = tc.website_id
-       WHERE tc.website_id = $1
-         AND tc.status IN ('issued', 'verified')
-         AND (
-           LOWER(tc.tc_number) = LOWER($2)
-           OR LOWER(COALESCE(s.registration_no, '')) = LOWER($2)
-         )
-       ORDER BY tc.id DESC
-       LIMIT 1`,
-      [website.id, q]
+    const certificate = await fetchFromRedisServer(
+      `website:${website.id}:verify:tc:data:${q.toLowerCase()}`,
+      async () => {
+        const res = await queryDb(
+          `SELECT tc.id,
+                  tc.tc_number,
+                  tc.issue_date,
+                  tc.leaving_date,
+                  COALESCE(tc.last_class_passed, lc.name) AS last_class_attended,
+                  tc.promoted_class AS promoted_to_class,
+                  tc.reason_for_leaving,
+                  tc.destination_school,
+                  tc.conduct,
+                  tc.status,
+                  COALESCE(i.name, i.data->>'name', 'Student') AS student_name,
+                  s.registration_no AS registration_number
+           FROM website_student_tcs tc
+           JOIN website_students s ON s.id = tc.student_id AND s.website_id = tc.website_id
+           LEFT JOIN website_student_info i ON i.student_id = s.id
+           LEFT JOIN website_classes lc ON lc.id = tc.last_class_id AND lc.website_id = tc.website_id
+           WHERE tc.website_id = $1
+             AND tc.status IN ('issued', 'verified')
+             AND (
+               LOWER(tc.tc_number) = LOWER($2)
+               OR LOWER(COALESCE(s.registration_no, '')) = LOWER($2)
+             )
+           ORDER BY tc.id DESC
+           LIMIT 1`,
+          [website.id, q]
+        );
+        return res.rows[0] || null;
+      },
+      120
     );
 
-    if (res.rows.length === 0) {
+    if (!certificate) {
       return NextResponse.json({ success: false, error: 'No matching issued Transfer Certificate found.' }, { status: 404 });
     }
-
-    const certificate = res.rows[0];
     return NextResponse.json({
       success: true,
       data: [certificate],

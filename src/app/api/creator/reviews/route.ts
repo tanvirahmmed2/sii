@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { getCreatorSession } from 'src/lib/middleware/creator';
+import { buildApiCacheKey, fetchApiRedisCache, invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 export async function GET(request: any) {
     try {
         const creator = await getCreatorSession(request);
@@ -8,7 +9,10 @@ export async function GET(request: any) {
             return NextResponse.json({ success: false, error: 'Unauthorized: Creator session required' }, { status: 401 });
         }
         const creatorId = creator.id;
-        const reviewRes = await queryDb(`SELECT r.id,
+        const payload = await fetchApiRedisCache(
+            buildApiCacheKey('creator:reviews', creatorId, request.url),
+            async () => {
+                const reviewRes = await queryDb(`SELECT r.id,
               r.creator_id,
               r.website_id,
               r.reviewer_name,
@@ -35,7 +39,7 @@ export async function GET(request: any) {
        WHERE r.creator_id = $1
        ORDER BY r.id DESC
        LIMIT 1`, [creatorId]);
-        const websitesRes = await queryDb(`SELECT w.id, w.name, w.slug,
+                const websitesRes = await queryDb(`SELECT w.id, w.name, w.slug,
               COALESCE(
                 (SELECT wd.domain FROM website_domains wd WHERE wd.website_id = w.id AND wd.is_primary = TRUE LIMIT 1),
                 w.slug
@@ -44,18 +48,24 @@ export async function GET(request: any) {
        FROM websites w
        WHERE w.creator_id = $1 
        ORDER BY w.id ASC`, [creatorId]);
-        const review = reviewRes.rows[0] || null;
+                const review = reviewRes.rows[0] || null;
+                return {
+                    hasReviewed: Boolean(review),
+                    review,
+                    reviews: review ? [review] : [],
+                    creator: {
+                        id: creator.id,
+                        name: creator.name,
+                        email: creator.email,
+                    },
+                    websites: websitesRes.rows || [],
+                };
+            },
+            60
+        );
         return NextResponse.json({
             success: true,
-            hasReviewed: Boolean(review),
-            review,
-            reviews: review ? [review] : [],
-            creator: {
-                id: creator.id,
-                name: creator.name,
-                email: creator.email,
-            },
-            websites: websitesRes.rows || [],
+            ...payload,
         });
     }
     catch (error: any) {
@@ -75,6 +85,8 @@ export async function POST(request: any) {
             if (delRes.rows.length === 0) {
                 return NextResponse.json({ success: false, error: 'No review found to delete.' }, { status: 404 });
             }
+            await invalidateApiRedisNamespace('creator:reviews', creator.id).catch(() => {});
+            await invalidateApiRedisNamespace('dev:reviews').catch(() => {});
             return NextResponse.json({
                 success: true,
                 message: 'Your review has been successfully removed.',

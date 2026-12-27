@@ -5,6 +5,7 @@ import {
     createDeveloperTheme,
     deleteDeveloperTheme,
     listDeveloperThemes,
+    slugifyTheme,
     updateDeveloperTheme,
 } from 'src/lib/themes/themeService';
 import { ThemeUpdateSchema, sanitizePuckDataUrls } from 'src/lib/themes/validation';
@@ -44,7 +45,6 @@ export async function POST(request: any) {
             const formData = await request.formData();
             body = {
                 name: formData.get('name'),
-                slug: formData.get('slug'),
                 category: formData.get('category'),
                 description: formData.get('description'),
                 starterKey: formData.get('starterKey'),
@@ -87,7 +87,7 @@ export async function POST(request: any) {
 
         const created = await createDeveloperTheme({
             name,
-            slug: body.slug ? String(body.slug) : undefined,
+            slug: slugifyTheme(name),
             category: body.category ? String(body.category) : undefined,
             description: body.description ? String(body.description) : undefined,
             image: imageUrl,
@@ -121,14 +121,16 @@ export async function PATCH(request: any) {
                 { status: 400 }
             );
         }
-        const body = parsed.data;
+        const { slug: _ignoredSlug, ...restBody } = parsed.data;
+        const generatedSlug = restBody.name ? slugifyTheme(restBody.name) : undefined;
         const updated = await updateDeveloperTheme(id, {
-            ...body,
-            design_tokens: body.design_tokens ? sanitizePuckDataUrls(body.design_tokens) : undefined,
-            navbar_data: body.navbar_data ? sanitizePuckDataUrls(body.navbar_data) : undefined,
-            footer_data: body.footer_data ? sanitizePuckDataUrls(body.footer_data) : undefined,
-            sidebar_data: body.sidebar_data ? sanitizePuckDataUrls(body.sidebar_data) : undefined,
-            card_styles: body.card_styles ? sanitizePuckDataUrls(body.card_styles) : undefined,
+            ...restBody,
+            ...(generatedSlug ? { slug: generatedSlug } : {}),
+            design_tokens: restBody.design_tokens ? sanitizePuckDataUrls(restBody.design_tokens) : undefined,
+            navbar_data: restBody.navbar_data ? sanitizePuckDataUrls(restBody.navbar_data) : undefined,
+            footer_data: restBody.footer_data ? sanitizePuckDataUrls(restBody.footer_data) : undefined,
+            sidebar_data: restBody.sidebar_data ? sanitizePuckDataUrls(restBody.sidebar_data) : undefined,
+            card_styles: restBody.card_styles ? sanitizePuckDataUrls(restBody.card_styles) : undefined,
             developerId: auth.user?.id || null,
         });
         if (!updated) {

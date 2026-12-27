@@ -58,7 +58,6 @@ export default function DeveloperThemesPage() {
     // Edit Theme Info Modal state
     const [editingTheme, setEditingTheme] = useState<any | null>(null);
     const [editName, setEditName] = useState('');
-    const [editSlug, setEditSlug] = useState('');
     const [editCategory, setEditCategory] = useState('Academic');
     const [editDescription, setEditDescription] = useState('');
     const [editStatus, setEditStatus] = useState<'draft' | 'published' | 'archived'>('draft');
@@ -99,7 +98,6 @@ export default function DeveloperThemesPage() {
                 const q = searchTerm.toLowerCase().trim();
                 return (
                     String(t.name || '').toLowerCase().includes(q) ||
-                    String(t.slug || '').toLowerCase().includes(q) ||
                     String(t.category || '').toLowerCase().includes(q)
                 );
             }
@@ -183,7 +181,6 @@ export default function DeveloperThemesPage() {
         setError('');
         setEditingTheme(theme);
         setEditName(theme.name || '');
-        setEditSlug(theme.slug || '');
         setEditCategory(theme.category || 'Academic');
         setEditDescription(theme.description || '');
         setEditStatus(theme.status || (theme.is_published ? 'published' : 'draft'));
@@ -258,7 +255,6 @@ export default function DeveloperThemesPage() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     name: editName.trim(),
-                    slug: editSlug.trim() || undefined,
                     category: editCategory.trim() || 'Academic',
                     description: editDescription.trim() || null,
                     status: finalStatus,
@@ -602,9 +598,6 @@ export default function DeveloperThemesPage() {
                                         <span className="magic-pill">
                                             {__t("Card")}{":"}{' '}{cards.variant || 'elevated'}
                                         </span>
-                                        <span className="magic-pill">
-                                            /{t.slug}
-                                        </span>
                                     </div>
                                 </div>
 
@@ -708,7 +701,7 @@ export default function DeveloperThemesPage() {
                                     {__t('Update Theme Info')}: {editingTheme.name}
                                 </h2>
                                 <p className="text-[11px] text-fg-muted">
-                                    {__t('Edit theme title, slug, category, description, status, and Cloudinary cover image.')}
+                                    {__t('Edit theme title, category, description, status, and Cloudinary cover image.')}
                                 </p>
                             </div>
                             <button
@@ -733,16 +726,6 @@ export default function DeveloperThemesPage() {
                                         value={editName}
                                         onChange={(e) => setEditName(e.target.value)}
                                         className="input-style py-1.5 text-xs"
-                                    />
-                                </div>
-                                <div>
-                                    <label className="block font-medium text-fg mb-1">{__t('Slug')}</label>
-                                    <input
-                                        type="text"
-                                        value={editSlug}
-                                        onChange={(e) => setEditSlug(e.target.value)}
-                                        placeholder="auto-generated-slug"
-                                        className="input-style py-1.5 text-xs font-mono"
                                     />
                                 </div>
                                 <div>
