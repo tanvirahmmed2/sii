@@ -1,6 +1,6 @@
 'use client';
 import React from 'react';
-import { Config, Viewports } from 'src/lib/craft/types';
+import { Config, Viewports } from 'src/lib/grapesjs/types';
 import { ThemeSurface } from 'src/lib/themes/types';
 import { useTenantTheme } from 'src/component/themes/TenantThemeContext';
 import { calculateColorShades } from 'src/lib/utils/colors';

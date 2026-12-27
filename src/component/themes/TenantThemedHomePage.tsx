@@ -3,7 +3,7 @@ import React from 'react';
 import { useTenantTheme } from './TenantThemeContext';
 import { PuckPageRenderer } from './ThemeRenderer';
 import { ThemePageRecord } from 'src/lib/themes/types';
-import { hasLayoutContent } from 'src/lib/craft/converter';
+import { hasLayoutContent } from 'src/lib/grapesjs/converter';
 import useTranslation from 'next-translate/useTranslation';
 
 export default function TenantThemedHomePage({

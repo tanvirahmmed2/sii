@@ -217,6 +217,10 @@ export function normalizePuckData(raw: any): PuckDataShape {
     if (!parsed || typeof parsed !== 'object') {
         return emptyPuckData();
     }
+    // Preserve native GrapesJS documents (`{ gjs: true, html, css, components, styles }`)
+    if (parsed.gjs === true && typeof parsed.html === 'string') {
+        return parsed as PuckDataShape;
+    }
     // Preserve native Craft.js serialized node graphs (`{ ROOT: { type: { resolvedName }, nodes: [...] }, ... }`)
     if (
         parsed.ROOT &&

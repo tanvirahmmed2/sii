@@ -3,10 +3,8 @@ import React, { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'react-hot-toast';
 import { FiArrowLeft, FiCopy, FiEye, FiRefreshCw, FiSave, FiTag } from 'react-icons/fi';
-import { normalizePuckData } from 'src/lib/themes/types';
-import { CraftStudio } from 'src/lib/craft/CraftStudio';
-import { hasLayoutContent, interpolateCraftSerializedNodes, isCraftSerializedNodes } from 'src/lib/craft/converter';
-import { DOCUMENT_PUCK_CONFIG, interpolatePuckData } from './documentPuckConfig';
+import { GrapesStudio } from 'src/lib/grapesjs/GrapesStudio';
+import { hasLayoutContent, interpolateLayoutData, toGrapesDocument } from 'src/lib/grapesjs/converter';
 import { generateStarterDocumentPuckData } from 'src/lib/templates/documentPuckStarter';
 import { toCardPixels } from 'src/lib/templates/idCardPuckStarter';
 import { getDefaultMergeTagsForTask } from 'src/lib/templates/mergeTags';
@@ -49,7 +47,7 @@ function defaultDimensionsForTask(taskKey: string, initialTemplate: any): { w: n
     return { w: 210, h: 297, u: 'mm' };
 }
 
-export interface CraftDocumentStudioProps {
+export interface GrapesDocumentStudioProps {
     mode: 'developer' | 'staff';
     initialTemplate: any;
     taskKey: string;
@@ -58,13 +56,13 @@ export interface CraftDocumentStudioProps {
     onExitUrl: string;
 }
 
-export default function CraftDocumentStudio({
+export default function GrapesDocumentStudio({
     initialTemplate,
     taskKey,
     supportsBackSide,
     onSave,
     onExitUrl,
-}: CraftDocumentStudioProps) {
+}: GrapesDocumentStudioProps) {
     const { t } = useTranslation('common');
     const hasBack = supportsBackSide ?? String(taskKey || '').toLowerCase().includes('id');
     const initialDims = useMemo(() => defaultDimensionsForTask(taskKey, initialTemplate), [taskKey, initialTemplate]);
@@ -82,14 +80,14 @@ export default function CraftDocumentStudio({
     const frontDataRef = useRef<any>(
         (() => {
             const raw = initialTemplate?.custom_puck_data || initialTemplate?.puck_data;
-            return hasLayoutContent(raw) ? raw : generateStarterDocumentPuckData(taskKey, 'front');
+            return toGrapesDocument(hasLayoutContent(raw) ? raw : generateStarterDocumentPuckData(taskKey, 'front'));
         })()
     );
     const backDataRef = useRef<any>(
         (() => {
-            if (!hasBack) return { root: { props: {} }, content: [], zones: {} };
+            if (!hasBack) return { gjs: true, html: '', css: '' };
             const raw = initialTemplate?.custom_puck_back_data || initialTemplate?.puck_back_data;
-            return hasLayoutContent(raw) ? raw : generateStarterDocumentPuckData(taskKey, 'back');
+            return toGrapesDocument(hasLayoutContent(raw) ? raw : generateStarterDocumentPuckData(taskKey, 'back'));
         })()
     );
 
@@ -104,17 +102,14 @@ export default function CraftDocumentStudio({
 
     const activeData = useMemo(() => {
         const base = activeSide === 'back' ? backDataRef.current : frontDataRef.current;
-        if (!useLivePreview) return base;
-        return isCraftSerializedNodes(base)
-            ? interpolateCraftSerializedNodes(base, sampleReplacements)
-            : interpolatePuckData(normalizePuckData(base), sampleReplacements);
+        return useLivePreview ? interpolateLayoutData(base, sampleReplacements) : base;
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [activeSide, useLivePreview, sampleReplacements, canvasRev]);
 
-    const handleSaveAll = async (currentSerialized?: any) => {
-        if (currentSerialized) {
-            if (activeSide === 'back') backDataRef.current = currentSerialized;
-            else frontDataRef.current = currentSerialized;
+    const handleSaveAll = async (currentDoc?: any) => {
+        if (currentDoc) {
+            if (activeSide === 'back') backDataRef.current = currentDoc;
+            else frontDataRef.current = currentDoc;
         }
         setSaving(true);
         try {
@@ -137,15 +132,8 @@ export default function CraftDocumentStudio({
         }
     };
 
-    const handleResetStarter = () => {
-        const fresh = generateStarterDocumentPuckData(taskKey, activeSide);
-        if (activeSide === 'back') backDataRef.current = fresh;
-        else frontDataRef.current = fresh;
-        setCanvasRev((v) => v + 1);
-    };
-
     return (
-        <div className="min-h-screen flex flex-col bg-bg text-fg">
+        <div className="h-screen overflow-hidden flex flex-col bg-bg text-fg">
             <header className="px-3 sm:px-4 py-2 border-b border-border bg-surface flex flex-wrap items-center justify-between gap-2 shrink-0">
                 <div className="flex items-center gap-2 min-w-0">
                     <Link href={onExitUrl} className="magic-btn-secondary px-2.5 py-1.5 text-xs font-medium">
@@ -158,7 +146,7 @@ export default function CraftDocumentStudio({
                         onChange={(e) => setName(e.target.value)}
                         className="input-style py-1 px-2.5 text-xs font-semibold w-48 sm:w-64"
                     />
-                    <span className="magic-pill magic-pill-primary text-[10px] font-mono uppercase">Craft.js Doc</span>
+                    <span className="magic-pill magic-pill-primary text-[10px] font-mono uppercase">GrapesJS Doc</span>
                 </div>
 
                 <div className="flex items-center gap-2 flex-wrap">
@@ -204,7 +192,12 @@ export default function CraftDocumentStudio({
 
                     <button
                         type="button"
-                        onClick={handleResetStarter}
+                        onClick={() => {
+                            const fresh = toGrapesDocument(generateStarterDocumentPuckData(taskKey, activeSide));
+                            if (activeSide === 'back') backDataRef.current = fresh;
+                            else frontDataRef.current = fresh;
+                            setCanvasRev((v) => v + 1);
+                        }}
                         className="magic-btn-secondary px-2.5 py-1.5 text-xs cursor-pointer"
                         title="Reset to starter layout"
                     >
@@ -223,35 +216,24 @@ export default function CraftDocumentStudio({
                 </div>
             </header>
 
-            <div className="flex-1 min-h-0">
-                <CraftStudio
+            <div className="flex-1 min-h-0 overflow-hidden">
+                <GrapesStudio
                     key={`${activeSide}-${canvasRev}-${useLivePreview ? 'sample' : 'edit'}`}
-                    config={DOCUMENT_PUCK_CONFIG}
+                    preset="document"
                     data={activeData}
-                    onChange={(nextData) => {
+                    onChange={(nextDoc) => {
                         if (useLivePreview) return;
-                        if (activeSide === 'back') backDataRef.current = nextData;
-                        else frontDataRef.current = nextData;
+                        if (activeSide === 'back') backDataRef.current = nextDoc;
+                        else frontDataRef.current = nextDoc;
                     }}
                     onSave={handleSaveAll}
                     saving={saving}
                     saveLabel="Save Document"
                     readOnly={useLivePreview}
-                    metadata={{
-                        dimensionWidth: dimWidth,
-                        dimensionHeight: dimHeight,
-                        dimensionUnit: dimUnit,
-                        docWidthPx: pxW,
-                        docHeightPx: pxH,
-                    }}
-                    canvasStyle={{
-                        width: `${Math.min(pxW, 1100)}px`,
-                        minHeight: `${pxH}px`,
-                    }}
                     extraLeftTab={{
                         label: 'Tags',
                         content: (
-                            <div className="p-2.5 overflow-y-auto h-full space-y-1.5">
+                            <div className="p-2.5 space-y-1.5">
                                 <div className="flex items-center gap-1 text-[10px] font-bold uppercase text-fg-subtle pb-1">
                                     <FiTag className="w-3 h-3" />
                                     <span>Merge Tags</span>

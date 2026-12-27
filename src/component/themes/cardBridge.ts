@@ -1,7 +1,7 @@
 'use client';
 import React from 'react';
 import { ThemeCardRecord } from 'src/lib/themes/types';
-import { hasLayoutContent } from 'src/lib/craft/converter';
+import { hasLayoutContent } from 'src/lib/grapesjs/converter';
 import { useTenantTheme } from './TenantThemeContext';
 
 export type StoredCardRenderCallback = (opts: {

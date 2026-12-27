@@ -39,12 +39,12 @@ import { TenantThemeContext, TenantThemeContextValue } from './TenantThemeContex
 import { CardRecordContext } from './CardRecordContext';
 import { TenantWebsiteContext } from 'src/component/helper/WebsiteContext';
 import { getPuckConfigForSurface, PUCK_RESPONSIVE_VIEWPORTS } from './puckConfig';
-import { CraftStudio } from 'src/lib/craft/CraftStudio';
+import { GrapesStudio } from 'src/lib/grapesjs/GrapesStudio';
 import { sanitizeCustomCss, sanitizeSafeUrl } from 'src/lib/themes/validation';
 import { calculateColorShades } from 'src/lib/utils/colors';
 import useTranslation from 'next-translate/useTranslation';
 
-export interface CraftThemeStudioProps {
+export interface GrapesThemeStudioProps {
     mode: 'developer' | 'creator';
     themeId: number;
     creatorId?: string | number;
@@ -60,13 +60,13 @@ const SURFACE_TABS: Array<{ id: ThemeSurface; label: string; icon: any }> = [
     { id: 'cards', label: 'Cards & Tokens', icon: FiSliders },
 ];
 
-export default function CraftThemeStudio({
+export default function GrapesThemeStudio({
     mode,
     themeId,
     creatorId,
     backHref,
     canEdit = true,
-}: CraftThemeStudioProps) {
+}: GrapesThemeStudioProps) {
     const { t } = useTranslation('common');
     const apiBase = useMemo(
         () => (mode === 'developer' ? `/api/developer/themes/${themeId}` : `/api/creator/themes/${themeId}`),
@@ -594,13 +594,13 @@ export default function CraftThemeStudio({
     if (loading) {
         return (
             <div className="min-h-screen flex items-center justify-center bg-bg text-fg-muted text-xs">
-                {t('Loading Craft.js Theme Studio...')}
+                {t('Loading GrapesJS Theme Studio...')}
             </div>
         );
     }
 
     return (
-        <div className="min-h-screen flex flex-col bg-bg text-fg">
+        <div className="flex-1 min-h-0 h-full flex flex-col overflow-hidden bg-bg text-fg">
             {/* Top Bar */}
             <header className="px-3 sm:px-4 py-2 border-b border-border bg-surface flex flex-wrap items-center justify-between gap-2 shrink-0">
                 <div className="flex items-center gap-2 min-w-0">
@@ -615,7 +615,7 @@ export default function CraftThemeStudio({
                         onChange={(e) => setThemeName(e.target.value)}
                         className="input-style py-1 px-2.5 text-xs font-semibold w-44 sm:w-56"
                     />
-                    <span className="magic-pill magic-pill-primary text-[10px] font-mono uppercase">Craft.js</span>
+                    <span className="magic-pill magic-pill-primary text-[10px] font-mono uppercase">GrapesJS</span>
                     {isDefault && <FiStar className="w-3.5 h-3.5 text-secondary" title="Default theme" />}
                 </div>
 
@@ -1047,27 +1047,35 @@ export default function CraftThemeStudio({
                 </div>
             )}
 
-            {/* Main Craft.js Editor Canvas */}
-            <div className="flex-1 min-h-0">
-                <TenantWebsiteContext.Provider value={previewWebsiteCtx}>
-                    <TenantThemeContext.Provider value={previewThemeCtx}>
-                        <CardRecordContext.Provider value={{ cardKey: activeCard?.card_key || 'notice', record: null, isSamplePreview: true }}>
-                            <CraftStudio
-                                key={`${activeSurface}-${activeSurface === 'pages' ? selectedPageId : activeSurface === 'cards' ? activeCard?.id : 'chrome'}-${canvasRevision}`}
-                                config={activeSurfaceConfig}
-                                data={activeSurfaceData}
-                                onChange={(nextData) => {
-                                    currentDraftRef.current = nextData;
-                                }}
-                                onSave={handleSaveSurface}
-                                saving={saving}
-                                saveLabel={`Save ${activeSurface === 'pages' ? 'Page' : activeSurface === 'cards' ? 'Card' : activeSurface}`}
-                                readOnly={!canEdit}
-                                viewports={PUCK_RESPONSIVE_VIEWPORTS}
-                            />
-                        </CardRecordContext.Provider>
-                    </TenantThemeContext.Provider>
-                </TenantWebsiteContext.Provider>
+            {/* Main GrapesJS Editor Canvas */}
+            <div className="flex-1 min-h-0 overflow-hidden">
+                <GrapesStudio
+                    key={`${activeSurface}-${activeSurface === 'pages' ? selectedPageId : activeSurface === 'cards' ? activeCard?.id : 'chrome'}-${canvasRevision}`}
+                    preset={activeSurface === 'cards' ? 'card' : 'theme'}
+                    data={activeSurfaceData}
+                    themeCss={`
+                        :root {
+                            --primary: ${primaryShades.base};
+                            --primary-light: ${primaryShades.light};
+                            --primary-dark: ${primaryShades.dark};
+                            --secondary: ${secondaryShades.base};
+                            --brand-accent: ${designTokens?.accentColor || '#f59e0b'};
+                            --bg: ${previewDarkMode ? '#020617' : designTokens?.backgroundColor || '#f8fafc'};
+                            --surface: ${previewDarkMode ? '#0f172a' : designTokens?.surfaceColor || '#ffffff'};
+                            --fg: ${previewDarkMode ? '#f1f5f9' : designTokens?.textColor || '#0f172a'};
+                            --border: ${previewDarkMode ? '#1e293b' : designTokens?.borderColor || '#e2e8f0'};
+                        }
+                        body { background: var(--bg); color: var(--fg); }
+                        ${sanitizeCustomCss([designTokens?.customCss || '', cardStyles?.customCss || ''].filter(Boolean).join('\n'))}
+                    `}
+                    onChange={(nextDoc) => {
+                        currentDraftRef.current = nextDoc;
+                    }}
+                    onSave={handleSaveSurface}
+                    saving={saving}
+                    saveLabel={`Save ${activeSurface === 'pages' ? 'Page' : activeSurface === 'cards' ? 'Card' : activeSurface}`}
+                    readOnly={!canEdit}
+                />
             </div>
         </div>
     );

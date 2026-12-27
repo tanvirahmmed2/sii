@@ -2,12 +2,10 @@
 import React, { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'react-hot-toast';
-import { FiArrowLeft, FiCopy, FiEye, FiGrid, FiRefreshCw, FiSave, FiTag } from 'react-icons/fi';
-import { normalizePuckData } from 'src/lib/themes/types';
-import { CraftStudio } from 'src/lib/craft/CraftStudio';
-import { hasLayoutContent, interpolateCraftSerializedNodes, isCraftSerializedNodes } from 'src/lib/craft/converter';
+import { FiArrowLeft, FiCopy, FiEye, FiRefreshCw, FiSave, FiTag } from 'react-icons/fi';
+import { GrapesStudio } from 'src/lib/grapesjs/GrapesStudio';
+import { hasLayoutContent, interpolateLayoutData, toGrapesDocument } from 'src/lib/grapesjs/converter';
 import { generateStarterIdCardPuckData, toCardPixels } from 'src/lib/templates/idCardPuckStarter';
-import { ID_CARD_PUCK_CONFIG, interpolateIdCardPuckData } from './idCardPuckConfig';
 import {
     COMPREHENSIVE_DEVELOPER_TAGS,
     COMPREHENSIVE_LEARNER_TAGS,
@@ -28,7 +26,7 @@ const CARD_SIZE_PRESETS = [
     { label: 'Square Pass (80 × 80 mm)', w: 80, h: 80, u: 'mm' as const },
 ];
 
-export interface IdCardCraftStudioProps {
+export interface IdCardGrapesStudioProps {
     mode?: 'developer' | 'staff';
     initialTemplate: any;
     taskKey: string;
@@ -36,12 +34,12 @@ export interface IdCardCraftStudioProps {
     onExitUrl: string;
 }
 
-export default function IdCardCraftStudio({
+export default function IdCardGrapesStudio({
     initialTemplate,
     taskKey,
     onSave,
     onExitUrl,
-}: IdCardCraftStudioProps) {
+}: IdCardGrapesStudioProps) {
     const { t } = useTranslation('common');
     const [name, setName] = useState<string>(initialTemplate?.name || 'Untitled ID Card');
     const [description] = useState<string>(initialTemplate?.description || '');
@@ -53,7 +51,6 @@ export default function IdCardCraftStudio({
             : 'mm'
     );
     const [activeSide, setActiveSide] = useState<'front' | 'back'>('front');
-    const [showGrid, setShowGrid] = useState<boolean>(true);
     const [useSamplePreview, setUseSamplePreview] = useState<boolean>(false);
     const [saving, setSaving] = useState<boolean>(false);
     const [canvasRev, setCanvasRev] = useState<number>(0);
@@ -61,13 +58,13 @@ export default function IdCardCraftStudio({
     const frontDataRef = useRef<any>(
         (() => {
             const raw = initialTemplate?.custom_puck_data || initialTemplate?.puck_data;
-            return hasLayoutContent(raw) ? raw : generateStarterIdCardPuckData(taskKey, 'front');
+            return toGrapesDocument(hasLayoutContent(raw) ? raw : generateStarterIdCardPuckData(taskKey, 'front'));
         })()
     );
     const backDataRef = useRef<any>(
         (() => {
             const raw = initialTemplate?.custom_puck_back_data || initialTemplate?.puck_back_data;
-            return hasLayoutContent(raw) ? raw : generateStarterIdCardPuckData(taskKey, 'back');
+            return toGrapesDocument(hasLayoutContent(raw) ? raw : generateStarterIdCardPuckData(taskKey, 'back'));
         })()
     );
 
@@ -90,17 +87,14 @@ export default function IdCardCraftStudio({
 
     const activeData = useMemo(() => {
         const base = activeSide === 'back' ? backDataRef.current : frontDataRef.current;
-        if (!useSamplePreview) return base;
-        return isCraftSerializedNodes(base)
-            ? interpolateCraftSerializedNodes(base, sampleReplacements)
-            : interpolateIdCardPuckData(normalizePuckData(base), sampleReplacements);
+        return useSamplePreview ? interpolateLayoutData(base, sampleReplacements) : base;
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [activeSide, useSamplePreview, sampleReplacements, canvasRev]);
 
-    const handleSaveAll = async (currentSerialized?: any) => {
-        if (currentSerialized) {
-            if (activeSide === 'back') backDataRef.current = currentSerialized;
-            else frontDataRef.current = currentSerialized;
+    const handleSaveAll = async (currentDoc?: any) => {
+        if (currentDoc) {
+            if (activeSide === 'back') backDataRef.current = currentDoc;
+            else frontDataRef.current = currentDoc;
         }
         setSaving(true);
         try {
@@ -123,15 +117,8 @@ export default function IdCardCraftStudio({
         }
     };
 
-    const handleResetStarter = () => {
-        const fresh = generateStarterIdCardPuckData(taskKey, activeSide);
-        if (activeSide === 'back') backDataRef.current = fresh;
-        else frontDataRef.current = fresh;
-        setCanvasRev((v) => v + 1);
-    };
-
     return (
-        <div className="min-h-screen flex flex-col bg-bg text-fg">
+        <div className="h-screen overflow-hidden flex flex-col bg-bg text-fg">
             <header className="px-3 sm:px-4 py-2 border-b border-border bg-surface flex flex-wrap items-center justify-between gap-2 shrink-0">
                 <div className="flex items-center gap-2 min-w-0">
                     <Link href={onExitUrl} className="magic-btn-secondary px-2.5 py-1.5 text-xs font-medium">
@@ -144,7 +131,7 @@ export default function IdCardCraftStudio({
                         onChange={(e) => setName(e.target.value)}
                         className="input-style py-1 px-2.5 text-xs font-semibold w-48 sm:w-64"
                     />
-                    <span className="magic-pill magic-pill-primary text-[10px] font-mono uppercase">Craft.js ID</span>
+                    <span className="magic-pill magic-pill-primary text-[10px] font-mono uppercase">GrapesJS ID</span>
                 </div>
 
                 <div className="flex items-center gap-2 flex-wrap">
@@ -179,15 +166,6 @@ export default function IdCardCraftStudio({
 
                     <button
                         type="button"
-                        onClick={() => setShowGrid((v) => !v)}
-                        className={`magic-btn-secondary px-2.5 py-1.5 text-xs cursor-pointer ${showGrid ? 'border-primary text-primary' : ''}`}
-                        title="Toggle grid"
-                    >
-                        <FiGrid className="w-3.5 h-3.5" />
-                    </button>
-
-                    <button
-                        type="button"
                         onClick={() => setUseSamplePreview((v) => !v)}
                         className={`magic-btn-secondary px-2.5 py-1.5 text-xs cursor-pointer ${useSamplePreview ? 'border-primary text-primary' : ''}`}
                     >
@@ -197,9 +175,14 @@ export default function IdCardCraftStudio({
 
                     <button
                         type="button"
-                        onClick={handleResetStarter}
+                        onClick={() => {
+                            const fresh = toGrapesDocument(generateStarterIdCardPuckData(taskKey, activeSide));
+                            if (activeSide === 'back') backDataRef.current = fresh;
+                            else frontDataRef.current = fresh;
+                            setCanvasRev((v) => v + 1);
+                        }}
                         className="magic-btn-secondary px-2.5 py-1.5 text-xs cursor-pointer"
-                        title="Reset current side to starter layout"
+                        title="Reset current side"
                     >
                         <FiRefreshCw className="w-3.5 h-3.5" />
                     </button>
@@ -216,36 +199,24 @@ export default function IdCardCraftStudio({
                 </div>
             </header>
 
-            <div className="flex-1 min-h-0">
-                <CraftStudio
+            <div className="flex-1 min-h-0 overflow-hidden">
+                <GrapesStudio
                     key={`${activeSide}-${canvasRev}-${useSamplePreview ? 'sample' : 'edit'}`}
-                    config={ID_CARD_PUCK_CONFIG}
+                    preset="card"
                     data={activeData}
-                    onChange={(nextData) => {
+                    onChange={(nextDoc) => {
                         if (useSamplePreview) return;
-                        if (activeSide === 'back') backDataRef.current = nextData;
-                        else frontDataRef.current = nextData;
+                        if (activeSide === 'back') backDataRef.current = nextDoc;
+                        else frontDataRef.current = nextDoc;
                     }}
                     onSave={handleSaveAll}
                     saving={saving}
                     saveLabel="Save ID Card"
                     readOnly={useSamplePreview}
-                    metadata={{
-                        dimensionWidth: dimWidth,
-                        dimensionHeight: dimHeight,
-                        dimensionUnit: dimUnit,
-                        cardWidthPx: pxW,
-                        cardHeightPx: pxH,
-                        showGrid,
-                    }}
-                    canvasStyle={{
-                        width: `${pxW}px`,
-                        minHeight: `${pxH}px`,
-                    }}
                     extraLeftTab={{
                         label: 'Tags',
                         content: (
-                            <div className="p-2.5 overflow-y-auto h-full space-y-1.5">
+                            <div className="p-2.5 space-y-1.5">
                                 <div className="flex items-center gap-1 text-[10px] font-bold uppercase text-fg-subtle pb-1">
                                     <FiTag className="w-3 h-3" />
                                     <span>Merge Tags</span>

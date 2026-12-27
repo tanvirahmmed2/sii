@@ -1,6 +1,6 @@
 'use client';
 import React, { useId } from 'react';
-import { ComponentConfig } from 'src/lib/craft/types';
+import { ComponentConfig } from 'src/lib/grapesjs/types';
 import { createColorPickerField } from 'src/component/themes/puckFields';
 import {
     resolveItemWrapperClasses,

@@ -1,12 +1,12 @@
 'use client';
 import React, { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import CraftDocumentStudio from 'src/component/templates/CraftDocumentStudio';
-import IdCardCraftStudio from 'src/component/templates/IdCardCraftStudio';
+import GrapesDocumentStudio from 'src/component/templates/GrapesDocumentStudio';
+import IdCardGrapesStudio from 'src/component/templates/IdCardGrapesStudio';
 import LayeredTemplateStudio from 'src/component/templates/LayeredTemplateStudio';
 import { isIdCardTaskKey } from 'src/lib/templates/idCardPuckStarter';
 import { isLayeredCanvasData } from 'src/lib/templates/layeredCanvas';
-import { hasLayoutContent } from 'src/lib/craft/converter';
+import { hasLayoutContent } from 'src/lib/grapesjs/converter';
 import useTranslation from 'next-translate/useTranslation';
 
 export default function DeveloperTemplateBuilder({
@@ -109,7 +109,7 @@ export default function DeveloperTemplateBuilder({
 
     if (isIdCardTaskKey(taskKey)) {
         return (
-            <IdCardCraftStudio
+            <IdCardGrapesStudio
                 mode="developer"
                 initialTemplate={template}
                 taskKey={taskKey}
@@ -120,7 +120,7 @@ export default function DeveloperTemplateBuilder({
     }
 
     return (
-        <CraftDocumentStudio
+        <GrapesDocumentStudio
             mode="developer"
             initialTemplate={template}
             taskKey={taskKey}

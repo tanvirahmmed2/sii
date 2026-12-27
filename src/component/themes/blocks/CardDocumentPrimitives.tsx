@@ -1,6 +1,6 @@
 'use client';
 import React, { useMemo } from 'react';
-import { ComponentConfig } from 'src/lib/craft/types';
+import { ComponentConfig } from 'src/lib/grapesjs/types';
 import { generateQrMatrix } from 'src/lib/templates/qrGenerator';
 import { sanitizeSafeUrl } from 'src/lib/themes/validation';
 

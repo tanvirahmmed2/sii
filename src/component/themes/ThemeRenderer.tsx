@@ -1,8 +1,8 @@
 export {
-  CraftPageRenderer,
+  GrapesPageRenderer,
   PuckPageRenderer,
   ThemedNavbarRenderer,
   ThemedFooterRenderer,
   ThemedSidebarRenderer,
   ThemedCardRenderer,
-} from './CraftPageRenderer';
+} from './GrapesPageRenderer';

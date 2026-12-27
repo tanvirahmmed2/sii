@@ -22,6 +22,10 @@ export function migrateLegacyZonesToSlots(raw: any): PuckDataShape {
             parsed = null;
         }
     }
+    // Preserve native GrapesJS documents untouched!
+    if (parsed && typeof parsed === 'object' && parsed.gjs === true && typeof parsed.html === 'string') {
+        return parsed as PuckDataShape;
+    }
     // Preserve native Craft.js serialized node graphs untouched!
     if (
         parsed &&

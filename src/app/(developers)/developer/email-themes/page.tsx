@@ -19,7 +19,7 @@ import {
   FiXCircle,
 } from 'react-icons/fi';
 import LoadingScreen from 'src/component/common/LoadingScreen';
-import CraftEmailBuilder from 'src/component/developer/email/CraftEmailBuilder';
+import GrapesEmailBuilder from 'src/component/developer/email/GrapesEmailBuilder';
 
 const COMM_TABS = [
   { key: 'creators', label: 'Creators', href: '/developer/email-creators' },
@@ -468,7 +468,7 @@ export default function DeveloperEmailThemesPage() {
                   onClick={() => setEmailEditorMode('visual')}
                   className={`px-2.5 py-0.5 rounded font-medium cursor-pointer ${emailEditorMode === 'visual' ? 'bg-primary text-light' : 'text-fg-muted'}`}
                 >
-                  Visual (Craft.js)
+                  Visual (GrapesJS)
                 </button>
                 <button
                   type="button"
@@ -481,7 +481,7 @@ export default function DeveloperEmailThemesPage() {
             </div>
 
             {emailEditorMode === 'visual' ? (
-              <CraftEmailBuilder
+              <GrapesEmailBuilder
                 onCompileHtml={(compiledHtml) =>
                   setFormState((s) => ({ ...s, html_template: compiledHtml }))
                 }

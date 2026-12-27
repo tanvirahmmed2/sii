@@ -1,6 +1,6 @@
 import { queryDb } from 'src/lib/database/db';
 import { getWebsiteAcademicConfig } from 'src/lib/modules/academicConfig';
-import { extractAllLayoutNodes } from 'src/lib/craft/converter';
+import { extractAllLayoutNodes } from 'src/lib/grapesjs/converter';
 import { getApiSourceSpec } from './apiDataSources';
 import { buildCanonicalFeedEndpoint, normalizeHomeApiEndpoint } from './liveApiFetchCache';
 import { sanitizeSafeUrl } from './validation';

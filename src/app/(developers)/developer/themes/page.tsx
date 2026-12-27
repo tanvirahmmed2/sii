@@ -368,12 +368,12 @@ export default function DeveloperThemesPage() {
                     <div className="flex items-center gap-2 mb-1">
                         <span className="magic-pill magic-pill-primary">
                             <FiLayout className="w-3 h-3" />
-                            <span>Craft.js Studio</span>
+                            <span>GrapesJS Studio</span>
                         </span>
                         <span className="magic-pill tabular-nums">{themes.length} Themes</span>
                     </div>
                     <h1 className="text-base font-semibold text-fg tracking-tight flex items-center gap-2">
-                        <span>Custom Responsive Themes (Craft.js Studio)</span>
+                        <span>Custom Responsive Themes (GrapesJS Studio)</span>
                     </h1>
                     <p className="text-fg-muted mt-0.5">
                         {__t("Design multi-page responsive themes with custom Navbar, Footer, Sidebar, Cards, and Pages for tenant websites.")}</p>
@@ -596,7 +596,7 @@ export default function DeveloperThemesPage() {
                                     </div>
 
                                     <p className="text-fg-muted line-clamp-2 min-h-[2rem]">
-                                        {t.description || 'Responsive Craft.js theme with navbar, footer, sidebar, cards, and pages.'}
+                                        {t.description || 'Responsive GrapesJS theme with navbar, footer, sidebar, cards, and pages.'}
                                     </p>
 
                                     <div className="flex flex-wrap gap-1.5 text-[10px] font-mono">
@@ -624,7 +624,7 @@ export default function DeveloperThemesPage() {
                                         <Link
                                             href={`/developer/themes/builder/${t.id}?editor=visual`}
                                             className="magic-btn-secondary px-2.5 py-1.5 text-xs font-medium"
-                                            title={__t("Open Visual Craft.js Studio")}
+                                            title={__t("Open Visual GrapesJS Studio")}
                                         >
                                             <FiLayout className="w-3.5 h-3.5" />
                                             <span>{__t("Visual")}</span>

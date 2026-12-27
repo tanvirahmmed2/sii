@@ -1,53 +1,70 @@
 import React from 'react';
 
-export interface CraftOption {
+export interface GrapesStoredDocument {
+  gjs: true;
+  html: string;
+  css: string;
+  components?: any[];
+  styles?: any[];
+  assets?: any[];
+}
+
+export type GrapesBreakpoint = 'base' | 'tablet' | 'mobile';
+
+export interface ResponsiveStyleMap {
+  base: Record<string, string | number>;
+  tablet: Record<string, string | number>;
+  mobile: Record<string, string | number>;
+}
+
+export interface GrapesOption {
   label: string;
   value: string | number | boolean;
 }
 
-export interface CraftBaseField {
+export interface GrapesBaseField {
   label?: string;
 }
 
-export interface CraftTextField extends CraftBaseField {
+export interface GrapesTextField extends GrapesBaseField {
   type: 'text';
   placeholder?: string;
 }
 
-export interface CraftTextareaField extends CraftBaseField {
+export interface GrapesTextareaField extends GrapesBaseField {
   type: 'textarea';
   placeholder?: string;
 }
 
-export interface CraftNumberField extends CraftBaseField {
+export interface GrapesNumberField extends GrapesBaseField {
   type: 'number';
   min?: number;
   max?: number;
   step?: number;
 }
 
-export interface CraftSelectField extends CraftBaseField {
+export interface GrapesSelectField extends GrapesBaseField {
   type: 'select';
-  options: CraftOption[];
+  options: GrapesOption[];
 }
 
-export interface CraftRadioField extends CraftBaseField {
+export interface GrapesRadioField extends GrapesBaseField {
   type: 'radio';
-  options: CraftOption[];
+  options: GrapesOption[];
 }
 
-export interface CraftSlotField extends CraftBaseField {
+export interface GrapesSlotField extends GrapesBaseField {
   type: 'slot';
   allow?: string[];
   disallow?: string[];
 }
 
-export interface CraftObjectField extends CraftBaseField {
+export interface GrapesObjectField extends GrapesBaseField {
   type: 'object';
   objectFields: Record<string, BlockField>;
 }
 
-export interface CraftArrayField extends CraftBaseField {
+export interface GrapesArrayField extends GrapesBaseField {
   type: 'array';
   arrayFields: Record<string, BlockField>;
   defaultItemProps?: Record<string, any> | ((index: number) => Record<string, any>);
@@ -56,10 +73,10 @@ export interface CraftArrayField extends CraftBaseField {
   min?: number;
 }
 
-export interface CraftCustomField<T = any> extends CraftBaseField {
+export interface GrapesCustomField<T = any> extends GrapesBaseField {
   type: 'custom';
   render: (props: {
-    field: CraftCustomField<T>;
+    field: GrapesCustomField<T>;
     name: string;
     value: T;
     onChange: (value: T) => void;
@@ -68,21 +85,22 @@ export interface CraftCustomField<T = any> extends CraftBaseField {
 }
 
 export type BlockField =
-  | CraftTextField
-  | CraftTextareaField
-  | CraftNumberField
-  | CraftSelectField
-  | CraftRadioField
-  | CraftSlotField
-  | CraftObjectField
-  | CraftArrayField
-  | CraftCustomField<any>;
+  | GrapesTextField
+  | GrapesTextareaField
+  | GrapesNumberField
+  | GrapesSelectField
+  | GrapesRadioField
+  | GrapesSlotField
+  | GrapesObjectField
+  | GrapesArrayField
+  | GrapesCustomField<any>;
 
-export type CustomField<T = any> = CraftCustomField<T>;
+export type CustomField<T = any> = GrapesCustomField<T>;
 
-export interface CraftRenderContext {
+export interface BuilderRenderContext {
   isEditing?: boolean;
   metadata?: Record<string, any>;
+  dragRef?: any;
   renderDropZone?: (opts: { zone: string; allow?: string[]; disallow?: string[]; className?: string }) => React.ReactNode;
 }
 
@@ -95,13 +113,12 @@ export interface ComponentConfig<Props extends Record<string, any> = Record<stri
   resolveData?: (data: any, params?: any) => any;
   render: (props: Props & {
     id?: string;
-    puck?: CraftRenderContext;
-    craft?: CraftRenderContext;
+    puck?: BuilderRenderContext;
     [key: string]: any;
   }) => React.ReactElement | null;
 }
 
-export interface CraftCategory {
+export interface BuilderCategory {
   title?: string;
   components?: string[];
   defaultExpanded?: boolean;
@@ -115,7 +132,7 @@ export interface Config<Components extends Record<string, any> = Record<string, 
     defaultProps?: Record<string, any>;
     render: (props: any) => React.ReactElement | null;
   };
-  categories?: Record<string, CraftCategory>;
+  categories?: Record<string, BuilderCategory>;
   components: Record<string, ComponentConfig<any>>;
 }
 
@@ -128,33 +145,10 @@ export interface ViewportConfig {
 
 export type Viewports = ViewportConfig[];
 
-export interface CraftSerializedNode {
-  type: { resolvedName: string };
-  isCanvas: boolean;
-  props: Record<string, any>;
-  displayName?: string;
-  custom?: Record<string, any>;
-  hidden?: boolean;
-  nodes: string[];
-  linkedNodes: Record<string, string>;
-  parent: string | null;
-}
-
-export type CraftSerializedNodes = Record<string, CraftSerializedNode>;
-
-export type CraftBreakpoint = 'base' | 'tablet' | 'mobile';
-
-export interface ResponsiveStyleMap {
-  base: Record<string, string | number>;
-  tablet: Record<string, string | number>;
-  mobile: Record<string, string | number>;
-}
-
-export interface CraftContextBridgeValue {
-  isEditing: boolean;
-  metadata: Record<string, any>;
-  selectedNodeId: string | null;
-  getSelectedNodeProps: () => Record<string, any> | null;
-  updateNodeProp: (nodeId: string, propKey: string, value: any) => void;
-  updateSelectedNodeProps: (patch: Record<string, any>) => void;
+export interface BuilderBlockSpec {
+  id: string;
+  label: string;
+  category: string;
+  content: string;
+  media?: string;
 }

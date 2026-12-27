@@ -367,7 +367,7 @@ const PREVIEW_BLOCK_DEFAULTS: Record<string, { resource: string; baseEndpoint: s
     DynamicClubsBlock: { resource: 'clubs', baseEndpoint: 'home/clubs', defaultLimit: 3 },
 };
 
-import { extractAllLayoutNodes } from 'src/lib/craft/converter';
+import { extractAllLayoutNodes } from 'src/lib/grapesjs/converter';
 
 /**
  * Generates an initialDataMap keyed for `/api/preview/...` so public theme previews

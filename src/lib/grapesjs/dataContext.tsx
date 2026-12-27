@@ -3,20 +3,20 @@ import React, { createContext, useContext } from 'react';
 import { MODULAR_API_CATALOG, normalizeApiBindingPath } from 'src/lib/themes/engine/apiCatalog';
 import { sanitizeSafeUrl } from 'src/lib/themes/validation';
 
-export interface CraftDataScopeValue {
+export interface GrapesDataScopeValue {
   item: Record<string, any> | null;
   data: Record<string, any> | null;
   endpoint: string | null;
 }
 
-export const CraftDataContext = createContext<CraftDataScopeValue>({
+export const GrapesDataContext = createContext<GrapesDataScopeValue>({
   item: null,
   data: null,
   endpoint: null,
 });
 
-export function useCraftDataScope(): CraftDataScopeValue {
-  return useContext(CraftDataContext);
+export function useGrapesDataScope(): GrapesDataScopeValue {
+  return useContext(GrapesDataContext);
 }
 
 const ALLOWED_PUBLIC_PREFIXES = MODULAR_API_CATALOG.map((spec) =>
@@ -24,7 +24,7 @@ const ALLOWED_PUBLIC_PREFIXES = MODULAR_API_CATALOG.map((spec) =>
 );
 
 /**
- * Strict allowlist validator ensuring Craft.js components can ONLY bind approved
+ * Strict allowlist validator ensuring GrapesJS components can ONLY bind approved
  * public `/api/[domain]/home/*` endpoints (never admin/private/external URLs).
  */
 export function isAllowedPublicEndpoint(rawEndpoint: string): boolean {
@@ -52,10 +52,6 @@ export function getSafePath(obj: any, path: string): any {
   return cur;
 }
 
-/**
- * Resolves `{{ item.key }}`, `{{ data.key }}`, `{{ params.key }}`, and legacy `{{ key }}`
- * placeholders against the active Craft.js data scope.
- */
 export function resolveBindingExpression(
   template: string,
   scope: {
@@ -124,10 +120,6 @@ export function formatBoundValue(val: any, formatter?: BoundFormatter | string):
   }
 }
 
-/**
- * Interpolates a dynamic route pattern (e.g. `/notices/{{ item.slug }}`) and always
- * sanitizes the final URL through `sanitizeSafeUrl()`.
- */
 export function sanitizeBoundUrl(
   rawPattern: string,
   scope: {
@@ -140,10 +132,6 @@ export function sanitizeBoundUrl(
   return sanitizeSafeUrl(interpolated, '#');
 }
 
-/**
- * Extracts clickable sample keys from a `MODULAR_API_CATALOG` endpoint specification
- * for the one-click Key Picker inside `CraftInspector.tsx`.
- */
 export function getCatalogKeysForEndpoint(rawEndpoint?: string | null): string[] {
   if (!rawEndpoint) {
     return ['title', 'slug', 'description', 'summary', 'image', 'published_date', 'name', 'designation', 'price'];

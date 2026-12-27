@@ -1,6 +1,5 @@
 'use client';
-import React, { useEffect, useRef, useState } from 'react';
-import { useCraftNodeBridge } from 'src/lib/craft/craftAdapter';
+import React from 'react';
 
 interface LocatedNode {
     zone: string;
@@ -20,9 +19,9 @@ export function findNodeLocationById(data: any, targetId: string): LocatedNode |
             if (nodeId === targetId) {
                 return { zone: zoneKey, index: i, item: node };
             }
-            for (const [k, v] of Object.entries(node.props || {})) {
+            for (const [, v] of Object.entries(node.props || {})) {
                 if (Array.isArray(v) && nodeId) {
-                    const nested = searchArray(v, `${nodeId}:${k}`);
+                    const nested = searchArray(v, `${nodeId}:slot`);
                     if (nested) return nested;
                 }
             }
@@ -53,119 +52,10 @@ interface InlinePuckTextProps {
     className?: string;
 }
 
-function InlinePuckTextEditor({
-    nodeId,
-    propKey,
-    rawValue,
-    renderedValue,
-    multiline = false,
-    placeholder = 'Double-click to edit',
-    className = '',
-}: Omit<InlinePuckTextProps, 'isEditing'>) {
-    const craftBridge = useCraftNodeBridge();
-    const [active, setActive] = useState(false);
-    const [draft, setDraft] = useState(rawValue || '');
-    const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
-
-    useEffect(() => {
-        if (!active) setDraft(rawValue || '');
-    }, [rawValue, active]);
-
-    useEffect(() => {
-        if (active && inputRef.current) {
-            inputRef.current.focus();
-            if ('select' in inputRef.current) {
-                inputRef.current.select();
-            }
-        }
-    }, [active]);
-
-    const commit = () => {
-        setActive(false);
-        if (!nodeId || draft === (rawValue || '')) return;
-        try {
-            craftBridge.updateNodeProp(nodeId, propKey, draft);
-        } catch {
-            // ignore outside store
-        }
-    };
-
-    if (active) {
-        if (multiline) {
-            return (
-                <textarea
-                    ref={inputRef as any}
-                    value={draft}
-                    rows={3}
-                    onChange={(e) => setDraft(e.target.value)}
-                    onBlur={commit}
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={(e) => e.stopPropagation()}
-                    onKeyDown={(e) => {
-                        e.stopPropagation();
-                        if (e.key === 'Escape') {
-                            setDraft(rawValue || '');
-                            setActive(false);
-                        }
-                    }}
-                    className={`w-full min-w-[160px] rounded border border-primary-border bg-surface bg-surface text-fg px-2 py-1 text-inherit font-inherit outline-none ring-2 ring-primary ${className}`}
-                />
-            );
-        }
-        return (
-            <input
-                ref={inputRef as any}
-                type="text"
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                onBlur={commit}
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={(e) => e.stopPropagation()}
-                onKeyDown={(e) => {
-                    e.stopPropagation();
-                    if (e.key === 'Enter') {
-                        e.preventDefault();
-                        commit();
-                    } else if (e.key === 'Escape') {
-                        setDraft(rawValue || '');
-                        setActive(false);
-                    }
-                }}
-                className={`w-full min-w-[110px] rounded border border-primary-border bg-surface bg-surface text-fg px-2 py-0.5 text-inherit font-inherit outline-none ring-2 ring-primary ${className}`}
-            />
-        );
-    }
-
-    const display = renderedValue !== undefined ? renderedValue : rawValue;
-    return (
-        <span
-            onDoubleClick={(e) => {
-                if (!nodeId) return;
-                e.preventDefault();
-                e.stopPropagation();
-                setActive(true);
-            }}
-            title={nodeId ? 'Double-click to edit directly on canvas' : undefined}
-            className={`cursor-text ${className}`}
-        >
-            {display || placeholder}
-        </span>
-    );
-}
-
+/**
+ * Legacy helper kept compatible for config definitions; live inline editing is handled
+ * natively inside GrapesJS RTE (double-click any text element on the canvas).
+ */
 export function InlinePuckText(props: InlinePuckTextProps) {
-    if (!props.isEditing || !props.nodeId) {
-        return <>{props.renderedValue !== undefined ? props.renderedValue : props.rawValue}</>;
-    }
-    return (
-        <InlinePuckTextEditor
-            nodeId={props.nodeId}
-            propKey={props.propKey}
-            rawValue={props.rawValue}
-            renderedValue={props.renderedValue}
-            multiline={props.multiline}
-            placeholder={props.placeholder}
-            className={props.className}
-        />
-    );
+    return <>{props.renderedValue !== undefined ? props.renderedValue : props.rawValue}</>;
 }

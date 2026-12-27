@@ -25,18 +25,17 @@ import {
   FiUsers,
   FiX,
 } from 'react-icons/fi';
-import { ComponentConfig } from 'src/lib/craft/types';
-import { useCraftMeta, useCraftNodeBridge } from 'src/lib/craft/craftAdapter';
+import { ComponentConfig } from 'src/lib/grapesjs/types';
 import {
   BoundFormatter,
-  CraftDataContext,
+  GrapesDataContext,
   formatBoundValue,
   getSafePath,
   isAllowedPublicEndpoint,
   resolveBindingExpression,
   sanitizeBoundUrl,
-  useCraftDataScope,
-} from 'src/lib/craft/dataContext';
+  useGrapesDataScope,
+} from 'src/lib/grapesjs/dataContext';
 import { sanitizeSafeUrl } from 'src/lib/themes/validation';
 import { TenantWebsiteContext } from 'src/component/helper/WebsiteContext';
 import { useTenantTheme } from 'src/component/themes/TenantThemeContext';
@@ -50,7 +49,7 @@ import { CARD_DOCUMENT_PRIMITIVES } from './CardDocumentPrimitives';
 /* -------------------------------------------------------------------------- */
 
 export function useDataItem() {
-  return useCraftDataScope().item;
+  return useGrapesDataScope().item;
 }
 
 function interpolateParams(raw: string, params: Record<string, string>): string {
@@ -200,7 +199,7 @@ const ContainerDataScope: React.FC<{
 }> = ({ endpoint, filters, children }) => {
   const { getApiEndpoint } = useSafeWebsiteCtx();
   const routeParams = useSafeHomeRouteParams() || {};
-  const parentScope = useCraftDataScope();
+  const parentScope = useGrapesDataScope();
   const [payloadData, setPayloadData] = useState<Record<string, any> | null>(null);
 
   const cleanEp = String(endpoint || '').trim();
@@ -235,7 +234,7 @@ const ContainerDataScope: React.FC<{
   if (!cleanEp) return <>{children}</>;
 
   return (
-    <CraftDataContext.Provider
+    <GrapesDataContext.Provider
       value={{
         item: parentScope.item,
         data: payloadData ?? parentScope.data,
@@ -243,7 +242,7 @@ const ContainerDataScope: React.FC<{
       }}
     >
       {children}
-    </CraftDataContext.Provider>
+    </GrapesDataContext.Provider>
   );
 };
 
@@ -261,8 +260,8 @@ const InlineEditableText: React.FC<{
   locked?: boolean;
   className?: string;
 }> = ({ nodeId, propKey, rawValue, displayValue, tag, multiline = false, locked = false, className }) => {
-  const { isEditing } = useCraftMeta();
-  const { updateNodeProp } = useCraftNodeBridge();
+  const isEditing = false;
+  const updateNodeProp = (_id: string, _key: string, _val: any) => {};
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(rawValue);
 
@@ -559,7 +558,7 @@ export const Heading: ComponentConfig<any> = {
     className: 'text-2xl sm:text-3xl font-bold tracking-tight text-fg',
   },
   render: ({ id, text, level, className, bindField, bindFallback, bindFormatter, hideIfEmpty, locked, craft }) => {
-    const scope = useCraftDataScope();
+    const scope = useGrapesDataScope();
     const routeParams = useSafeHomeRouteParams() || {};
     const isEditing = Boolean(craft?.isEditing);
     const { value: resolved, isEmptyRaw } = resolveBoundText({
@@ -608,7 +607,7 @@ export const Text: ComponentConfig<any> = {
     className: 'text-sm text-fg-muted leading-relaxed',
   },
   render: ({ id, text, as, className, bindField, bindFallback, bindFormatter, hideIfEmpty, locked, craft }) => {
-    const scope = useCraftDataScope();
+    const scope = useGrapesDataScope();
     const routeParams = useSafeHomeRouteParams() || {};
     const isEditing = Boolean(craft?.isEditing);
     const { value: resolved, isEmptyRaw } = resolveBoundText({
@@ -673,7 +672,7 @@ export const Button: ComponentConfig<any> = {
   },
   render: ({ id, label, href, variant, size, className, bindField, bindFallback, bindFormatter, hideIfEmpty, locked, craft }) => {
     const { tenantUrl } = useSafeWebsiteCtx();
-    const scope = useCraftDataScope();
+    const scope = useGrapesDataScope();
     const routeParams = useSafeHomeRouteParams() || {};
     const isEditing = Boolean(craft?.isEditing);
     const { value: resolvedLabel, isEmptyRaw } = resolveBoundText({
@@ -747,7 +746,7 @@ export const Link: ComponentConfig<any> = {
   },
   render: ({ id, label, href, openInNewTab, className, content: Content, bindField, bindFallback, bindFormatter, hideIfEmpty, locked, craft }) => {
     const { tenantUrl } = useSafeWebsiteCtx();
-    const scope = useCraftDataScope();
+    const scope = useGrapesDataScope();
     const routeParams = useSafeHomeRouteParams() || {};
     const isEditing = Boolean(craft?.isEditing);
     const { value: resolvedLabel, isEmptyRaw } = resolveBoundText({
@@ -806,7 +805,7 @@ export const Image: ComponentConfig<any> = {
     className: 'w-full h-56 object-cover rounded-xl border border-border bg-bg-subtle',
   },
   render: ({ src, alt, href, className, bindField, bindFallback, hideIfEmpty, craft }) => {
-    const scope = useCraftDataScope();
+    const scope = useGrapesDataScope();
     const { tenantUrl } = useSafeWebsiteCtx();
     const routeParams = useSafeHomeRouteParams() || {};
     const isEditing = Boolean(craft?.isEditing);
@@ -872,7 +871,7 @@ export const Badge: ComponentConfig<any> = {
     className: '',
   },
   render: ({ id, label, variant, className, bindField, bindFallback, bindFormatter, hideIfEmpty, locked, craft }) => {
-    const scope = useCraftDataScope();
+    const scope = useGrapesDataScope();
     const routeParams = useSafeHomeRouteParams() || {};
     const isEditing = Boolean(craft?.isEditing);
     const { value: resolved, isEmptyRaw } = resolveBoundText({
@@ -1074,14 +1073,14 @@ export const DynamicList: ComponentConfig<any> = {
         ) : (
           <div className={layoutClass || 'grid grid-cols-1 md:grid-cols-3 gap-5'}>
             {displayItems.map((record, idx) => (
-              <CraftDataContext.Provider
+              <GrapesDataContext.Provider
                 key={record?.id ?? idx}
                 value={{ item: record, data: rawPayload, endpoint: cleanEp }}
               >
                 <div className={itemClassName || 'rounded-xl border border-border bg-surface p-5 min-w-0'}>
                   {typeof ItemTemplate === 'function' ? <ItemTemplate /> : null}
                 </div>
-              </CraftDataContext.Provider>
+              </GrapesDataContext.Provider>
             ))}
           </div>
         )}
@@ -1157,7 +1156,7 @@ export const DynamicField: ComponentConfig<any> = {
     className,
     craft,
   }) => {
-    const scope = useCraftDataScope();
+    const scope = useGrapesDataScope();
     const { getApiEndpoint, tenantUrl } = useSafeWebsiteCtx();
     const routeParams = useSafeHomeRouteParams() || {};
     const isEditing = Boolean(craft?.isEditing);

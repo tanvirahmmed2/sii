@@ -1,0 +1,149 @@
+/* Studio Playground theme styling for open-source GrapesJS Core */
+.gjs-studio-root .gjs-one-bg {
+  background-color: var(--surface, #ffffff);
+}
+.gjs-studio-root .gjs-two-color {
+  color: var(--fg, #0f172a);
+}
+.gjs-studio-root .gjs-three-bg {
+  background-color: var(--primary, #2563eb);
+  color: var(--light, #ffffff);
+}
+.gjs-studio-root .gjs-four-color,
+.gjs-studio-root .gjs-four-color-h:hover {
+  color: var(--primary, #2563eb);
+}
+
+.gjs-studio-root .gjs-cv-canvas {
+  width: 100% !important;
+  height: 100% !important;
+  top: 0 !important;
+  left: 0 !important;
+  background-color: var(--bg-subtle, #f1f5f9);
+}
+
+.gjs-studio-root .gjs-frame-wrapper {
+  box-shadow: 0 8px 32px rgba(15, 23, 42, 0.14);
+}
+
+.gjs-studio-root .gjs-block {
+  width: calc(50% - 4px) !important;
+  min-height: 58px !important;
+  margin: 0 !important;
+  padding: 8px 6px !important;
+  border-radius: 8px !important;
+  border: 1px solid var(--border, #e2e8f0) !important;
+  background-color: var(--surface, #ffffff) !important;
+  color: var(--fg, #0f172a) !important;
+  box-shadow: none !important;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+.gjs-studio-root .gjs-block:hover {
+  border-color: var(--primary, #2563eb) !important;
+  background-color: var(--bg-subtle, #f8fafc) !important;
+}
+.gjs-studio-root .gjs-blocks-c {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px;
+}
+.gjs-studio-root .gjs-block-label {
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  line-height: 1.25 !important;
+  margin-top: 2px;
+}
+.gjs-studio-root .gjs-block-category .gjs-title {
+  background-color: var(--bg-subtle, #f8fafc) !important;
+  color: var(--fg-muted, #475569) !important;
+  border-top: 1px solid var(--border, #e2e8f0) !important;
+  border-bottom: 1px solid var(--border, #e2e8f0) !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.05em !important;
+  text-transform: uppercase !important;
+  padding: 7px 10px !important;
+}
+
+.gjs-studio-root .gjs-layer {
+  background-color: transparent !important;
+  color: var(--fg, #0f172a) !important;
+  font-size: 11px !important;
+}
+.gjs-studio-root .gjs-layer-item {
+  border-bottom: 1px solid var(--border, #e2e8f0) !important;
+  padding: 4px 6px !important;
+}
+.gjs-studio-root .gjs-layer-item:hover {
+  background-color: var(--bg-subtle, #f1f5f9) !important;
+}
+.gjs-studio-root .gjs-selected .gjs-layer-item,
+.gjs-studio-root .gjs-layer.gjs-selected > .gjs-layer-item {
+  background-color: color-mix(in srgb, var(--primary, #2563eb) 14%, transparent) !important;
+  color: var(--primary, #2563eb) !important;
+}
+
+.gjs-studio-root .gjs-sm-sector-title {
+  background-color: var(--bg-subtle, #f8fafc) !important;
+  color: var(--fg, #0f172a) !important;
+  border-top: 1px solid var(--border, #e2e8f0) !important;
+  border-bottom: 1px solid var(--border, #e2e8f0) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  padding: 8px 10px !important;
+}
+.gjs-studio-root .gjs-sm-properties {
+  padding: 8px 10px !important;
+}
+.gjs-studio-root .gjs-sm-label,
+.gjs-studio-root .gjs-trt-trait .gjs-label {
+  color: var(--fg-muted, #475569) !important;
+  font-size: 10px !important;
+  font-weight: 500 !important;
+}
+.gjs-studio-root .gjs-field {
+  background-color: var(--surface, #ffffff) !important;
+  border: 1px solid var(--border, #e2e8f0) !important;
+  border-radius: 6px !important;
+  color: var(--fg, #0f172a) !important;
+  box-shadow: none !important;
+}
+.gjs-studio-root .gjs-field input,
+.gjs-studio-root .gjs-field select,
+.gjs-studio-root .gjs-field textarea {
+  color: var(--fg, #0f172a) !important;
+  font-size: 11px !important;
+}
+.gjs-studio-root .gjs-clm-tags {
+  background-color: var(--bg-subtle, #f8fafc) !important;
+  border-bottom: 1px solid var(--border, #e2e8f0) !important;
+  padding: 8px 10px !important;
+  color: var(--fg, #0f172a) !important;
+}
+.gjs-studio-root .gjs-clm-tag {
+  background-color: var(--primary, #2563eb) !important;
+  color: #ffffff !important;
+  border-radius: 999px !important;
+  font-size: 10px !important;
+}
+.gjs-studio-root .gjs-clm-sels-info {
+  color: var(--fg-muted, #475569) !important;
+  font-size: 10px !important;
+}
+.gjs-studio-root .gjs-trt-traits {
+  padding: 8px 10px !important;
+}
+.gjs-studio-root .gjs-radio-item input:checked + .gjs-radio-item-label {
+  background-color: var(--primary, #2563eb) !important;
+  color: #ffffff !important;
+}
+.gjs-studio-root .gjs-sm-clear {
+  color: var(--fg-muted, #475569) !important;
+}
+.gjs-studio-root .gjs-selected {
+  outline: 2px solid var(--primary, #2563eb) !important;
+}
+.gjs-studio-root .gjs-pn-panels {
+  display: none !important;
+}

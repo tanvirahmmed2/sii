@@ -18,7 +18,7 @@ import {
 import useTranslation from 'next-translate/useTranslation';
 import { TenantWebsiteContext } from 'src/component/helper/WebsiteContext';
 import { TenantThemeProvider } from 'src/component/themes/TenantThemeContext';
-import { CraftStudio } from 'src/lib/craft/CraftStudio';
+import { GrapesStudio } from 'src/lib/grapesjs/GrapesStudio';
 import { getPuckConfigForSurface, PUCK_RESPONSIVE_VIEWPORTS } from 'src/component/themes/puckConfig';
 import Loader from 'src/component/common/Loader';
 
@@ -451,7 +451,7 @@ export default function AdminPageBuilderPage() {
                     <div className="flex items-center justify-between gap-2 mb-1.5">
                       <label className="text-[11px] font-medium text-fg-muted flex items-center gap-1">
                         <FiCode className="w-3.5 h-3.5" />
-                        <span>{t('Page Layout Blocks (Craft.js)')}</span>
+                        <span>{t('Page Layout Blocks (GrapesJS)')}</span>
                       </label>
                       <div className="inline-flex rounded border border-border p-0.5 bg-bg-subtle text-[11px]">
                         <button
@@ -459,7 +459,7 @@ export default function AdminPageBuilderPage() {
                           onClick={() => setEditorMode('visual')}
                           className={`px-2 py-0.5 rounded font-medium cursor-pointer ${editorMode === 'visual' ? 'bg-primary text-light' : 'text-fg-muted'}`}
                         >
-                          {t('Visual (Craft.js)')}
+                          {t('Visual (GrapesJS)')}
                         </button>
                         <button
                           type="button"
@@ -471,22 +471,19 @@ export default function AdminPageBuilderPage() {
                       </div>
                     </div>
                     {editorMode === 'visual' ? (
-                      <div className="border border-border rounded-lg overflow-hidden h-[560px]">
-                        <TenantThemeProvider initialTheme={theme}>
-                          <CraftStudio
-                            key={`admin-page-${editingPageId || 'new'}`}
-                            config={getPuckConfigForSurface('pages')}
-                            data={(() => {
-                              try {
-                                return JSON.parse(pagePuckJson || '{}');
-                              } catch {
-                                return null;
-                              }
-                            })()}
-                            onChange={(nextTree) => setPagePuckJson(JSON.stringify(nextTree, null, 2))}
-                            viewports={PUCK_RESPONSIVE_VIEWPORTS}
-                          />
-                        </TenantThemeProvider>
+                      <div className="border border-border rounded-lg overflow-hidden h-[580px]">
+                        <GrapesStudio
+                          key={`admin-page-${editingPageId || 'new'}`}
+                          preset="theme"
+                          data={(() => {
+                            try {
+                              return JSON.parse(pagePuckJson || '{}');
+                            } catch {
+                              return null;
+                            }
+                          })()}
+                          onChange={(nextDoc) => setPagePuckJson(JSON.stringify(nextDoc, null, 2))}
+                        />
                       </div>
                     ) : (
                       <textarea
@@ -736,22 +733,19 @@ export default function AdminPageBuilderPage() {
                 </div>
               </div>
               {editorMode === 'visual' && (activeTab === 'navbar' || activeTab === 'sidebar' || activeTab === 'footer' || activeTab === 'cards') ? (
-                <div className="border border-border rounded-lg overflow-hidden h-[520px]">
-                  <TenantThemeProvider initialTheme={theme}>
-                    <CraftStudio
-                      key={`admin-group-${activeTab}`}
-                      config={getPuckConfigForSurface(activeTab)}
-                      data={(() => {
-                        try {
-                          return JSON.parse(jsonEditorMap[activeTab].value || '{}');
-                        } catch {
-                          return null;
-                        }
-                      })()}
-                      onChange={(nextTree) => jsonEditorMap[activeTab].setter(JSON.stringify(nextTree, null, 2))}
-                      viewports={PUCK_RESPONSIVE_VIEWPORTS}
-                    />
-                  </TenantThemeProvider>
+                <div className="border border-border rounded-lg overflow-hidden h-[560px]">
+                  <GrapesStudio
+                    key={`admin-group-${activeTab}`}
+                    preset={activeTab === 'cards' ? 'card' : 'theme'}
+                    data={(() => {
+                      try {
+                        return JSON.parse(jsonEditorMap[activeTab].value || '{}');
+                      } catch {
+                        return null;
+                      }
+                    })()}
+                    onChange={(nextDoc) => jsonEditorMap[activeTab].setter(JSON.stringify(nextDoc, null, 2))}
+                  />
                 </div>
               ) : (
                 <textarea

@@ -1,7 +1,6 @@
 'use client';
 import React, { useEffect, useState } from 'react';
-import { CustomField } from 'src/lib/craft/types';
-import { useCraftNodeBridge } from 'src/lib/craft/craftAdapter';
+import { CustomField } from 'src/lib/grapesjs/types';
 import { useTenantTheme } from 'src/component/themes/TenantThemeContext';
 import { calculateColorShades } from 'src/lib/utils/colors';
 import { getApiSourceSpec, TENANT_API_DATA_SOURCES } from 'src/lib/themes/apiDataSources';
@@ -17,8 +16,7 @@ export const API_ROUTE_OPTIONS = [
 ];
 
 function useSafeSelectedItemProps(): Record<string, any> | null {
-    const bridge = useCraftNodeBridge();
-    return bridge.getSelectedNodeProps();
+    return null;
 }
 
 function ColorPickerFieldInput({
