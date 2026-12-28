@@ -779,10 +779,10 @@ export default function PackageForm({ initialData = null, onSuccess, onCancel, a
                 />
                 <div className="flex flex-col flex-1 gap-1.5">
                   <span className="text-xs font-medium text-fg">
-                    {t("Free 1-Time Trial Package (Zero Balance)")}
+                    {t("Enable Free Trial Period")}
                   </span>
                   <span className="text-[10px] text-fg-muted font-normal">
-                    {t("Available only once per creator for one period; configured monthly rates above are displayed as the post-trial price.")}
+                    {t("First-time creators start with a 0-cost trial payment. Configured prices above are kept and billed via an unpaid post-trial invoice once the trial expires.")}
                   </span>
                   {formData.is_trial && (
                     <div className="flex items-center gap-2 pt-1">

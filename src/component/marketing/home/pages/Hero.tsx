@@ -3,7 +3,7 @@ import React from 'react';
 import Link from 'next/link';
 import useTranslation from 'next-translate/useTranslation';
 import { BiRightArrowAlt } from 'react-icons/bi';
-import { SITE_NAME } from 'src/lib/database/secret';
+import { SITE_NAME } from 'src/lib/constants/site';
 
 export default function Hero() {
   const { t } = useTranslation('common');

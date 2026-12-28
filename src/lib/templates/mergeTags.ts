@@ -218,6 +218,7 @@ export const COMPREHENSIVE_ADMIT_CARD_TAGS: TemplateMergeTag[] = [
   { tag: '{{exam_date}}', label: 'Exam Date', category: 'certificate', sample: '18 Dec 2026' },
   { tag: '{{exam_time}}', label: 'Exam Time / Shift', category: 'certificate', sample: '10:00 AM - 01:00 PM' },
   { tag: '{{exam_venue}}', label: 'Exam Hall / Venue', category: 'certificate', sample: 'Main Campus Auditorium, Hall B' },
+  { tag: '{{exam_routine_table}}', label: 'Exam Routine Table (Auto HTML)', category: 'certificate', sample: 'Subject schedule table (date, time, subject, room/marks)' },
   { tag: '{{candidate_photo}}', label: 'Candidate Photo URL', category: 'personal', sample: '/default-avatar.png' },
   { tag: '{{school_name}}', label: 'Institution Name', category: 'institution', sample: 'Alpha International Academy' },
   { tag: '{{school_address}}', label: 'Campus Address', category: 'institution', sample: 'Plot 18, Block B, Main Campus' },

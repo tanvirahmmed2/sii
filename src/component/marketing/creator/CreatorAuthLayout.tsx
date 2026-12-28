@@ -1,7 +1,7 @@
 'use client';
 import React from 'react';
 import Link from 'next/link';
-import { SITE_NAME } from 'src/lib/database/secret';
+import { SITE_NAME } from 'src/lib/constants/site';
 import Image from 'next/image';
 import useTranslation from 'next-translate/useTranslation';
 

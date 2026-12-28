@@ -1,7 +1,7 @@
 'use client';
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { SITE_NAME } from 'src/lib/database/secret';
+import { SITE_NAME } from 'src/lib/constants/site';
 import { useRouter } from 'next/navigation';
 import { Context } from 'src/component/helper/Context';
 import LanguageSwitcher from 'src/component/common/LanguageSwitcher';

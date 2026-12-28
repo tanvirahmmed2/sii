@@ -1,7 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { SITE_NAME } from 'src/lib/database/secret';
+import { SITE_NAME } from 'src/lib/constants/site';
 import useTranslation from 'next-translate/useTranslation';
 export default function PlatformOverviewPage() {
   const { t } = useTranslation('common');

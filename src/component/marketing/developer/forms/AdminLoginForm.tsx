@@ -2,7 +2,7 @@
 import { useState, useEffect, useContext } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { SITE_NAME } from 'src/lib/database/secret';
+import { SITE_NAME } from 'src/lib/constants/site';
 import { Context } from 'src/component/helper/Context';
 import useTranslation from 'next-translate/useTranslation';
 export default function AdminLoginForm() {

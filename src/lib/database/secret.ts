@@ -27,21 +27,23 @@ export const ZENDSMS_API_KEY: string = cleanEnv(process.env.ZENDSMS_API_KEY);
 export const ZENDSMS_SENDER_ID: string = cleanEnv(process.env.ZENDSMS_SENDER_ID) || 'ZendSMS';
 export const ZENDSMS_URL: string = cleanEnv(process.env.ZENDSMS_URL) || 'https://api.zendsms.com/api/v1/send-sms';
 
-export const SCHOOL_NAME: string = 'website.name';
-export const LOGO_URL: string = '/icon.png';
+export {
+  SCHOOL_NAME,
+  LOGO_URL,
+  SITE_NAME,
+  SITE_MAIL,
+  SITE_CONTACT,
+  SITE_ADDRESS,
+  IG_LINK,
+  FB_LINK,
+  YT_LINK,
+  WA_LINK,
+} from '../constants/site';
+
 export const META_TITLE: string = 'Sky International Institute - Academic Excellence & Growth';
 export const META_DESCRIPTION: string = 'Manage student enrollments, exam records, gradesheets, timetables, and billing files dynamically.';
 
 export const MONTHLY_FEE_DUE_DAY: number = parseInt('6', 10);
-
-export const SITE_NAME: string = 'Cricen';
-export const SITE_MAIL: string = 'support@cricen.com';
-export const SITE_CONTACT: string = '+880 180 500 3886';
-export const SITE_ADDRESS: string = '2252,Tarakanda, Bangladesh';
-export const IG_LINK: string = 'https://www.instagram.com/cricen_ltd';
-export const FB_LINK: string = 'https://www.facebook.com/cricenltd';
-export const YT_LINK: string = 'https://www.youtube.com/@cricenltd';
-export const WA_LINK: string = 'https://wa.me/@cricenltd';
 
 
 export const BASE_URL: string = cleanEnv(process.env.BASE_URL) || 'localhost:3000';

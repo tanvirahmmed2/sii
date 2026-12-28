@@ -82,9 +82,7 @@ export function decryptCredentials(envelope: any): Record<string, any> {
 
 export function maskSecretValue(value: any): string {
   if (!value) return '';
-  const str = String(value).trim();
-  if (str.length <= 6) return '••••••';
-  return str.slice(0, 3) + '••••••••••••' + str.slice(-3);
+  return '••••••••';
 }
 
 export function maskCredentials(credentials: any = {}, schema: any = []): Record<string, any> {

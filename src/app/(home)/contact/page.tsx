@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { CheckCircleIcon } from 'src/component/website/ui/Icons';
 import { MdMail } from 'react-icons/md';
-import { SITE_ADDRESS, SITE_CONTACT, SITE_MAIL } from 'src/lib/database/secret';
+import { SITE_ADDRESS, SITE_CONTACT, SITE_MAIL } from 'src/lib/constants/site';
 import { BiGlobe } from 'react-icons/bi';
 import { IoCall } from 'react-icons/io5';
 import useTranslation from 'next-translate/useTranslation';

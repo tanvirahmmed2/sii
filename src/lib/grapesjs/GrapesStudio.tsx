@@ -227,6 +227,23 @@ export function GrapesStudio({
                 'gap',
                 'overflow',
               ],
+              properties: [
+                {
+                  property: 'display',
+                  type: 'select',
+                  defaults: 'block',
+                  list: [
+                    { id: 'block', label: 'block' },
+                    { id: 'inline', label: 'inline' },
+                    { id: 'inline-block', label: 'inline-block' },
+                    { id: 'flex', label: 'flex' },
+                    { id: 'inline-flex', label: 'inline-flex' },
+                    { id: 'grid', label: 'grid' },
+                    { id: 'inline-grid', label: 'inline-grid' },
+                    { id: 'none', label: 'none' },
+                  ],
+                },
+              ],
             },
             {
               name: 'Sizing & Position',

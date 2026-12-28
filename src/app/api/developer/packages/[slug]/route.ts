@@ -250,12 +250,12 @@ export async function PUT(request: any, { params }: any) {
            updated_at = CURRENT_TIMESTAMP
        WHERE id = $39`, [
             name, newSlug, shortDescription, tagline, description,
-            isTrial ? 0 : bdtPerMonth,
-            isTrial ? 0 : usdPerMonth,
-            isTrial ? 0 : eurPerMonth,
-            isTrial ? 0 : gbpPerMonth,
-            isTrial ? 0 : audPerMonth,
-            isTrial ? 0 : cadPerMonth,
+            bdtPerMonth,
+            usdPerMonth,
+            eurPerMonth,
+            gbpPerMonth,
+            audPerMonth,
+            cadPerMonth,
             discountPercentage,
             maxStudents, maxTeachers, maxAdmins, maxOfficers, maxStorageMb,
             isAvailableStudentPanel, isAvailableTeacherPanel,

@@ -5,7 +5,7 @@ import { FaFacebookF, FaTwitter, FaInstagram, FaYoutube, FaLinkedinIn } from 're
 import { TenantWebsiteContext } from 'src/component/helper/WebsiteContext';
 import { useTenantTheme } from 'src/component/themes/TenantThemeContext';
 import { ThemedFooterRenderer } from 'src/component/themes/ThemeRenderer';
-import { SCHOOL_NAME } from 'src/lib/database/secret';
+import { SCHOOL_NAME } from 'src/lib/constants/site';
 import LanguageSwitcher from 'src/component/common/LanguageSwitcher';
 import { resolvePrimaryNavbarPoint } from 'src/lib/modules/academicNavbarHelper';
 import { sanitizeSafeUrl } from 'src/lib/themes/validation';

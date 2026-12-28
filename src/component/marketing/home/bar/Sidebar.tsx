@@ -5,7 +5,7 @@ import useTranslation from 'next-translate/useTranslation';
 import LanguageSwitcher from 'src/component/common/LanguageSwitcher';
 import { BiX, BiRightArrowAlt, BiGridAlt } from 'react-icons/bi';
 import { Context } from 'src/component/helper/Context';
-import { SITE_NAME } from 'src/lib/database/secret';
+import { SITE_NAME } from 'src/lib/constants/site';
 
 export default function Sidebar({ isOpen, onClose }: any) {
   const { t } = useTranslation('common');

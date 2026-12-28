@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { BiPackage, BiRefresh, BiCheckCircle, BiRocket, BiCheckShield, BiServer, BiPhoneCall, BiEnvelope, BiSolidHeart } from 'react-icons/bi';
 import Package from 'src/component/marketing/home/cards/Package';
-import { SITE_MAIL, SITE_CONTACT } from 'src/lib/database/secret';
+import { SITE_MAIL, SITE_CONTACT } from 'src/lib/constants/site';
 import LoadingScreen from 'src/component/common/LoadingScreen';
 import { Context } from 'src/component/helper/Context';
 import useTranslation from 'next-translate/useTranslation';

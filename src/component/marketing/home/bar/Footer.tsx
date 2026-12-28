@@ -1,7 +1,7 @@
 'use client';
 import { useContext } from 'react';
 import Link from 'next/link';
-import { FB_LINK, IG_LINK, SITE_ADDRESS, SITE_CONTACT, SITE_MAIL, SITE_NAME, WA_LINK, YT_LINK } from 'src/lib/database/secret';
+import { FB_LINK, IG_LINK, SITE_ADDRESS, SITE_CONTACT, SITE_MAIL, SITE_NAME, WA_LINK, YT_LINK } from 'src/lib/constants/site';
 import { Context } from 'src/component/helper/Context';
 import useTranslation from 'next-translate/useTranslation';
 import LanguageSwitcher from 'src/component/common/LanguageSwitcher';
@@ -98,7 +98,7 @@ const Footer = () => {
       </div>
 
       <div className="py-4 flex flex-col items-center justify-center gap-3 text-center">
-        <Image src={'/icon.png'} alt={`${SITE_NAME} ${t('Logo')}`} width={88} height={88} className='w-12 h-12 object-contain' />
+        <Image src={'/icon.png'} alt={`${SITE_NAME} ${t('Logo')}`} width={51} height={48} className='w-auto h-12 object-contain' />
         <Link href="/" className="text-4xl sm:text-7xl lg:text-8xl uppercase font-semibold tracking-tight text-fg hover:text-primary transition-colors inline-block">
           {SITE_NAME}
         </Link>

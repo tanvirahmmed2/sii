@@ -2,6 +2,7 @@ import { queryDb } from './db';
 import { purgeWebsite } from './websitePurge';
 import { invalidateWebsiteCache } from '../middleware/websiteResolver';
 import { notifyCreator, notifyDeveloperAllowed } from '../notifications/service';
+import { createPostTrialUnpaidPurchases } from '../packages/trialService';
 
 export const ALL_SUBSCRIPTION_STATUSES = [
   'active',
@@ -81,6 +82,8 @@ export async function syncExpiredSubscriptionsAndMaintenance() {
            )
          )`
     ).catch(() => {});
+
+    await createPostTrialUnpaidPurchases().catch(() => {});
 
     for (const sub of expiredRes.rows || []) {
       const endDateStr = sub.current_period_end

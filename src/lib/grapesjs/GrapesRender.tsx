@@ -7,7 +7,7 @@ import { fetchTenantPublicApiCached, seedTenantPublicApiCache } from 'src/lib/th
 import { TenantWebsiteContext } from 'src/component/helper/WebsiteContext';
 import { useSafeHomeRouteParams } from 'src/component/themes/TenantRouteParamsContext';
 import { generateQrMatrix } from 'src/lib/templates/qrGenerator';
-import { toGrapesDocument } from './converter';
+import { buildExamRoutineTableHtml, toGrapesDocument } from './converter';
 
 const PHOTO_SVG_FALLBACK =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 100'%3E%3Crect width='80' height='100' fill='%23e2e8f0'/%3E%3Ccircle cx='40' cy='36' r='16' fill='%2394a3b8'/%3E%3Cpath d='M14 88c0-16 11-26 26-26s26 10 26 26' fill='%2394a3b8'/%3E%3C/svg%3E";
@@ -252,6 +252,20 @@ export function GrapesRender({
       el.innerHTML = buildBarcodeSvg(cleanVal);
       el.style.padding = '1px 2px';
       el.style.background = '#ffffff';
+    });
+
+    // Hydrate unresolved `{{exam_routine_table}}` placeholders with a clean sample routine in preview/editor
+    root.querySelectorAll<HTMLElement>('[data-gjs-exam-routine]').forEach((el) => {
+      if (el.querySelector('table')) return;
+      const accent = el.getAttribute('data-gjs-exam-routine') || '#1e293b';
+      const txt = el.textContent || '';
+      if (!txt.trim() || txt.includes('{{exam_routine_table}}')) {
+        el.innerHTML = buildExamRoutineTableHtml([
+          { exam_date: '18 Dec 2026', start_time: '10:00 AM', end_time: '01:00 PM', subject_code: 'ENG-101', subject_name: 'English Literature', room_number: 'Hall A' },
+          { exam_date: '20 Dec 2026', start_time: '10:00 AM', end_time: '01:00 PM', subject_code: 'MTH-102', subject_name: 'Mathematics', room_number: 'Hall A' },
+          { exam_date: '22 Dec 2026', start_time: '10:00 AM', end_time: '01:00 PM', subject_code: 'SCI-103', subject_name: 'General Science', room_number: 'Hall B' },
+        ], accent);
+      }
     });
 
     // Replace unresolved `{{...}}` image srcs cleanly with inline SVG placeholders

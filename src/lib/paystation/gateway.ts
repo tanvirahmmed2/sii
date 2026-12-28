@@ -10,6 +10,7 @@ import { queryDb, withTransaction } from '../database/db';
 import {
   normalizePaystationCurrency,
   getPackageMonthlyRate,
+  getPackageRegularMonthlyRate,
   PAYSTATION_CATALOG_CURRENCIES,
 } from './currencies';
 import { buildPackageLimitsSnapshot, getAddonPackageRate } from '../packages/packageSnapshot';
@@ -71,10 +72,14 @@ export function resolveAuthoritativePackagePricing({
   billingCycle: 'monthly' | 'yearly' | 'trial';
   promo?: any | null;
 }) {
-  const isTrial = Boolean(pkg?.is_trial) || Number(pkg?.bdt_per_month ?? -1) === 0 || billingCycle === 'trial';
   const normalizedCurrency = normalizePaystationCurrency(currency, 'BDT');
+  const regularRate = getPackageRegularMonthlyRate(pkg, normalizedCurrency);
+  const isTrial =
+    billingCycle === 'trial' ||
+    (Boolean(pkg?.is_trial) && regularRate <= 0) ||
+    (!Boolean(pkg?.is_trial) && Number(pkg?.bdt_per_month ?? -1) === 0 && regularRate <= 0);
   const effectiveCycle: 'monthly' | 'yearly' | 'trial' = isTrial ? 'trial' : billingCycle;
-  const monthlyRate = isTrial ? 0 : getPackageMonthlyRate(pkg, normalizedCurrency);
+  const monthlyRate = isTrial ? 0 : regularRate;
 
   if (!isTrial && (!Number.isFinite(monthlyRate) || monthlyRate <= 0)) {
     const err = new Error(
@@ -120,14 +125,19 @@ export function resolveAuthoritativeCheckoutPricing({
   promo?: any | null;
 }) {
   const normalizedCurrency = normalizePaystationCurrency(currency, 'BDT');
-  const isTrial = pkg ? (Boolean(pkg.is_trial) || Number(pkg.bdt_per_month ?? -1) === 0 || billingCycle === 'trial') : false;
+  const regularRate = pkg ? getPackageRegularMonthlyRate(pkg, normalizedCurrency) : 0;
+  const isTrial = pkg
+    ? billingCycle === 'trial' ||
+      (Boolean(pkg.is_trial) && regularRate <= 0) ||
+      (!Boolean(pkg.is_trial) && Number(pkg.bdt_per_month ?? -1) === 0 && regularRate <= 0)
+    : false;
   const effectiveCycle: 'monthly' | 'yearly' | 'trial' = pkg
     ? (isTrial ? 'trial' : billingCycle === 'yearly' ? 'yearly' : 'monthly')
     : 'monthly';
 
   let packageBase = 0;
   if (pkg) {
-    const monthlyRate = isTrial ? 0 : getPackageMonthlyRate(pkg, normalizedCurrency);
+    const monthlyRate = isTrial ? 0 : regularRate;
     if (!isTrial && (!Number.isFinite(monthlyRate) || monthlyRate <= 0)) {
       const err = new Error(
         `Pricing for "${pkg?.name || 'Selected plan'}" is not configured in ${normalizedCurrency}. Please choose another currency.`
@@ -1051,7 +1061,10 @@ export async function processSuccessfulPayment({
 
     let subscription: any = null;
     let resolvedLimitsSnapshot: any = null;
-    const effectiveTargetSubId = targetSubId || (purchase?.subscription_id ? Number(purchase.subscription_id) : null);
+    const effectiveTargetSubId =
+      targetSubId ||
+      (purchase?.subscription_id ? Number(purchase.subscription_id) : null) ||
+      (prevGwResp?.subscription_id ? Number(prevGwResp.subscription_id) : null);
     if (resolvedPackageId) {
       const pkgRowRes = await txQuery(`SELECT * FROM packages WHERE id = $1 LIMIT 1`, [resolvedPackageId]);
       const pkgRow = pkgRowRes.rows[0] || null;

@@ -65,7 +65,8 @@ export default function Package({
     const hasTrial = Boolean(pkg.is_trial) || Boolean(pkg.has_trial) || Number(pkg.trial_days || 0) > 0;
     const isYearly = String(billingCycle).toUpperCase() === 'YEARLY';
     const isPopular = Boolean(pkg.is_popular ?? pkg.popular);
-    const trialBlocked = Boolean(pkg.is_trial) && Boolean(trialUsed);
+    const trialBlocked = Boolean(pkg.is_trial) && Boolean(trialUsed) && Number(postTrialPrice ?? getPackageRegularMonthlyRate(pkg, upperCurrency) ?? 0) <= 0;
+    const trialAlreadyClaimedWithPaidRate = Boolean(pkg.is_trial) && Boolean(trialUsed) && Number(postTrialPrice ?? getPackageRegularMonthlyRate(pkg, upperCurrency) ?? 0) > 0;
 
     const computedMonthlyRate =
         Number.isFinite(Number(postTrialPrice)) && Number(postTrialPrice) > 0
@@ -87,7 +88,6 @@ export default function Package({
     const smsAllowed = pkg.is_sms_allowed !== false;
     const smsLimit = pkg.sms_credits_per_month ?? pkg.monthly_sms_limit;
     const emailLimit = pkg.email_credits_per_month ?? pkg.monthly_mail_limit;
-    const gracePeriod = Number(pkg.grace_period ?? pkg.gracePeriod ?? 0);
 
     // Strictly show ONLY available panels (never show unavailable ones)
     const availablePanels = [
@@ -238,12 +238,6 @@ export default function Package({
                         <h3 className="text-lg sm:text-xl font-semibold text-fg tracking-tight break-words">
                             {pkg.name}
                         </h3>
-                        {gracePeriod > 0 && (
-                            <span className="magic-pill text-[10px] uppercase tracking-wider tabular-nums">
-                                <BiTime className="text-xs" />
-                                <span>{t('{{days}}d Grace', { days: gracePeriod })}</span>
-                            </span>
-                        )}
                     </div>
 
                     {summaryText && (
@@ -255,7 +249,7 @@ export default function Package({
 
                 {/* Pricing & Post-Trial Transparency */}
                 <div className="pt-3 border-t border-border space-y-1.5">
-                    {hasTrial ? (
+                    {hasTrial && !trialAlreadyClaimedWithPaidRate ? (
                         <>
                             <div className="flex items-baseline gap-1.5 flex-wrap">
                                 <span className="text-3xl font-semibold text-fg font-mono tracking-tight tabular-nums">
@@ -289,16 +283,18 @@ export default function Package({
                         <>
                             <div className="flex items-baseline gap-1.5 flex-wrap">
                                 <span className="text-3xl font-semibold text-fg font-mono tracking-tight tabular-nums">
-                                    {`${symbol}${displayPrice.toLocaleString()}`}
+                                    {`${symbol}${(isYearly ? displayPrice : computedMonthlyRate).toLocaleString()}`}
                                 </span>
                                 <span className="text-xs text-fg-muted font-medium">
                                     {isYearly ? t('/year') : t('/month')}
                                 </span>
                             </div>
                             <p className="text-[11px] text-fg-subtle">
-                                {isYearly
-                                    ? t('Billed annually with full plan access')
-                                    : t('Billed monthly, cancel anytime')}
+                                {trialAlreadyClaimedWithPaidRate
+                                    ? t('Free trial already claimed — continue at regular rate')
+                                    : isYearly
+                                      ? t('Billed annually with full plan access')
+                                      : t('Billed monthly, cancel anytime')}
                             </p>
                         </>
                     )}

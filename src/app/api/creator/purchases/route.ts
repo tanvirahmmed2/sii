@@ -11,7 +11,9 @@ import {
 import {
     activateZeroBalancePackageOrder,
     getCreatorTrialState,
+    hasPaidPackagePrice,
     isTrialPackage,
+    syncExpiredPackageTrials,
 } from 'src/lib/packages/trialService';
 export async function GET(request: any) {
     try {
@@ -26,6 +28,7 @@ export async function GET(request: any) {
         if (creatorIdParam && Number(creatorIdParam) !== creatorId) {
             return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
         }
+        await syncExpiredPackageTrials().catch(() => {});
         if (purchaseIdParam) {
             const singleRes = await queryDb(`SELECT pu.id, pu.creator_id, pu.package_id, pu.website_id, pu.promo_id,
                 COALESCE(pu.purchase_type, 'package') AS purchase_type,
@@ -209,25 +212,26 @@ export async function handlePurchasesAction(body: any, sessionCreator: any) {
             if (!pkg) {
                 return NextResponse.json({ success: false, error: 'Selected package does not exist or is inactive' }, { status: 404 });
             }
-            trialPkg = isTrialPackage(pkg);
-            if (trialPkg) {
-                if (normalizedAddonReq.length > 0) {
-                    return NextResponse.json({ success: false, error: 'Free trial packages cannot be bundled with add-ons.' }, { status: 400 });
-                }
-                if (subscriptionId) {
-                    return NextResponse.json({
-                        success: false,
-                        code: 'TRIAL_UPGRADE_ONLY',
-                        error: 'You cannot switch or upgrade an existing subscription to a free trial package. Please choose a paid plan.',
-                    }, { status: 403 });
-                }
+            const supportsTrial = isTrialPackage(pkg);
+            const hasPaidRate = hasPaidPackagePrice(pkg);
+            if (supportsTrial) {
                 const trialState = await getCreatorTrialState(creatorId);
-                if (!trialState.isEligibleForTrial) {
+                const canClaimFreeTrial =
+                    !subscriptionId &&
+                    normalizedAddonReq.length === 0 &&
+                    trialState.isEligibleForTrial;
+                if (canClaimFreeTrial) {
+                    trialPkg = true;
+                } else if (!hasPaidRate) {
                     return NextResponse.json({
                         success: false,
-                        code: 'TRIAL_ALREADY_USED',
-                        error: 'Your one-time free trial has already been used. Please choose a paid plan to upgrade.',
+                        code: subscriptionId ? 'TRIAL_UPGRADE_ONLY' : 'TRIAL_ALREADY_USED',
+                        error: subscriptionId
+                            ? 'This trial-only package cannot be renewed or selected as an upgrade target. Please choose a paid plan.'
+                            : 'Your one-time free trial has already been used. Please choose a paid plan to continue or upgrade.',
                     }, { status: 403 });
+                } else {
+                    trialPkg = false;
                 }
             }
         }

@@ -453,20 +453,75 @@ const MERGE_TAG_SYNONYMS: Record<string, string[]> = {
 };
 
 /**
+ * Builds an XSS-safe HTML table for admit card exam routines (every cell is HTML-escaped).
+ */
+export function buildExamRoutineTableHtml(
+  rows: Array<{
+    exam_date?: string | null;
+    date?: string | null;
+    start_time?: string | null;
+    end_time?: string | null;
+    time?: string | null;
+    subject_code?: string | null;
+    code?: string | null;
+    subject_name?: string | null;
+    title?: string | null;
+    room_number?: string | null;
+    room?: string | null;
+    mark?: string | number | null;
+  }>,
+  accentColor = '#1e293b'
+): string {
+  const safeAccent = /^#[0-9a-fA-F]{3,8}$/.test(accentColor) ? accentColor : '#1e293b';
+  if (!Array.isArray(rows) || rows.length === 0) {
+    return `<table style="width:100%;border-collapse:collapse;font-size:11px;border:1px solid #cbd5e1;"><thead><tr style="background:${safeAccent};color:#ffffff;"><th style="padding:6px 8px;text-align:center;width:34px;border:1px solid #cbd5e1;">SL</th><th style="padding:6px 8px;text-align:left;border:1px solid #cbd5e1;">Date</th><th style="padding:6px 8px;text-align:left;border:1px solid #cbd5e1;">Time</th><th style="padding:6px 8px;text-align:left;border:1px solid #cbd5e1;">Subject</th><th style="padding:6px 8px;text-align:center;border:1px solid #cbd5e1;">Room / Marks</th></tr></thead><tbody><tr><td colspan="5" style="padding:10px 8px;text-align:center;color:#64748b;border:1px solid #e2e8f0;">Exam routine will be published here once scheduled.</td></tr></tbody></table>`;
+  }
+  const hasMarks = rows.some((r) => r.mark !== undefined && r.mark !== null && r.mark !== '' && !r.room_number && !r.room);
+  const body = rows
+    .map((r, i) => {
+      const dateRaw = r.exam_date || r.date || 'TBA';
+      const timeRaw = r.time || (r.start_time && r.end_time ? `${r.start_time} - ${r.end_time}` : r.start_time || 'TBA');
+      const codePrefix = r.subject_code || r.code ? `(${escapeHtmlText(r.subject_code || r.code)}) ` : '';
+      const subjRaw = r.subject_name || r.title || 'Subject';
+      const tailRaw = hasMarks ? (r.mark ?? '—') : (r.room_number || r.room || (r.mark ?? 'Hall'));
+      const bg = i % 2 === 1 ? '#f8fafc' : '#ffffff';
+      return `<tr style="background:${bg};"><td style="padding:6px 8px;text-align:center;border:1px solid #e2e8f0;font-family:monospace;">${i + 1}</td><td style="padding:6px 8px;border:1px solid #e2e8f0;white-space:nowrap;">${escapeHtmlText(dateRaw)}</td><td style="padding:6px 8px;border:1px solid #e2e8f0;white-space:nowrap;">${escapeHtmlText(timeRaw)}</td><td style="padding:6px 8px;border:1px solid #e2e8f0;font-weight:600;">${codePrefix}${escapeHtmlText(subjRaw)}</td><td style="padding:6px 8px;text-align:center;border:1px solid #e2e8f0;white-space:nowrap;">${escapeHtmlText(tailRaw)}</td></tr>`;
+    })
+    .join('');
+  return `<table style="width:100%;border-collapse:collapse;font-size:11px;border:1px solid #cbd5e1;"><thead><tr style="background:${safeAccent};color:#ffffff;"><th style="padding:6px 8px;text-align:center;width:34px;border:1px solid #cbd5e1;">SL</th><th style="padding:6px 8px;text-align:left;border:1px solid #cbd5e1;">Date</th><th style="padding:6px 8px;text-align:left;border:1px solid #cbd5e1;">Time</th><th style="padding:6px 8px;text-align:left;border:1px solid #cbd5e1;">Subject</th><th style="padding:6px 8px;text-align:center;border:1px solid #cbd5e1;">${hasMarks ? 'Marks' : 'Room'}</th></tr></thead><tbody>${body}</tbody></table>`;
+}
+
+/**
  * Interpolates merge tags (`{{student_name}}`, etc.) safely inside a GrapesJS document
  * (or auto-converts Puck/Craft.js first), including synonym fallbacks across all panels.
  */
 export function interpolateLayoutData(raw: any, replacements: Record<string, any>): GrapesStoredDocument {
   const doc = toGrapesDocument(raw);
   let html = doc.html;
+  const rawObj = replacements || {};
   const normalized: Record<string, string> = {};
-  for (const [rk, rv] of Object.entries(replacements || {})) {
+  let routineHtml: string | null = null;
+
+  for (const [rk, rv] of Object.entries(rawObj)) {
+    const cleanKey = rk.replace(/^\{\{|\}\}$/g, '');
+    if (cleanKey === 'exam_routine_table' && typeof rv === 'string' && rv.trim().startsWith('<table')) {
+      routineHtml = rv;
+      continue;
+    }
+    if ((cleanKey === 'exam_schedules' || cleanKey === 'schedules' || cleanKey === 'exam_subjects') && Array.isArray(rv)) {
+      routineHtml = buildExamRoutineTableHtml(rv);
+      continue;
+    }
     const token = rk.startsWith('{{') ? rk : `{{${rk}}}`;
     normalized[token] = rv === null || rv === undefined ? '' : escapeHtmlText(rv);
   }
   // Apply explicit replacements first
   for (const [token, clean] of Object.entries(normalized)) {
     if (html.includes(token)) html = html.split(token).join(clean);
+  }
+  // Replace structured exam routine table safely (rendered through allowlist sanitizeHtml downstream)
+  if (routineHtml && html.includes('{{exam_routine_table}}')) {
+    html = html.split('{{exam_routine_table}}').join(routineHtml);
   }
   // Apply synonym fallbacks for any remaining unresolved tags
   for (const [target, sources] of Object.entries(MERGE_TAG_SYNONYMS)) {

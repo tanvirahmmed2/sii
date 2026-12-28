@@ -3,7 +3,7 @@ import React, { useState, useEffect, useContext } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { TenantWebsiteContext } from 'src/component/helper/WebsiteContext';
-import { SCHOOL_NAME } from 'src/lib/database/secret';
+import { SCHOOL_NAME } from 'src/lib/constants/site';
 import useTranslation from 'next-translate/useTranslation';
 const Hero = () => {
   const { t } = useTranslation('common');

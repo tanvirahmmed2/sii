@@ -121,7 +121,7 @@ export async function POST(request: any) {
       const requestedCurrRaw = body.currency ? String(body.currency).trim() : null;
       const invoiceCurr = String(payment.currency || 'BDT').toUpperCase().trim();
       const targetCurrCheck = await assertAllowedPaystationCurrency(requestedCurrRaw || invoiceCurr);
-      if (requestedCurrRaw && targetCurrCheck.currency !== invoiceCurr && payment.resolved_package_id && !pkg.is_trial) {
+      if (requestedCurrRaw && targetCurrCheck.currency !== invoiceCurr && payment.resolved_package_id && String(payment.resolved_billing_cycle || payment.billing_cycle || '').toLowerCase() !== 'trial') {
         let linkedPromo: any = null;
         if (payment.promo_id) {
           const prRes = await queryDb(`SELECT * FROM promos WHERE id = $1 AND is_active = TRUE LIMIT 1`, [Number(payment.promo_id)]);

@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTenantWebsite } from 'src/component/helper/WebsiteContext';
-import { SCHOOL_NAME } from 'src/lib/database/secret';
+import { SCHOOL_NAME } from 'src/lib/constants/site';
 import {
   FiPhone,
   FiMail,

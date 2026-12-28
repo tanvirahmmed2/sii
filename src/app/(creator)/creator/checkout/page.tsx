@@ -10,6 +10,7 @@ import {
   PAYSTATION_CATALOG_CURRENCIES,
   getCurrencySymbol,
   getPackageMonthlyRate,
+  getPackageRegularMonthlyRate,
   normalizePaystationCurrency,
 } from 'src/lib/paystation/currencies';
 import { getAddonPackageRate } from 'src/lib/packages/packageSnapshot';
@@ -253,14 +254,16 @@ function CheckoutContent() {
       ? 'Standalone Add-Ons'
       : 'No Items Selected';
 
+  const trialAlreadyUsed = Boolean(creator?.has_used_trial);
+  const selectedRegularRate = selectedPkg ? getPackageRegularMonthlyRate(selectedPkg, activeCurrency) : 0;
   const isTrialPkg =
     Boolean(selectedPkg) &&
     !hasAddonsSelected &&
-    (Boolean(selectedPkg?.is_trial) || Number(selectedPkg?.bdt_per_month ?? -1) === 0);
+    !trialAlreadyUsed &&
+    (Boolean(selectedPkg?.is_trial) || selectedRegularRate <= 0);
   const trialDays = Number(selectedPkg?.trial_days || 14);
-  const trialAlreadyUsed = Boolean(creator?.has_used_trial);
   const isYearly = Boolean(selectedPkg) && !isTrialPkg && billingCycle === 'YEARLY';
-  const monthlyRate = selectedPkg && !isTrialPkg ? getPackageMonthlyRate(selectedPkg, activeCurrency) : 0;
+  const monthlyRate = selectedPkg && !isTrialPkg ? selectedRegularRate : 0;
   const currencyUnconfiguredForAddons = selectedAddons.some((item) => item.unitPrice <= 0);
   const currencyUnconfiguredForPlan =
     Boolean(selectedPkg && !isTrialPkg && monthlyRate <= 0) || currencyUnconfiguredForAddons;
@@ -537,8 +540,10 @@ function CheckoutContent() {
                       {wishlistPackages.map((pkg: any) => {
                         const pkgIdNumber = Number(pkg.package_id || pkg.id);
                         const isSelected = selectedPkgId === pkgIdNumber;
-                        const itemIsTrial = Boolean(pkg.is_trial) || Number(pkg.bdt_per_month ?? -1) === 0;
-                        const itemMonthly = itemIsTrial ? 0 : getPackageMonthlyRate(pkg, activeCurrency);
+                        const itemRegularRate = getPackageRegularMonthlyRate(pkg, activeCurrency);
+                        const itemIsTrial =
+                          !trialAlreadyUsed && (Boolean(pkg.is_trial) || itemRegularRate <= 0);
+                        const itemMonthly = itemIsTrial ? 0 : itemRegularRate;
                         const itemPrice = billingCycle === 'YEARLY' && !itemIsTrial ? itemMonthly * 12 : itemMonthly;
 
                         return (

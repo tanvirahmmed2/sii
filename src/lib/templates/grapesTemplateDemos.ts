@@ -349,6 +349,10 @@ export function buildDemoDocumentGjs(taskKey: string): GrapesStoredDocument {
       <div><span style="color:#64748b;display:block;font-size:10px;">Exam Center</span><strong>{{institution_name}}</strong></div>
     </div>
   </div>
+  <div style="border:1px solid #cbd5e1;border-radius:10px;padding:5mm;background:#ffffff;">
+    <div style="font-size:11px;font-weight:800;color:#1e3a8a;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:3mm;">Examination Routine / Schedule</div>
+    <div data-gjs-exam-routine="#1e3a8a">{{exam_routine_table}}</div>
+  </div>
   <div style="border:1px solid #e2e8f0;border-radius:10px;padding:5mm;background:#f8fafc;font-size:11.5px;line-height:1.7;">
     <div style="font-weight:800;margin-bottom:4px;color:#1e3a8a;">Important Examination Instructions</div>
     <div>1. Candidates must bring this printed Admit Card and valid Student ID to every exam hall.</div>

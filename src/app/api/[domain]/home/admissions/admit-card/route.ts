@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { resolveWebsiteFromRequest } from 'src/lib/middleware/creator';
 import { authenticateApplicant } from 'src/lib/middleware/applicant';
+import { buildExamRoutineTableHtml } from 'src/lib/grapesjs/converter';
+import { sanitizeHtml } from 'src/lib/security/sanitizeHtml';
 export const dynamic = 'force-dynamic';
 export async function GET(request: any, context: any) {
     try {
@@ -128,6 +130,11 @@ export async function GET(request: any, context: any) {
             if (tplRow) {
                 const rawHtml = tplRow.custom_html || tplRow.system_html || '';
                 const rawCss = tplRow.custom_css || tplRow.system_css || '';
+                const gjsDoc = typeof tplRow.puck_data === 'string'
+                    ? (() => { try { return JSON.parse(tplRow.puck_data); } catch { return null; } })()
+                    : tplRow.puck_data;
+                const templateHtml = rawHtml || (gjsDoc && gjsDoc.gjs === true ? String(gjsDoc.html || '') : '');
+                const templateCss = rawCss || (gjsDoc && gjsDoc.gjs === true ? String(gjsDoc.css || '') : '');
                 const examDateFormatted = applicant.exam_date
                     ? new Date(applicant.exam_date).toLocaleDateString('en-US', {
                         weekday: 'long',
@@ -149,42 +156,60 @@ export async function GET(request: any, context: any) {
                         year: 'numeric',
                     })
                     : 'N/A';
-                const replacements = {
-                    '{{applicant_name}}': applicant.applicant_name || 'N/A',
-                    '{{application_no}}': applicant.application_no || 'N/A',
-                    '{{exam_roll}}': applicant.exam_roll || applicant.roll_no || 'TBA',
-                    '{{roll_no}}': applicant.exam_roll || applicant.roll_no || 'TBA',
-                    '{{father_name}}': applicant.father_name || 'N/A',
-                    '{{mother_name}}': applicant.mother_name || 'N/A',
-                    '{{date_of_birth}}': dobFormatted,
-                    '{{gender}}': applicant.gender || 'N/A',
-                    '{{phone}}': applicant.phone || 'N/A',
-                    '{{email}}': applicant.email || 'N/A',
-                    '{{class_name}}': applicant.class_name || 'General Program',
-                    '{{session_name}}': applicant.session_name || 'Current Session',
-                    '{{circular_title}}': applicant.circular_title || 'Admission',
-                    '{{exam_date}}': examDateFormatted,
-                    '{{exam_time}}': examTimeFormatted,
-                    '{{exam_venue}}': applicant.venue || 'Main Institutional Campus',
-                    '{{exam_instructions}}': applicant.instructions ||
-                        'Please arrive at least 30 minutes before exam time. Bring a printed copy of this admit card and photo ID.',
-                    '{{institution_name}}': website.name || 'Educational Institution',
-                    '{{institution_address}}': website.address || 'Campus Secretariat',
-                    '{{institution_logo}}': website.logo_url || '/icon.png',
-                    '{{candidate_photo}}': applicant.photo_url || '/default-avatar.png',
-                    '{{candidate_signature}}': applicant.signature_url || '',
-                    '{{qr_code}}': applicant.application_no || '',
+                const routineTableHtml = buildExamRoutineTableHtml(
+                    (subjectsRes.rows || []).map((s: any) => ({
+                        date: examDateFormatted,
+                        time: s.time || examTimeFormatted,
+                        title: s.title,
+                        mark: s.mark,
+                    }))
+                );
+                const escapeCell = (v: any) => String(v ?? '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;');
+                const replacements: Record<string, string> = {
+                    '{{applicant_name}}': escapeCell(applicant.applicant_name || 'N/A'),
+                    '{{student_name}}': escapeCell(applicant.applicant_name || 'N/A'),
+                    '{{application_no}}': escapeCell(applicant.application_no || 'N/A'),
+                    '{{student_id}}': escapeCell(applicant.application_no || 'N/A'),
+                    '{{exam_roll}}': escapeCell(applicant.exam_roll || applicant.roll_no || 'TBA'),
+                    '{{roll_no}}': escapeCell(applicant.exam_roll || applicant.roll_no || 'TBA'),
+                    '{{father_name}}': escapeCell(applicant.father_name || 'N/A'),
+                    '{{mother_name}}': escapeCell(applicant.mother_name || 'N/A'),
+                    '{{date_of_birth}}': escapeCell(dobFormatted),
+                    '{{gender}}': escapeCell(applicant.gender || 'N/A'),
+                    '{{phone}}': escapeCell(applicant.phone || 'N/A'),
+                    '{{email}}': escapeCell(applicant.email || 'N/A'),
+                    '{{class_name}}': escapeCell(applicant.class_name || 'General Program'),
+                    '{{section_name}}': escapeCell(applicant.department_name || 'Admission'),
+                    '{{session_name}}': escapeCell(applicant.session_name || 'Current Session'),
+                    '{{circular_title}}': escapeCell(applicant.circular_title || 'Admission'),
+                    '{{exam_title}}': escapeCell(applicant.circular_title || 'Admission Examination'),
+                    '{{exam_date}}': escapeCell(examDateFormatted),
+                    '{{exam_time}}': escapeCell(examTimeFormatted),
+                    '{{exam_venue}}': escapeCell(applicant.venue || 'Main Institutional Campus'),
+                    '{{exam_instructions}}': escapeCell(applicant.instructions ||
+                        'Please arrive at least 30 minutes before exam time. Bring a printed copy of this admit card and photo ID.'),
+                    '{{institution_name}}': escapeCell(website.name || 'Educational Institution'),
+                    '{{institution_address}}': escapeCell(website.address || 'Campus Secretariat'),
+                    '{{institution_logo}}': escapeCell(website.logo_url || '/icon.png'),
+                    '{{candidate_photo}}': escapeCell(applicant.photo_url || '/default-avatar.png'),
+                    '{{student_photo}}': escapeCell(applicant.photo_url || '/default-avatar.png'),
+                    '{{candidate_signature}}': escapeCell(applicant.signature_url || ''),
+                    '{{qr_code}}': escapeCell(applicant.application_no || ''),
+                    '{{exam_routine_table}}': routineTableHtml,
                 };
-                let processedHtml = rawHtml;
-                Object.entries(replacements).forEach(([tag, val]: any) => {
-                    const reg = new RegExp(tag.replace(/([{}])/g, '\\$1'), 'g');
-                    processedHtml = processedHtml.replace(reg, val);
+                let processedHtml = templateHtml;
+                Object.entries(replacements).forEach(([tag, val]) => {
+                    processedHtml = processedHtml.split(tag).join(val);
                 });
-                compiledHtml = processedHtml;
+                compiledHtml = sanitizeHtml(processedHtml);
                 activeTemplate = {
                     name: tplRow.name,
                     puck_data: tplRow.puck_data || null,
-                    css: rawCss,
+                    css: templateCss,
                     dimension_width: tplRow.dimension_width,
                     dimension_height: tplRow.dimension_height,
                     dimension_unit: tplRow.dimension_unit,

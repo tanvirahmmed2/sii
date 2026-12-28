@@ -8,7 +8,7 @@ import { TenantWebsiteContext } from 'src/component/helper/WebsiteContext';
 import { useTenantTheme } from 'src/component/themes/TenantThemeContext';
 import { ThemedNavbarRenderer } from 'src/component/themes/ThemeRenderer';
 import { resolvePrimaryNavbarPoint, isHomeAcademicPathAllowed } from 'src/lib/modules/academicNavbarHelper';
-import { SCHOOL_NAME } from 'src/lib/database/secret';
+import { SCHOOL_NAME } from 'src/lib/constants/site';
 const Navbar = () => {
     const { website, departments, classes, sessions, sections, semesters, academicConfig, clubs, sidebar, setSidebar, websiteSettings, tenantUrl, isDark, toggleTheme, primaryColor, } = useContext<any>(TenantWebsiteContext);
     const { t } = useTranslation('common');

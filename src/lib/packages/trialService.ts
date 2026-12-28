@@ -1,5 +1,7 @@
 import { queryDb, withTransaction } from 'src/lib/database/db';
 import { buildPackageLimitsSnapshot } from './packageSnapshot';
+import { getPackageRegularMonthlyRate } from 'src/lib/paystation/currencies';
+import { notifyCreator } from 'src/lib/notifications/service';
 import {
     invalidateCreatorCache,
     invalidateSubscriptionModulesCache,
@@ -7,14 +9,193 @@ import {
     invalidateWishlistCache,
 } from 'src/lib/redis/redisClient';
 
+export function hasPaidPackagePrice(pkg: any, currency?: string | null): boolean {
+    if (!pkg) return false;
+    if (currency) {
+        return getPackageRegularMonthlyRate(pkg, currency) > 0;
+    }
+    return (
+        Number(pkg.bdt_per_month ?? 0) > 0 ||
+        Number(pkg.usd_per_month ?? 0) > 0 ||
+        Number(pkg.eur_per_month ?? 0) > 0 ||
+        Number(pkg.gbp_per_month ?? 0) > 0 ||
+        Number(pkg.aud_per_month ?? 0) > 0 ||
+        Number(pkg.cad_per_month ?? 0) > 0
+    );
+}
+
 export function isTrialPackage(pkg: any): boolean {
     if (!pkg) return false;
-    return Boolean(pkg.is_trial) || Number(pkg.bdt_per_month ?? -1) === 0;
+    return Boolean(pkg.is_trial) || !hasPaidPackagePrice(pkg);
 }
 
 export function getTrialDurationDays(pkg: any): number {
     const raw = Number(pkg?.trial_days || 0);
     return raw > 0 ? Math.max(1, raw) : 14;
+}
+
+export async function createPostTrialUnpaidPurchases(): Promise<number> {
+    let createdCount = 0;
+    try {
+        const candidates = await queryDb(
+            `SELECT s.id AS subscription_id,
+                    s.creator_id,
+                    s.package_id,
+                    s.website_id,
+                    s.currency,
+                    s.current_period_start,
+                    s.current_period_end,
+                    p.name AS package_name,
+                    p.bdt_per_month,
+                    p.usd_per_month,
+                    p.eur_per_month,
+                    p.gbp_per_month,
+                    p.aud_per_month,
+                    p.cad_per_month,
+                    c.email AS creator_email,
+                    c.phone AS creator_phone
+             FROM subscriptions s
+             JOIN packages p ON p.id = s.package_id
+             JOIN creators c ON c.id = s.creator_id
+             WHERE s.is_trial = TRUE
+               AND s.current_period_end IS NOT NULL
+               AND s.current_period_end <= CURRENT_TIMESTAMP
+               AND LOWER(COALESCE(s.status, '')) IN ('active', 'trailing', 'expired', 'past_due')
+               AND (
+                 COALESCE(p.bdt_per_month, 0) > 0
+                 OR COALESCE(p.usd_per_month, 0) > 0
+                 OR COALESCE(p.eur_per_month, 0) > 0
+                 OR COALESCE(p.gbp_per_month, 0) > 0
+                 OR COALESCE(p.aud_per_month, 0) > 0
+                 OR COALESCE(p.cad_per_month, 0) > 0
+               )
+               AND NOT EXISTS (
+                 SELECT 1 FROM purchases pu
+                 WHERE pu.creator_id = s.creator_id
+                   AND pu.package_id = s.package_id
+                   AND (pu.website_id IS NOT DISTINCT FROM s.website_id OR pu.notes LIKE '%[SUB:' || s.id::text || ']%')
+                   AND pu.billing_cycle IN ('monthly', 'yearly')
+                   AND COALESCE(pu.total_amount, 0) > 0
+                   AND pu.status IN ('pending', 'completed')
+                   AND pu.created_at >= COALESCE(s.current_period_start, s.created_at)
+               )`
+        ).catch(() => ({ rows: [] }));
+
+        for (const row of candidates.rows || []) {
+            const preferredCurr = String(row.currency || 'BDT').toUpperCase();
+            let chosenCurrency = preferredCurr;
+            let monthlyRate = getPackageRegularMonthlyRate(row, preferredCurr);
+            if (monthlyRate <= 0 && preferredCurr !== 'BDT') {
+                chosenCurrency = 'BDT';
+                monthlyRate = getPackageRegularMonthlyRate(row, 'BDT');
+            }
+            if (monthlyRate <= 0) {
+                for (const code of ['USD', 'EUR', 'GBP', 'AUD', 'CAD']) {
+                    const rate = getPackageRegularMonthlyRate(row, code);
+                    if (rate > 0) {
+                        chosenCurrency = code;
+                        monthlyRate = rate;
+                        break;
+                    }
+                }
+            }
+            if (monthlyRate <= 0) continue;
+
+            const amount = Number(monthlyRate.toFixed(2));
+            const periodStart = row.current_period_end ? new Date(row.current_period_end) : new Date();
+            const periodEnd = new Date(periodStart.getTime() + 30 * 24 * 60 * 60 * 1000);
+            const purchaseCode = `PUR-${Date.now().toString(36).toUpperCase()}-${Math.floor(1000 + Math.random() * 9000)}`;
+            const txId = `POSTTRIAL-${row.subscription_id}-${Date.now().toString(36).toUpperCase()}`;
+            const notes = `Post-trial invoice for ${row.package_name} [SUB:${row.subscription_id}]`;
+
+            await withTransaction(async (txQuery) => {
+                await txQuery(`SELECT id FROM subscriptions WHERE id = $1 FOR UPDATE`, [row.subscription_id]);
+                const dupCheck = await txQuery(
+                    `SELECT id FROM purchases
+                     WHERE creator_id = $1
+                       AND package_id = $2
+                       AND notes LIKE $3
+                       AND status IN ('pending', 'completed')
+                     LIMIT 1`,
+                    [row.creator_id, row.package_id, `%[SUB:${row.subscription_id}]%`]
+                );
+                if (dupCheck.rows.length > 0) return;
+
+                const puRes = await txQuery(
+                    `INSERT INTO purchases (
+                        creator_id, package_id, website_id, promo_id, purchase_type, purchase_code, billing_cycle,
+                        currency, base_amount, discount_amount, tax_amount, total_amount,
+                        status, period_start, period_end, notes
+                     ) VALUES (
+                        $1, $2, $3, NULL, 'package', $4, 'monthly',
+                        $5, $6, 0.00, 0.00, $6,
+                        'pending', $7, $8, $9
+                     ) RETURNING id`,
+                    [
+                        row.creator_id,
+                        row.package_id,
+                        row.website_id || null,
+                        purchaseCode,
+                        chosenCurrency,
+                        amount,
+                        periodStart,
+                        periodEnd,
+                        notes,
+                    ]
+                );
+                const purchaseId = puRes.rows[0].id;
+
+                await txQuery(
+                    `INSERT INTO purchase_items (
+                        purchase_id, item_type, package_id, addon_package_id, quantity, unit_price, subtotal
+                     ) VALUES ($1, 'package', $2, NULL, 1, $3, $3)`,
+                    [purchaseId, row.package_id, amount]
+                );
+
+                await txQuery(
+                    `INSERT INTO payments (
+                        purchase_id, creator_id, package_id, promo_id, billing_cycle, invoice_no, transaction_id,
+                        amount, base_amount, discount_amount, currency, payment_method, payment_gateway,
+                        gateway_order_id, payer_email, payer_phone, status, gateway_response
+                     ) VALUES (
+                        $1, $2, $3, NULL, 'monthly', $4, $5,
+                        $6, $6, 0.00, $7, 'paystation', 'paystation',
+                        $5, $8, $9, 'pending', $10::jsonb
+                     )`,
+                    [
+                        purchaseId,
+                        row.creator_id,
+                        row.package_id,
+                        purchaseCode,
+                        txId,
+                        amount,
+                        chosenCurrency,
+                        row.creator_email || null,
+                        row.creator_phone || null,
+                        JSON.stringify({ post_trial_renewal: true, subscription_id: Number(row.subscription_id) }),
+                    ]
+                );
+
+                createdCount += 1;
+            });
+
+            await notifyCreator({
+                creatorId: Number(row.creator_id),
+                websiteId: row.website_id ? Number(row.website_id) : null,
+                type: 'trial_expired',
+                title: 'Trial Ended — Payment Due to Continue',
+                message: `Your free trial for ${row.package_name} has ended. An unpaid invoice (${chosenCurrency} ${amount}) has been generated so you can pay to continue or upgrade your plan.`,
+                link: '/creator/{creatorId}/purchases',
+                referenceType: 'post_trial_invoice',
+                referenceId: String(row.subscription_id),
+                metadata: { subscriptionId: Number(row.subscription_id), amount, currency: chosenCurrency },
+                dedupeByRef: true,
+            }).catch(() => {});
+        }
+    } catch (err) {
+        console.warn('[TrialService] Post-trial unpaid invoice sync warning:', err);
+    }
+    return createdCount;
 }
 
 export async function syncExpiredPackageTrials(): Promise<void> {
@@ -32,6 +213,7 @@ export async function syncExpiredPackageTrials(): Promise<void> {
              )
            )`
     ).catch(() => {});
+    await createPostTrialUnpaidPurchases().catch(() => {});
 }
 
 export async function getCreatorTrialState(creatorId: number) {

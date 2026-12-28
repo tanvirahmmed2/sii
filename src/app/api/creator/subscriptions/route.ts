@@ -15,7 +15,7 @@ import {
     getPublicMerchantGatewayStatus,
     resolveAuthoritativePackagePricing,
 } from 'src/lib/paystation/gateway';
-import { getCreatorTrialState } from 'src/lib/packages/trialService';
+import { getCreatorTrialState, hasPaidPackagePrice, syncExpiredPackageTrials } from 'src/lib/packages/trialService';
 export async function GET(request: any) {
     try {
         const sessionCreator = await getCreatorSession(request);
@@ -25,6 +25,7 @@ export async function GET(request: any) {
         const { searchParams } = new URL(request.url);
         const creatorIdParam = searchParams.get('creatorId');
         const creatorId = Number(sessionCreator.id);
+        await syncExpiredPackageTrials().catch(() => {});
         if (creatorIdParam && Number(creatorIdParam) !== creatorId) {
             return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
         }
@@ -255,7 +256,7 @@ export async function handleSubscriptionsAction(body: any, sessionCreator: any) 
         if (!sub) {
             return NextResponse.json({ success: false, error: 'Subscription record not found.' }, { status: 404 });
         }
-        if (sub.is_trial || sub.package_is_trial || Number(sub.bdt_per_month ?? 0) === 0) {
+        if ((sub.is_trial || sub.package_is_trial) && !hasPaidPackagePrice(sub)) {
             return NextResponse.json({
                 success: false,
                 code: 'TRIAL_UPGRADE_ONLY',

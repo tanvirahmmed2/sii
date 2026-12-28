@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { BiBookOpen, BiCreditCard, BiGridAlt, BiRightArrowAlt } from 'react-icons/bi';
-import { SITE_NAME } from 'src/lib/database/secret';
+import { SITE_NAME } from 'src/lib/constants/site';
 import useTranslation from 'next-translate/useTranslation';
 
 const SYSTEM_PILLARS = [

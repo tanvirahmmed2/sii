@@ -13,7 +13,7 @@ import {
   BiLayer,
   BiCheckCircle,
 } from 'react-icons/bi';
-import { SITE_NAME, SITE_MAIL } from 'src/lib/database/secret';
+import { SITE_NAME, SITE_MAIL } from 'src/lib/constants/site';
 import useTranslation from 'next-translate/useTranslation';
 
 const COMPANY_CAREER_TEAMS = [
