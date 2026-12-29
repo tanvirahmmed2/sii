@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { toast } from 'react-hot-toast';
 import { TenantWebsiteContext } from 'src/component/helper/WebsiteContext';
 import useTranslation from 'next-translate/useTranslation';
+import CourseExtensionsStudioPanel, { type CourseExtensionTab } from './CourseExtensionsStudioPanel';
 
 interface CourseContentStudioProps {
   apiBasePath: 'teacher/courses' | 'admin-panel/courses';
@@ -24,7 +25,7 @@ export default function CourseContentStudio({
   const { t: __t } = useTranslation('common');
   const { getApiEndpoint, tenantUrl } = useContext<any>(TenantWebsiteContext);
 
-  const [tab, setTab] = useState<'contents' | 'topics' | 'videos' | 'files' | 'syllabus' | 'learners'>('contents');
+  const [tab, setTab] = useState<'contents' | 'topics' | 'videos' | 'files' | 'syllabus' | 'learners' | CourseExtensionTab>('contents');
   const [loadingCourses, setLoadingCourses] = useState(true);
   const [loadingBundle, setLoadingBundle] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -477,6 +478,11 @@ export default function CourseContentStudio({
               { key: 'files', label: `Files (${files.length})` },
               { key: 'syllabus', label: 'Syllabus & Info' },
               { key: 'learners', label: `Enrolled Learners (${enrollments.length})` },
+              { key: 'assignments', label: 'Assignments & Grading' },
+              { key: 'announcements', label: 'Announcements' },
+              { key: 'reviews', label: 'Reviews' },
+              { key: 'attendance', label: 'Live Attendance' },
+              { key: 'certificates', label: 'Certificates' },
             ].map((t) => (
               <button
                 key={t.key}
@@ -1556,6 +1562,16 @@ export default function CourseContentStudio({
                 </tbody>
               </table>
             </div>
+          )}
+
+          {(['assignments', 'announcements', 'reviews', 'attendance', 'certificates'] as string[]).includes(tab) && (
+            <CourseExtensionsStudioPanel
+              apiBasePath={apiBasePath}
+              courseId={selectedCourseId}
+              activeTab={tab as CourseExtensionTab}
+              contents={contents}
+              enrollments={enrollments}
+            />
           )}
         </>
       )}

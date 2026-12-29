@@ -1,7 +1,8 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { queryDb } from '../database/db';
-import { JWT_SECRET, getAdminToken } from '../database/secret';
+import { getAdminToken } from '../database/secret';
+import { resolveJwtSecret } from '../security/jwtSecret';
 import { getCookieStore, resolveTenantCookieName } from './tenantCookie';
 import { resolveWebsiteFromRequest } from './websiteResolver';
 import {
@@ -24,7 +25,9 @@ import {
 } from '../redis/redisClient';
 import { expandModuleKeys, normalizeAdminPath } from '../modules/moduleMappings';
 
-const DEFAULT_JWT_SECRET: string = JWT_SECRET || 'admin_jwt_secret_key_2026';
+function getAdminJwtSecret(): string {
+  return resolveJwtSecret('admin');
+}
 
 export const getAdminCookieName = getAdminToken;
 
@@ -43,7 +46,7 @@ export async function comparePassword(password: string, hash: string): Promise<b
 }
 
 export function signJWT(payload: any, expiresIn: string | number = '7d'): string {
-  return jwt.sign(payload, DEFAULT_JWT_SECRET, { expiresIn: expiresIn as any });
+  return jwt.sign(payload, getAdminJwtSecret(), { expiresIn: expiresIn as any });
 }
 
 export function generateToken(payload: any, expiresIn: string | number = '7d'): string {
@@ -53,7 +56,7 @@ export function generateToken(payload: any, expiresIn: string | number = '7d'): 
 
 export function verifyJWT(token: string): any {
   try {
-    return jwt.verify(token, DEFAULT_JWT_SECRET);
+    return jwt.verify(token, getAdminJwtSecret());
   } catch {
     return null;
   }

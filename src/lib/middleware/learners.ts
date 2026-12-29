@@ -2,7 +2,8 @@ import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { queryDb } from '../database/db';
-import { JWT_SECRET, getLearnerToken, getWebsiteUrl } from '../database/secret';
+import { getLearnerToken, getWebsiteUrl } from '../database/secret';
+import { resolveJwtSecret } from '../security/jwtSecret';
 import { getCookieStore, resolveTenantCookieName } from './tenantCookie';
 import { resolveWebsiteFromRequest } from './websiteResolver';
 import { sendEmail, buildStyledEmail } from '../database/mailer';
@@ -14,7 +15,9 @@ import {
   shouldTouchSessionActivity,
 } from '../redis/redisClient';
 
-const DEFAULT_JWT_SECRET: string = JWT_SECRET || 'learner_jwt_secret_key_2026';
+function getLearnerJwtSecret(): string {
+  return resolveJwtSecret('learner');
+}
 export const getLearnerCookieName = getLearnerToken;
 
 export async function hashLearnerPassword(password: string): Promise<string> {
@@ -54,12 +57,12 @@ export function generateEnrollmentCode(): string {
 
 export function generateLearnerToken(payload: any, expiresIn: string | number = '7d'): string {
   const jti = Math.random().toString(36).substring(2) + Date.now().toString(36);
-  return jwt.sign({ ...payload, jti, role: 'learner' }, DEFAULT_JWT_SECRET, { expiresIn: expiresIn as any });
+  return jwt.sign({ ...payload, jti, role: 'learner' }, getLearnerJwtSecret(), { expiresIn: expiresIn as any });
 }
 
 export function verifyLearnerJWT(token: string): any {
   try {
-    return jwt.verify(token, DEFAULT_JWT_SECRET);
+    return jwt.verify(token, getLearnerJwtSecret());
   } catch {
     return null;
   }

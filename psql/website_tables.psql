@@ -6546,6 +6546,160 @@ CREATE OR REPLACE TRIGGER update_website_course_periods_updated_at
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
 -- ----------------------------------------------------------------------------
+-- 36I. COURSE CATEGORIES, CERTIFICATES, ASSIGNMENTS, REVIEWS, ANNOUNCEMENTS & LIVE ATTENDANCE
+-- Canonical Progress Track: website_course_contents -> website_course_content_progress
+-- Canonical Live Class Track: website_course_periods (with topic_id + course_topic_mentor)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS website_course_categories (
+    id BIGSERIAL PRIMARY KEY,
+    website_id BIGINT NOT NULL REFERENCES websites(id) ON DELETE CASCADE,
+    name VARCHAR(150) NOT NULL,
+    slug VARCHAR(160) NOT NULL,
+    description TEXT,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    sort_order INT NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(website_id, slug)
+);
+CREATE INDEX IF NOT EXISTS idx_ws_course_categories_web ON website_course_categories(website_id, is_active, sort_order);
+CREATE OR REPLACE TRIGGER update_website_course_categories_updated_at
+    BEFORE UPDATE ON website_course_categories
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+ALTER TABLE website_courses
+    ADD COLUMN IF NOT EXISTS category_id BIGINT REFERENCES website_course_categories(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS idx_website_courses_category_id ON website_courses(website_id, category_id);
+
+-- Keep legacy website_lesson_progress linked safely to course learners without data loss
+ALTER TABLE website_lesson_progress
+    ADD COLUMN IF NOT EXISTS learner_id BIGINT REFERENCES website_course_learners(id) ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS idx_website_lesson_progress_learner_id ON website_lesson_progress(website_id, learner_id);
+
+CREATE TABLE IF NOT EXISTS website_course_certificates (
+    id BIGSERIAL PRIMARY KEY,
+    website_id BIGINT NOT NULL REFERENCES websites(id) ON DELETE CASCADE,
+    course_id BIGINT NOT NULL REFERENCES website_courses(id) ON DELETE CASCADE,
+    enrollment_id BIGINT NOT NULL REFERENCES website_course_enrollments(id) ON DELETE CASCADE,
+    learner_id BIGINT NOT NULL REFERENCES website_course_learners(id) ON DELETE CASCADE,
+    student_id BIGINT REFERENCES website_students(id) ON DELETE SET NULL,
+    certificate_no VARCHAR(100) NOT NULL,
+    template_id BIGINT REFERENCES website_student_certificate_templates(id) ON DELETE SET NULL,
+    issue_date DATE NOT NULL DEFAULT CURRENT_DATE,
+    verification_hash VARCHAR(128) NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'issued' CHECK (status IN ('issued', 'revoked')),
+    issued_by_admin_id BIGINT REFERENCES website_admins(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(website_id, certificate_no),
+    UNIQUE(website_id, verification_hash)
+);
+CREATE INDEX IF NOT EXISTS idx_ws_course_certs_web ON website_course_certificates(website_id, course_id);
+CREATE INDEX IF NOT EXISTS idx_ws_course_certs_lrn ON website_course_certificates(website_id, learner_id);
+CREATE INDEX IF NOT EXISTS idx_ws_course_certs_enr ON website_course_certificates(website_id, enrollment_id);
+CREATE OR REPLACE TRIGGER update_website_course_certificates_updated_at
+    BEFORE UPDATE ON website_course_certificates
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+CREATE TABLE IF NOT EXISTS website_course_assignments (
+    id BIGSERIAL PRIMARY KEY,
+    website_id BIGINT NOT NULL REFERENCES websites(id) ON DELETE CASCADE,
+    course_id BIGINT NOT NULL REFERENCES website_courses(id) ON DELETE CASCADE,
+    content_id BIGINT REFERENCES website_course_contents(id) ON DELETE SET NULL,
+    title VARCHAR(255) NOT NULL,
+    description TEXT,
+    due_date TIMESTAMPTZ,
+    max_marks NUMERIC(8, 2) NOT NULL DEFAULT 100.00 CHECK (max_marks > 0),
+    pdf_url TEXT,
+    is_published BOOLEAN NOT NULL DEFAULT TRUE,
+    created_by_teacher_id BIGINT REFERENCES website_teachers(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_ws_course_assign_crs ON website_course_assignments(website_id, course_id, due_date);
+CREATE OR REPLACE TRIGGER update_website_course_assignments_updated_at
+    BEFORE UPDATE ON website_course_assignments
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+CREATE TABLE IF NOT EXISTS website_course_assignment_submissions (
+    id BIGSERIAL PRIMARY KEY,
+    website_id BIGINT NOT NULL REFERENCES websites(id) ON DELETE CASCADE,
+    assignment_id BIGINT NOT NULL REFERENCES website_course_assignments(id) ON DELETE CASCADE,
+    learner_id BIGINT NOT NULL REFERENCES website_course_learners(id) ON DELETE CASCADE,
+    student_id BIGINT REFERENCES website_students(id) ON DELETE SET NULL,
+    submission_text TEXT,
+    file_url TEXT,
+    marks_obtained NUMERIC(8, 2),
+    feedback TEXT,
+    status VARCHAR(20) NOT NULL DEFAULT 'submitted' CHECK (status IN ('submitted', 'graded', 'late', 'resubmit')),
+    submitted_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    graded_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(website_id, assignment_id, learner_id)
+);
+CREATE INDEX IF NOT EXISTS idx_ws_course_assign_sub_asg ON website_course_assignment_submissions(website_id, assignment_id);
+CREATE INDEX IF NOT EXISTS idx_ws_course_assign_sub_lrn ON website_course_assignment_submissions(website_id, learner_id);
+CREATE OR REPLACE TRIGGER update_website_course_assignment_submissions_updated_at
+    BEFORE UPDATE ON website_course_assignment_submissions
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+CREATE TABLE IF NOT EXISTS website_course_reviews (
+    id BIGSERIAL PRIMARY KEY,
+    website_id BIGINT NOT NULL REFERENCES websites(id) ON DELETE CASCADE,
+    course_id BIGINT NOT NULL REFERENCES website_courses(id) ON DELETE CASCADE,
+    learner_id BIGINT NOT NULL REFERENCES website_course_learners(id) ON DELETE CASCADE,
+    rating INT NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    review_text TEXT,
+    is_approved BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(website_id, course_id, learner_id)
+);
+CREATE INDEX IF NOT EXISTS idx_ws_course_reviews_crs ON website_course_reviews(website_id, course_id, is_approved);
+CREATE OR REPLACE TRIGGER update_website_course_reviews_updated_at
+    BEFORE UPDATE ON website_course_reviews
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+CREATE TABLE IF NOT EXISTS website_course_announcements (
+    id BIGSERIAL PRIMARY KEY,
+    website_id BIGINT NOT NULL REFERENCES websites(id) ON DELETE CASCADE,
+    course_id BIGINT NOT NULL REFERENCES website_courses(id) ON DELETE CASCADE,
+    title VARCHAR(255) NOT NULL,
+    message TEXT NOT NULL,
+    is_pinned BOOLEAN NOT NULL DEFAULT FALSE,
+    created_by_type VARCHAR(20) NOT NULL DEFAULT 'teacher' CHECK (created_by_type IN ('admin', 'teacher')),
+    created_by_id BIGINT,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_ws_course_announce_crs ON website_course_announcements(website_id, course_id, is_pinned, created_at DESC);
+CREATE OR REPLACE TRIGGER update_website_course_announcements_updated_at
+    BEFORE UPDATE ON website_course_announcements
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+CREATE TABLE IF NOT EXISTS website_live_class_attendance (
+    id BIGSERIAL PRIMARY KEY,
+    website_id BIGINT NOT NULL REFERENCES websites(id) ON DELETE CASCADE,
+    course_id BIGINT NOT NULL REFERENCES website_courses(id) ON DELETE CASCADE,
+    period_id BIGINT REFERENCES website_course_periods(id) ON DELETE SET NULL,
+    live_class_id BIGINT REFERENCES website_live_classes(id) ON DELETE SET NULL,
+    learner_id BIGINT NOT NULL REFERENCES website_course_learners(id) ON DELETE CASCADE,
+    student_id BIGINT REFERENCES website_students(id) ON DELETE SET NULL,
+    joined_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    left_at TIMESTAMPTZ,
+    duration_seconds INT NOT NULL DEFAULT 0 CHECK (duration_seconds >= 0),
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_ws_live_att_crs ON website_live_class_attendance(website_id, course_id);
+CREATE INDEX IF NOT EXISTS idx_ws_live_att_period ON website_live_class_attendance(website_id, period_id);
+CREATE INDEX IF NOT EXISTS idx_ws_live_att_lrn ON website_live_class_attendance(website_id, learner_id);
+CREATE OR REPLACE TRIGGER update_website_live_class_attendance_updated_at
+    BEFORE UPDATE ON website_live_class_attendance
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+-- ----------------------------------------------------------------------------
 -- 38. WEBSITE PARENT STUDENT LINKS TABLE
 -- Connects a single parent to multiple siblings across different classes
 -- ----------------------------------------------------------------------------

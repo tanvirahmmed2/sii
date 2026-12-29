@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { JWT_SECRET, DEVELOPER_TOKEN, SITE_NAME } from '../database/secret';
+import { DEVELOPER_TOKEN, SITE_NAME } from '../database/secret';
+import { resolveJwtSecret } from '../security/jwtSecret';
 import { query, queryDb } from '../database/db';
 import { sendEmail, buildStyledEmail } from '../database/mailer';
 import { recordDeveloperHttpActivity } from '../database/activity_logger';
@@ -24,11 +25,7 @@ import {
 } from '../redis/redisClient';
 
 function getJwtSecret(): string {
-  if (JWT_SECRET) return JWT_SECRET;
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error('JWT_SECRET environment variable must be configured in production.');
-  }
-  return 'developer_jwt_secret_key_2026';
+  return resolveJwtSecret('developer');
 }
 export const DEVELOPER_COOKIE_NAME = DEVELOPER_TOKEN || 'developer_token';
 export const ADMIN_COOKIE_NAME = DEVELOPER_COOKIE_NAME;

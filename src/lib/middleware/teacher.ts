@@ -1,7 +1,8 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { query, queryDb } from '../database/db';
-import { JWT_SECRET, getTeacherToken } from '../database/secret';
+import { getTeacherToken } from '../database/secret';
+import { resolveJwtSecret } from '../security/jwtSecret';
 import { getCookieStore, resolveTenantCookieName } from './tenantCookie';
 import { resolveWebsiteFromRequest } from './websiteResolver';
 import {
@@ -20,7 +21,9 @@ import {
   extractClientIp,
 } from '../security/shield';
 
-const DEFAULT_JWT_SECRET: string = JWT_SECRET || 'teacher_jwt_secret_key_2026';
+function getTeacherJwtSecret(): string {
+  return resolveJwtSecret('teacher');
+}
 export const getTeacherCookieName = getTeacherToken;
 
 export async function hashPassword(password: string): Promise<string> {
@@ -39,7 +42,7 @@ export async function comparePassword(password: string, hash: string): Promise<b
 }
 
 export function signJWT(payload: any, expiresIn: string | number = '7d'): string {
-  return jwt.sign(payload, DEFAULT_JWT_SECRET, { expiresIn: expiresIn as any });
+  return jwt.sign(payload, getTeacherJwtSecret(), { expiresIn: expiresIn as any });
 }
 
 export function generateToken(payload: any, expiresIn: string | number = '7d'): string {
@@ -49,7 +52,7 @@ export function generateToken(payload: any, expiresIn: string | number = '7d'): 
 
 export function verifyJWT(token: string): any {
   try {
-    return jwt.verify(token, DEFAULT_JWT_SECRET);
+    return jwt.verify(token, getTeacherJwtSecret());
   } catch {
     return null;
   }

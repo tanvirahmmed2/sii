@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { toast } from 'react-hot-toast';
 import { TenantWebsiteContext } from 'src/component/helper/WebsiteContext';
 import useTranslation from 'next-translate/useTranslation';
+import CourseExtensionsPlayerPanel from './CourseExtensionsPlayerPanel';
 
 interface CoursePlayerViewProps {
   courseId: string;
@@ -558,6 +559,17 @@ export default function CoursePlayerView({
                                   href={pJoin}
                                   target="_blank"
                                   rel="noopener noreferrer"
+                                  onClick={() => {
+                                    fetch(getApiEndpoint(`${apiEndpoint}/extensions`), {
+                                      method: 'POST',
+                                      headers: { 'Content-Type': 'application/json' },
+                                      body: JSON.stringify({
+                                        action: 'ping_attendance',
+                                        course_id: Number(courseId),
+                                        period_id: Number(p.id),
+                                      }),
+                                    }).catch(() => {});
+                                  }}
                                   className="px-2.5 py-1 rounded bg-secondary hover:bg-secondary-dark text-light text-[11px] font-semibold shrink-0"
                                 >
                                   {t("Join Live")}
@@ -573,6 +585,8 @@ export default function CoursePlayerView({
               </div>
             </div>
           )}
+
+          <CourseExtensionsPlayerPanel courseId={courseId} apiEndpoint={apiEndpoint} />
         </section>
       </div>
     </div>

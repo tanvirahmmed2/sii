@@ -1,11 +1,14 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { queryDb } from '../database/db';
-import { JWT_SECRET, getOfficerToken } from '../database/secret';
+import { getOfficerToken } from '../database/secret';
+import { resolveJwtSecret } from '../security/jwtSecret';
 import { getCookieStore, resolveTenantCookieName } from './tenantCookie';
 import { resolveWebsiteFromRequest } from './websiteResolver';
 
-const DEFAULT_JWT_SECRET = JWT_SECRET || 'developer_superadmin_jwt_secret_key_2026';
+function getOfficerJwtSecret(): string {
+  return resolveJwtSecret('officer');
+}
 
 export const getOfficerCookieName = getOfficerToken;
 
@@ -25,7 +28,7 @@ export async function comparePassword(password: string, hash: string): Promise<b
 }
 
 export function signJWT(payload: any, expiresIn: string | number = '7d'): string {
-  return jwt.sign(payload, DEFAULT_JWT_SECRET, { expiresIn: expiresIn as any });
+  return jwt.sign(payload, getOfficerJwtSecret(), { expiresIn: expiresIn as any });
 }
 
 export function generateToken(payload: any, expiresIn: string | number = '7d'): string {
@@ -35,7 +38,7 @@ export function generateToken(payload: any, expiresIn: string | number = '7d'): 
 
 export function verifyJWT(token: string): any {
   try {
-    return jwt.verify(token, DEFAULT_JWT_SECRET);
+    return jwt.verify(token, getOfficerJwtSecret());
   } catch {
     return null;
   }

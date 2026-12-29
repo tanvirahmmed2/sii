@@ -109,14 +109,17 @@ export async function GET(request: any, context: any) {
         cacheKey,
         async () => {
           const res = await queryDb(
-            `SELECT c.id, c.website_id, c.title, c.slug, c.subject_id, c.academic_subject_id, c.class_id,
+            `SELECT c.id, c.website_id, c.title, c.slug, c.category_id, c.subject_id, c.academic_subject_id, c.class_id,
                     c.instructor_id, c.description, c.syllabus, c.currency_id, c.currency_code,
                     c.price, c.is_free, c.seat_limit, c.payment_gateway_account_id,
                     c.audience, c.level, c.duration_label, c.thumbnail_url, c.is_published, c.created_at,
+                    cat.name AS category_name, cat.slug AS category_slug,
                     s.name AS subject_name, s.code AS subject_code,
                     cl.name AS class_name,
                     cur.symbol AS currency_symbol, cur.name AS currency_name,
                     t.name AS primary_teacher_name, td.title AS primary_teacher_designation,
+                    COALESCE((SELECT ROUND(AVG(r.rating)::numeric, 2) FROM website_course_reviews r WHERE r.course_id = c.id AND r.website_id = c.website_id AND r.is_approved = TRUE), 0) AS avg_rating,
+                    (SELECT COUNT(*)::int FROM website_course_reviews r WHERE r.course_id = c.id AND r.website_id = c.website_id AND r.is_approved = TRUE) AS review_count,
                     (SELECT COUNT(*)::int FROM website_course_enrollments e WHERE e.course_id = c.id AND e.status IN ('active', 'completed')) AS enrolled_count,
                     (SELECT COUNT(*)::int FROM website_course_contents cc WHERE cc.course_id = c.id AND cc.is_published = TRUE) AS lessons_count,
                     COALESCE(
@@ -128,6 +131,7 @@ export async function GET(request: any, context: any) {
                       '[]'::json
                     ) AS instructors
              FROM website_courses c
+             LEFT JOIN website_course_categories cat ON cat.id = c.category_id
              LEFT JOIN website_subjects s ON c.subject_id = s.id
              LEFT JOIN website_classes cl ON c.class_id = cl.id
              LEFT JOIN website_currencies cur ON c.currency_id = cur.id
@@ -147,20 +151,33 @@ export async function GET(request: any, context: any) {
           const enrolledCount = Number(courseRow.enrolled_count || 0);
           courseRow.seats_remaining = seatLimit !== null ? Math.max(0, seatLimit - enrolledCount) : null;
 
-          // Curriculum outline ONLY — strictly omit video URLs, playlists, files, and full bodies for non-enrolled viewers
-          const contentsRes = await queryDb(
-            `SELECT id, title, description, syllabus_topic, content_type, order_no, is_preview,
-                    (SELECT COUNT(*)::int FROM website_course_videos v WHERE v.content_id = cc.id) AS video_count,
-                    (SELECT COUNT(*)::int FROM website_course_files f WHERE f.content_id = cc.id) AS file_count
-             FROM website_course_contents cc
-             WHERE cc.website_id = $1 AND cc.course_id = $2 AND cc.is_published = TRUE
-             ORDER BY cc.order_no ASC, cc.id ASC`,
-            [websiteId, courseRow.id]
-          );
+          // Curriculum outline + public `is_preview = TRUE` text bodies only (no paid video/file URLs leaked)
+          const [contentsRes, reviewsRes] = await Promise.all([
+            queryDb(
+              `SELECT id, title, description, syllabus_topic, content_type, order_no, is_preview,
+                      CASE WHEN is_preview = TRUE THEN body ELSE NULL END AS body,
+                      (SELECT COUNT(*)::int FROM website_course_videos v WHERE v.content_id = cc.id) AS video_count,
+                      (SELECT COUNT(*)::int FROM website_course_files f WHERE f.content_id = cc.id) AS file_count
+               FROM website_course_contents cc
+               WHERE cc.website_id = $1 AND cc.course_id = $2 AND cc.is_published = TRUE
+               ORDER BY cc.order_no ASC, cc.id ASC`,
+              [websiteId, courseRow.id]
+            ),
+            queryDb(
+              `SELECT r.id, r.rating, r.review_text, r.created_at, l.name AS learner_name
+               FROM website_course_reviews r
+               JOIN website_course_learners l ON l.id = r.learner_id
+               WHERE r.website_id = $1 AND r.course_id = $2 AND r.is_approved = TRUE
+               ORDER BY r.created_at DESC
+               LIMIT 25`,
+              [websiteId, courseRow.id]
+            ),
+          ]);
 
           return {
             course: courseRow,
             curriculum: contentsRes.rows,
+            reviews: reviewsRes.rows,
           };
         },
         90
@@ -217,6 +234,7 @@ export async function GET(request: any, context: any) {
         success: true,
         course,
         curriculum: baseDetail.curriculum,
+        reviews: baseDetail.reviews || [],
         existingEnrollment,
         discountPreview,
         gateways,
@@ -234,7 +252,9 @@ export async function GET(request: any, context: any) {
     }
 
     const rawLimit = searchParams.get('limit');
-    const rawCategoryId = searchParams.get('categoryId');
+    const rawCategoryId = searchParams.get('categoryId') || searchParams.get('category_id');
+    const categorySlug = (searchParams.get('category_slug') || '').trim().toLowerCase();
+    const freeFilter = (searchParams.get('free') || searchParams.get('is_free') || '').trim().toLowerCase();
     const categoryId = rawCategoryId && /^\d+$/.test(rawCategoryId.trim()) ? Number(rawCategoryId.trim()) : null;
     const parsedQuery = PaginatedQuerySchema.safeParse({
       limit: rawLimit !== null ? rawLimit : 24,
@@ -247,7 +267,7 @@ export async function GET(request: any, context: any) {
       : { limit: 24, offset: 0, sort: 'desc' as const, search: '' };
     const orderDir = sort === 'asc' ? 'ASC' : 'DESC';
 
-    const catalogKey = `catalog:${allowedAudiences.join(',')}:lim=${limit}:off=${offset}:sort=${sort}:cat=${categoryId || 'all'}:q=${search.toLowerCase()}`;
+    const catalogKey = `catalog:${allowedAudiences.join(',')}:lim=${limit}:off=${offset}:sort=${sort}:cat=${categoryId || 'all'}:cslug=${categorySlug || 'all'}:free=${freeFilter || 'all'}:q=${search.toLowerCase()}`;
     const catalogData = await fetchCoursesCache(
       websiteId,
       catalogKey,
@@ -255,6 +275,7 @@ export async function GET(request: any, context: any) {
         const params: any[] = [websiteId, allowedAudiences];
         let whereSql = `
            FROM website_courses c
+           LEFT JOIN website_course_categories cat ON cat.id = c.category_id
            LEFT JOIN website_subjects s ON c.subject_id = s.id
            LEFT JOIN website_classes cl ON c.class_id = cl.id
            LEFT JOIN website_currencies cur ON c.currency_id = cur.id
@@ -265,24 +286,45 @@ export async function GET(request: any, context: any) {
         `;
         if (categoryId) {
           params.push(categoryId);
-          whereSql += ` AND (c.class_id = $${params.length} OR c.subject_id = $${params.length})`;
+          whereSql += ` AND (c.category_id = $${params.length} OR c.class_id = $${params.length} OR c.subject_id = $${params.length})`;
+        }
+        if (categorySlug) {
+          params.push(categorySlug);
+          whereSql += ` AND LOWER(cat.slug) = $${params.length}`;
+        }
+        if (freeFilter === 'true' || freeFilter === '1') {
+          whereSql += ` AND (c.is_free = TRUE OR c.price = 0)`;
+        } else if (freeFilter === 'false' || freeFilter === '0') {
+          whereSql += ` AND c.is_free = FALSE AND c.price > 0`;
         }
         if (search) {
           params.push(`%${search}%`);
           whereSql += ` AND (c.title ILIKE $${params.length} OR COALESCE(c.description, '') ILIKE $${params.length} OR COALESCE(s.name, '') ILIKE $${params.length})`;
         }
 
-        const countRes = await queryDb(`SELECT COUNT(*)::int AS total ${whereSql}`, params);
+        const [countRes, categoriesRes] = await Promise.all([
+          queryDb(`SELECT COUNT(*)::int AS total ${whereSql}`, params),
+          queryDb(
+            `SELECT id, name, slug, description, sort_order
+             FROM website_course_categories
+             WHERE website_id = $1 AND is_active = TRUE
+             ORDER BY sort_order ASC, name ASC`,
+            [websiteId]
+          ),
+        ]);
         const total = Number(countRes.rows[0]?.total || 0);
 
         const listParams = [...params, limit, offset];
         const listRes = await queryDb(
-          `SELECT c.id, c.title, c.slug, c.description, c.price, c.is_free, c.currency_code,
+          `SELECT c.id, c.title, c.slug, c.category_id, c.description, c.price, c.is_free, c.currency_code,
                   c.seat_limit, c.payment_gateway_account_id,
                   c.audience, c.level, c.duration_label, c.thumbnail_url, c.created_at,
+                  cat.name AS category_name, cat.slug AS category_slug,
                   s.name AS subject_name, cl.name AS class_name,
                   cur.symbol AS currency_symbol,
                   t.name AS primary_teacher_name,
+                  COALESCE((SELECT ROUND(AVG(r.rating)::numeric, 2) FROM website_course_reviews r WHERE r.course_id = c.id AND r.website_id = c.website_id AND r.is_approved = TRUE), 0) AS avg_rating,
+                  (SELECT COUNT(*)::int FROM website_course_reviews r WHERE r.course_id = c.id AND r.website_id = c.website_id AND r.is_approved = TRUE) AS review_count,
                   (SELECT COUNT(*)::int FROM website_course_enrollments e WHERE e.course_id = c.id AND e.status IN ('active', 'completed')) AS enrolled_count,
                   (SELECT COUNT(*)::int FROM website_course_contents cc WHERE cc.course_id = c.id AND cc.is_published = TRUE) AS lessons_count
            ${whereSql}
@@ -298,13 +340,14 @@ export async function GET(request: any, context: any) {
             seats_remaining: seatLimit !== null ? Math.max(0, seatLimit - enrolled) : null,
           };
         });
-        return { courses: rows, total };
+        return { courses: rows, total, categories: categoriesRes.rows };
       },
       120
     );
 
     const courses = Array.isArray(catalogData?.courses) ? catalogData.courses : [];
     const totalCourses = Number(catalogData?.total ?? courses.length);
+    const categories = Array.isArray(catalogData?.categories) ? catalogData.categories : [];
 
     let myEnrollments: any[] = [];
     if (isVerifiedStudent || learnerSession) {
@@ -332,6 +375,7 @@ export async function GET(request: any, context: any) {
         hasMore: offset + courses.length < totalCourses,
       },
       courses,
+      categories,
       myEnrollments,
       viewer: {
         isStudent: isVerifiedStudent,

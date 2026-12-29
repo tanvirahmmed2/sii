@@ -262,7 +262,7 @@ export const adminNavData = [
             {
                 "title": "Spams",
                 "module": "admissions",
-                "path": "/admission-spams"
+                "path": "/admission-spam"
             }
         ]
     },

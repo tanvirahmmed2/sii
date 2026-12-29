@@ -8,12 +8,10 @@ import {
   getWebsiteDomain,
   isValidHostname,
   CREATOR_TOKEN,
-  JWT_SECRET,
 } from './lib/database/secret';
+import { resolveJwtSecret } from './lib/security/jwtSecret';
 
 export { getWebsiteDomain };
-
-const DEFAULT_JWT_SECRET = JWT_SECRET || 'creator_jwt_secret_key_2026';
 
 function attachSsrAppearanceHeaders(request: any, headers: Headers, tenantSlug?: string | null) {
   const cleanSlug = (tenantSlug || '').trim().toLowerCase().replace(/^\/+|\/+$/g, '');
@@ -46,11 +44,12 @@ function getLoggedInCreatorId(request: any): number | null {
   const parts = token.split('.');
   if (parts.length !== 3) return null;
   try {
+    const jwtSecret = resolveJwtSecret('creator');
     const [headerB64, payloadB64, signature] = parts;
     let valid = false;
     try {
       const expectedSig = crypto
-        .createHmac('sha256', DEFAULT_JWT_SECRET)
+        .createHmac('sha256', jwtSecret)
         .update(`${headerB64}.${payloadB64}`)
         .digest('base64url');
       valid = expectedSig === signature;
@@ -59,7 +58,7 @@ function getLoggedInCreatorId(request: any): number | null {
     if (!valid) {
       try {
         const expectedSig = crypto
-          .createHmac('sha256', DEFAULT_JWT_SECRET)
+          .createHmac('sha256', jwtSecret)
           .update(`${headerB64}.${payloadB64}`)
           .digest('base64')
           .replace(/=/g, '')

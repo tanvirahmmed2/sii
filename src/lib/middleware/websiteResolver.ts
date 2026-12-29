@@ -23,24 +23,21 @@ import {
 import { expandModuleKeys } from '../modules/moduleMappings';
 import { normalizeAcademicConfig } from '../modules/academicConfig';
 
+const RESOLVER_CACHE_VERSION = 4;
+
 interface CacheEntry {
   website: any;
   expiresAt: number;
 }
 
 const gResolver = globalThis as typeof globalThis & {
-  __platformWebsiteCache?: Map<string, CacheEntry>;
   __platformWebsiteInFlight?: Map<string, Promise<any>>;
 };
 
-if (!gResolver.__platformWebsiteCache) {
-  gResolver.__platformWebsiteCache = new Map<string, CacheEntry>();
-}
 if (!gResolver.__platformWebsiteInFlight) {
   gResolver.__platformWebsiteInFlight = new Map<string, Promise<any>>();
 }
 
-const websiteCache = gResolver.__platformWebsiteCache;
 const inFlightResolutions = gResolver.__platformWebsiteInFlight;
 
 function raceTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
@@ -63,7 +60,7 @@ async function getCachedWebsiteFromRedis(cleanId: string): Promise<any> {
     if (!raw) return null;
     if (raw === '__NULL__') return '__NULL__';
     const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || parsed._resolverVersion !== 2) {
+    if (!parsed || typeof parsed !== 'object' || parsed._resolverVersion !== RESOLVER_CACHE_VERSION) {
       return null;
     }
     return parsed;
@@ -115,22 +112,25 @@ async function saveWebsiteToRedis(cleanId: string, website: any, ttlSec: number 
   } catch { }
 }
 
+async function scanAndDeleteKeys(client: any, pattern: string): Promise<void> {
+  let cursor = '0';
+  do {
+    const [nextCursor, keys] = await client.scan(cursor, 'MATCH', pattern, 'COUNT', 100);
+    cursor = nextCursor;
+    if (Array.isArray(keys) && keys.length > 0) {
+      await client.del(...keys);
+    }
+  } while (cursor !== '0');
+}
+
 async function removeWebsiteFromRedis(identifier?: string | number | null): Promise<void> {
   try {
     const client = await ensureRedisReady();
     if (!client || !isRedisConnected()) return;
 
     if (!identifier) {
-      const keys = await client.keys('website:resolve:*');
-      const aliasSets = await client.keys('website:aliases:*');
-      const allKeys = [...keys, ...aliasSets];
-      if (allKeys.length > 0) {
-        const pipeline = client.pipeline();
-        for (const k of allKeys) {
-          pipeline.del(k);
-        }
-        await pipeline.exec();
-      }
+      await scanAndDeleteKeys(client, 'website:resolve:*');
+      await scanAndDeleteKeys(client, 'website:aliases:*');
       return;
     }
 
@@ -702,7 +702,7 @@ async function fetchWebsiteFromDb(cleanId: string): Promise<any> {
       allowedControlModuleSlugs = (allowedControlModuleSlugs || []).filter((s: any) => !isCourseMod(s));
     }
 
-    website._resolverVersion = 4;
+    website._resolverVersion = RESOLVER_CACHE_VERSION;
     website.is_published = isWebsiteStatusActive && !website.is_maintenance_mode;
     ensureLifecycleSynced().catch(() => {});
 
@@ -763,22 +763,8 @@ export async function resolveWebsite(identifier: string | number, options: any =
   resolutionPromise = raceTimeout((async () => {
     try {
       const website = await fetchWebsiteFromDb(cleanId);
-      const ttl = website
-        ? (options.ttlMs || DEFAULT_CACHE_TTL_MS)
-        : DEFAULT_NEGATIVE_CACHE_TTL_MS;
-
-      const cacheEntry: CacheEntry = {
-        website,
-        expiresAt: Date.now() + ttl,
-      };
-
-      websiteCache.set(cleanId, cacheEntry);
 
       if (website) {
-        if (website.slug) websiteCache.set(String(website.slug).toLowerCase(), cacheEntry);
-        if (website.subdomain) websiteCache.set(String(website.subdomain).toLowerCase(), cacheEntry);
-        if (website.custom_domain) websiteCache.set(String(website.custom_domain).toLowerCase(), cacheEntry);
-        if (website.id) websiteCache.set(String(website.id), cacheEntry);
         const redisTtl = Math.max(30, Math.floor((options.ttlMs || DEFAULT_CACHE_TTL_MS * 5) / 1000));
         await saveWebsiteToRedis(cleanId, website, redisTtl);
       } else {
@@ -827,19 +813,12 @@ export async function getWebsiteByDomain(domain: string, options: any = {}): Pro
   return resolveWebsite(domain, options);
 }
 
-export function getWebsiteFromCache(identifier: string | number): any {
-  if (!identifier) return null;
-  const cleanId = String(identifier).trim().toLowerCase().split(':')[0];
-  const cached = websiteCache.get(cleanId);
-  if (cached && Date.now() < cached.expiresAt) {
-    return cached.website;
-  }
+export function getWebsiteFromCache(_identifier: string | number): any {
+  // Aiven Redis is the single source of truth; use getWebsiteFromCacheAsync / resolveWebsite.
   return null;
 }
 
 export async function getWebsiteFromCacheAsync(identifier: string | number): Promise<any> {
-  const fromMemory = getWebsiteFromCache(identifier);
-  if (fromMemory) return fromMemory;
   if (!identifier) return null;
   const cleanId = String(identifier).trim().toLowerCase().split(':')[0];
   const fromRedis = await getCachedWebsiteFromRedis(cleanId);
@@ -851,7 +830,7 @@ export async function getWebsiteFromCacheAsync(identifier: string | number): Pro
 
 export async function invalidateWebsiteCache(identifier?: string | number | null): Promise<void> {
   if (!identifier) {
-    websiteCache.clear();
+    inFlightResolutions.clear();
     await Promise.all([
       removeWebsiteFromRedis(),
       invalidateWebsiteModulesCache(),
@@ -862,29 +841,8 @@ export async function invalidateWebsiteCache(identifier?: string | number | null
   }
   const cleanId = String(identifier).trim().toLowerCase();
   const aliases = new Set<string>([cleanId]);
-  websiteCache.delete(cleanId);
 
   let matchedWebsiteId: any = /^[0-9]+$/.test(cleanId) ? Number(cleanId) : null;
-  for (const [key, entry] of websiteCache.entries()) {
-    const w = entry?.website;
-    if (
-      w &&
-      (String(w.id) === cleanId ||
-        String(w.slug).toLowerCase() === cleanId ||
-        String(w.subdomain).toLowerCase() === cleanId ||
-        String(w.custom_domain).toLowerCase() === cleanId)
-    ) {
-      matchedWebsiteId = w.id;
-      aliases.add(key);
-      if (w.id) aliases.add(String(w.id));
-      if (w.slug) aliases.add(String(w.slug).toLowerCase());
-      if (w.subdomain) aliases.add(String(w.subdomain).toLowerCase());
-      if (w.custom_domain) aliases.add(String(w.custom_domain).toLowerCase());
-      websiteCache.delete(key);
-    } else if (!w && key === cleanId) {
-      websiteCache.delete(key);
-    }
-  }
 
   try {
     const isNum = /^[0-9]+$/.test(cleanId);
@@ -908,7 +866,6 @@ export async function invalidateWebsiteCache(identifier?: string | number | null
   } catch { }
 
   for (const a of aliases) {
-    websiteCache.delete(a);
     inFlightResolutions.delete(a);
   }
 
@@ -922,7 +879,6 @@ export async function invalidateWebsiteCache(identifier?: string | number | null
 }
 
 export async function clearWebsiteCache(): Promise<void> {
-  websiteCache.clear();
   inFlightResolutions.clear();
   await Promise.all([
     removeWebsiteFromRedis(),
