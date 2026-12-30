@@ -119,7 +119,7 @@ export async function GET(request: any) {
          GROUP BY admin_id`,
         [website.id]
       ),
-      queryDb(`SELECT id, name, code FROM website_admin_pay_scale WHERE website_id = $1 ORDER BY id ASC`, [website.id]),
+      queryDb(`SELECT id, name, basic_salary, allowance FROM website_admin_pay_scale WHERE website_id = $1 ORDER BY id ASC`, [website.id]),
       loadPackageAllowedControlModules(website),
     ]);
 
@@ -181,8 +181,10 @@ export async function POST(request: any) {
     }
 
     const siteRes = await queryDb(
-      `SELECT id, name, slug, custom_domain, custom_domain_verified, primary_color, contact_email,
-              COALESCE((SELECT wd.domain FROM website_domains wd WHERE wd.website_id = websites.id AND wd.is_primary = TRUE LIMIT 1), slug) AS subdomain
+      `SELECT id, name, slug, primary_color, contact_email,
+              COALESCE((SELECT wd.domain FROM website_domains wd WHERE wd.website_id = websites.id AND wd.is_primary = TRUE LIMIT 1), slug) AS subdomain,
+              (SELECT wd.domain FROM website_domains wd WHERE wd.website_id = websites.id AND wd.domain_type = 'custom_domain' LIMIT 1) AS custom_domain,
+              (SELECT COALESCE(wd.is_verified, FALSE) FROM website_domains wd WHERE wd.website_id = websites.id AND wd.domain_type = 'custom_domain' LIMIT 1) AS custom_domain_verified
        FROM websites WHERE id = $1 LIMIT 1`,
       [websiteId]
     );
