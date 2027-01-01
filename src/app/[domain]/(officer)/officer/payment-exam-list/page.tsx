@@ -39,21 +39,24 @@ export default function PaymentExamListPage() {
     });
     useEffect(() => {
         if (!domain) return;
+        const controller = new AbortController();
         async function loadMeta() {
             try {
-                const res = await fetch(`/api/${domain}/officer/exams/meta`);
+                const res = await fetch(`/api/${domain}/officer/exams/meta`, { signal: controller.signal });
                 if (res.ok) {
                     const data = await res.json();
                     setMeta({ exams: data.exams || [] });
                 }
             }
             catch (err: any) {
+                if (err?.name === 'AbortError') return;
                 console.error('Failed to load exam metadata:', err);
             }
         }
         loadMeta();
+        return () => controller.abort();
     }, [domain]);
-    const fetchPayments = useCallback(async (page: any = 1) => {
+    const fetchPayments = useCallback(async (page: any = 1, signal?: AbortSignal) => {
         if (!domain) return;
         setLoading(true);
         try {
@@ -69,7 +72,7 @@ export default function PaymentExamListPage() {
                 qParams.append('payment_status', selectedStatus as any);
             if (feeIdFilter)
                 qParams.append('fee_id', feeIdFilter);
-            const res = await fetch(`/api/${domain}/officer/exams/payments?${qParams.toString()}`);
+            const res = await fetch(`/api/${domain}/officer/exams/payments?${qParams.toString()}`, { signal });
             if (res.ok) {
                 const data = await res.json();
                 setPayments(data.payments || []);
@@ -79,17 +82,22 @@ export default function PaymentExamListPage() {
             }
         }
         catch (err: any) {
+            if (err?.name === 'AbortError') return;
             console.error('Error fetching payments:', err);
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     }, [domain, searchTerm, selectedExam, selectedStatus, feeIdFilter]);
     useEffect(() => {
+        const controller = new AbortController();
         const timer = setTimeout(() => {
-            fetchPayments(1);
+            fetchPayments(1, controller.signal);
         }, 250);
-        return () => clearTimeout(timer);
+        return () => {
+            clearTimeout(timer);
+            controller.abort();
+        };
     }, [fetchPayments]);
     const handleOpenEdit = (pay: any) => {
         setEditingPayment(pay);

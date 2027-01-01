@@ -9,6 +9,9 @@ import LanguageSwitcher from 'src/component/common/LanguageSwitcher';
 import { TenantWebsiteContext } from 'src/component/helper/WebsiteContext';
 import { learnerFetch } from 'src/app/[domain]/(learner)/learner/api';
 
+let sharedLearnerMeInFlight: Promise<any> | null = null;
+let sharedLearnerMeKey = '';
+
 export default function LearnerShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -19,16 +22,27 @@ export default function LearnerShell({ children }: { children: React.ReactNode }
   const [learner, setLearner] = useState<any>(null);
 
   useEffect(() => {
+    const controller = new AbortController();
+    const url = getApiEndpoint('learner/me');
     const loadProfile = async () => {
       try {
-        const res = await learnerFetch(getApiEndpoint, 'learner/me');
-        if (res.ok) {
-          const data = await res.json();
-          setLearner(data.learner || null);
+        if (!sharedLearnerMeInFlight || sharedLearnerMeKey !== url) {
+          sharedLearnerMeKey = url;
+          sharedLearnerMeInFlight = learnerFetch(getApiEndpoint, 'learner/me')
+            .then((r) => (r.ok ? r.json() : null))
+            .catch(() => null)
+            .finally(() => {
+              if (sharedLearnerMeKey === url) sharedLearnerMeInFlight = null;
+            });
+        }
+        const data = await sharedLearnerMeInFlight;
+        if (!controller.signal.aborted && data?.learner) {
+          setLearner(data.learner);
         }
       } catch { }
     };
     loadProfile();
+    return () => controller.abort();
   }, [getApiEndpoint]);
 
   const handleLogout = async () => {

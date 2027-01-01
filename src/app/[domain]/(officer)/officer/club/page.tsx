@@ -27,14 +27,15 @@ export default function OfficerClubPage() {
     create_chat_box: true,
   });
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
       const [clubsRes, membersRes, meRes] = await Promise.all([
-        fetch(getApiEndpoint('officer/clubs')).then((r) => r.json()),
-        fetch(getApiEndpoint(`officer/clubs/members${selectedClubId !== 'all' ? `?club_id=${selectedClubId}` : ''}`)).then((r) => r.json()),
-        fetch(getApiEndpoint('officer/me')).then((r) => r.json()).catch(() => ({})),
+        fetch(getApiEndpoint('officer/clubs'), signal ? { signal } : undefined).then((r) => r.json()),
+        fetch(getApiEndpoint(`officer/clubs/members${selectedClubId !== 'all' ? `?club_id=${selectedClubId}` : ''}`), signal ? { signal } : undefined).then((r) => r.json()),
+        fetch(getApiEndpoint('officer/me'), signal ? { signal } : undefined).then((r) => r.json()).catch(() => ({})),
       ]);
+      if (signal?.aborted) return;
       if (clubsRes.success) {
         setClubs(clubsRes.clubs || []);
         setCategories(clubsRes.categories || []);
@@ -51,15 +52,17 @@ export default function OfficerClubPage() {
         officerDept === 'club' ||
         ['club', 'clubs', 'management-club', 'management_club', 'all'].some((k) => Boolean(perms[k]?.can_create || perms[k]?.canCreate));
       setCanCreateClub(allowedCreate);
-    } catch {
-      toast.error('Failed to load campus clubs.');
+    } catch (err: any) {
+      if (err?.name !== 'AbortError') toast.error('Failed to load campus clubs.');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getApiEndpoint, selectedClubId]);
 
   useEffect(() => {
-    loadData();
+    const controller = new AbortController();
+    loadData(controller.signal);
+    return () => controller.abort();
   }, [loadData]);
 
   const handleCreateClub = async (e: React.FormEvent) => {
@@ -135,7 +138,7 @@ export default function OfficerClubPage() {
           )}
           <button
             type="button"
-            onClick={loadData}
+            onClick={() => loadData()}
             disabled={loading}
             className="px-3 py-1.5 rounded border border-border bg-surface text-xs font-medium text-fg-muted cursor-pointer"
           >

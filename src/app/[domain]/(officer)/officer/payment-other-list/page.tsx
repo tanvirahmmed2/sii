@@ -16,27 +16,30 @@ export default function OfficerPaymentOtherListPage() {
   const [feeFilter, setFeeFilter] = useState('all');
   const [search, setSearch] = useState('');
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (signal?: AbortSignal) => {
     try {
       setLoading(true);
       const qs = new URLSearchParams({ status: 'all' });
       if (feeFilter !== 'all') qs.set('fee_id', feeFilter);
       if (search.trim()) qs.set('search', search.trim());
-      const res = await fetch(getApiEndpoint(`officer/fees/others?${qs.toString()}`));
+      const res = await fetch(getApiEndpoint(`officer/fees/others?${qs.toString()}`), { signal });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to load other fee payments');
       setFees(data.fees || []);
       setPayments(data.payments || []);
       setStats(data.stats || {});
     } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       toast.error(err.message);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getApiEndpoint, feeFilter, search]);
 
   useEffect(() => {
-    loadData();
+    const controller = new AbortController();
+    loadData(controller.signal);
+    return () => controller.abort();
   }, [loadData]);
 
   const handleCollect = async (paymentId: number) => {

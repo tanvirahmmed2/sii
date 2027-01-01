@@ -24,13 +24,15 @@ export default function LearnerDashboardPage() {
   const cardRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    const controller = new AbortController();
     const loadData = async () => {
       try {
         setLoading(true);
         const [coursesRes, cardRes] = await Promise.all([
-          learnerFetch(getApiEndpoint, 'learner/courses'),
-          learnerFetch(getApiEndpoint, 'learner/card').catch(() => null),
+          learnerFetch(getApiEndpoint, 'learner/courses', { signal: controller.signal }),
+          learnerFetch(getApiEndpoint, 'learner/card', { signal: controller.signal }).catch(() => null),
         ]);
+        if (controller.signal.aborted) return;
         const data = await coursesRes.json();
         if (!coursesRes.ok) throw new Error(data.error || 'Failed to load enrolled courses');
         setEnrollments(data.enrollments || []);
@@ -45,12 +47,14 @@ export default function LearnerDashboardPage() {
           }
         }
       } catch (err: any) {
+        if (err?.name === 'AbortError') return;
         toast.error(err.message);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
     loadData();
+    return () => controller.abort();
   }, [getApiEndpoint]);
 
   const cardNumber = activeCard?.card_number || `LC-${learner?.enrollment_uid || learner?.id || 'LEARNER'}`;

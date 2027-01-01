@@ -160,10 +160,10 @@ export default function ConfigurePaymentsPage() {
     }
   }, []);
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/${domain}/officer/configure/payments`);
+      const res = await fetch(`/api/${domain}/officer/configure/payments`, { signal });
       const data = await res.json();
       if (data.success) {
         setGatewayLockedError(null);
@@ -174,15 +174,18 @@ export default function ConfigurePaymentsPage() {
         }
         setToast({ type: 'error', text: data.error || 'Failed to load payment configuration.' });
       }
-    } catch {
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       setToast({ type: 'error', text: 'Network error loading payment gateways.' });
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [domain, applyConfigData]);
 
   useEffect(() => {
-    loadData();
+    const controller = new AbortController();
+    loadData(controller.signal);
+    return () => controller.abort();
   }, [loadData]);
 
   const activeGatewayObj = useMemo(() => {

@@ -73,9 +73,9 @@ export default function OfficerPaymentEducationUnpaidPage() {
     setTimeout(() => setFeedback(null), 4000);
   };
 
-  const loadMeta = async () => {
+  const loadMeta = async (signal?: AbortSignal) => {
     try {
-      const res = await fetch(`/api/${domain}/officer/fees/education/meta`);
+      const res = await fetch(`/api/${domain}/officer/fees/education/meta`, { signal });
       if (res.ok) {
         const json = await res.json();
         if (json.success) {
@@ -89,12 +89,13 @@ export default function OfficerPaymentEducationUnpaidPage() {
           });
         }
       }
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       console.error(err);
     }
   };
 
-  const loadUnpaidPayments = async (page: number = 1) => {
+  const loadUnpaidPayments = async (page: number = 1, signal?: AbortSignal) => {
     setLoading(true);
     try {
       const qParams = new URLSearchParams({
@@ -108,7 +109,7 @@ export default function OfficerPaymentEducationUnpaidPage() {
         fee_type: selectedFeeType,
         search,
       });
-      const res = await fetch(`/api/${domain}/officer/fees/education/payments?${qParams.toString()}`);
+      const res = await fetch(`/api/${domain}/officer/fees/education/payments?${qParams.toString()}`, { signal });
       if (res.ok) {
         const json = await res.json();
         if (json.success) {
@@ -117,20 +118,27 @@ export default function OfficerPaymentEducationUnpaidPage() {
           if (json.stats) setStats(json.stats);
         }
       }
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       console.error('Error loading unpaid payments:', err);
       showFeedback('error', 'Network error loading unpaid dues.');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadMeta();
+    if (!domain) return;
+    const controller = new AbortController();
+    loadMeta(controller.signal);
+    return () => controller.abort();
   }, [domain]);
 
   useEffect(() => {
-    loadUnpaidPayments(1);
+    if (!domain) return;
+    const controller = new AbortController();
+    loadUnpaidPayments(1, controller.signal);
+    return () => controller.abort();
   }, [domain, selectedDepartment, selectedSession, selectedSemester, selectedClass, selectedFeeType]);
 
   const handleSearch = (e: any) => {

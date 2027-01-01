@@ -125,6 +125,45 @@
 
 ---
 
+## 3D. Learner Panel Deep Audit, Security, Redis & Speed Pass (8 APIs · 6 UI Pages + Shell)
+
+> **Verified end-to-end against live PostgreSQL schema:** Zero bad tables, zero cross-tenant gaps (every route verifies `session.website_id === website.id`), `authenticateLearner` enforces rate limiting & account lockout.
+
+### Bugs & Optimizations Fixed
+| File | Issue Found | Fix Applied |
+| --- | --- | --- |
+| [learner/me/route.ts](file:///d:/im/sii/src/app/api/[domain]/learner/me/route.ts) | `GET` uncached; `PUT` uploaded Cloudinary photo **before** checking `current_password` (could orphan assets) and did not invalidate `actor_learner` or `invalidateDocumentsCache(website.id)` | Cached `GET` (`120s`), moved password verification **before** photo upload on `PUT`, added `actor_learner` + `invalidateDocumentsCache` invalidations |
+| [learner/courses/route.ts](file:///d:/im/sii/src/app/api/[domain]/learner/courses/route.ts) | Re-queried published course media (`contents`, `playlists`, `videos`, `files`, `topics`, `periods`) on every learner open; `POST` progress update did not invalidate `actor_learner` cache | Cached shared course media bundle (`90s`, post-enrollment check) while keeping `progress`, `live_classes`, `payments`, and `transactions` **live**; invalidated `actor_learner` on `POST` |
+| [LearnerShell.tsx](file:///d:/im/sii/src/component/website/bars/learner/LearnerShell.tsx) | Un-deduped `learner/me` fetch on mount without `AbortController` | Added module-level in-flight dedupe (`sharedLearnerMeInFlight`) + abort guard on `setLearner` |
+| [learner/page.tsx](file:///d:/im/sii/src/app/[domain]/(learner)/learner/page.tsx), [card/page.tsx](file:///d:/im/sii/src/app/[domain]/(learner)/learner/card/page.tsx), [profile/page.tsx](file:///d:/im/sii/src/app/[domain]/(learner)/learner/profile/page.tsx) | Lacked `AbortController` cleanup | Added `AbortController` + `AbortError` handling (other 3 pages — `course-chat`, `courses/[id]`, `payments` — are thin wrappers delegating to shared components) |
+
+---
+
+## 3E. Officer Panel Deep Audit, Security, Redis & Speed Pass (50 APIs · 44 UI Pages)
+
+> **Verified end-to-end against live PostgreSQL schema:** Zero bad tables, zero cross-tenant gaps (every route uses domain-specific RBAC helpers such as `verifyEducationFeeAccess`, `verifyHostelAdminAccess`, `verifyAdminOrOfficerAccess`, `verifyAdminPaymentAccess`, or `getOfficerSession` with explicit `website_id` checks), zero `console.log` statements, and zero `dangerouslySetInnerHTML` sinks.
+
+### Bugs, N+1 Queries & Optimizations Fixed
+| File | Issue Found | Fix Applied |
+| --- | --- | --- |
+| [officer/dashboard/route.ts](file:///d:/im/sii/src/app/api/[domain]/officer/dashboard/route.ts) | Executed 4 permission-gated calendar queries directly against PostgreSQL on every dashboard load | Cached calendar payload under `api:officer_dashboard:${website.id}:${permMask}:calendar` (`60s` TTL) |
+| [officer/fees/education/meta/route.ts](file:///d:/im/sii/src/app/api/[domain]/officer/fees/education/meta/route.ts) | Re-queried 6 reference tables + `academicConfig` on every fee page mount | Cached metadata bundle under `api:officer_edu_fee_meta:${website.id}:default` (`180s` TTL) |
+| [officer/fees/education/payments/route.ts](file:///d:/im/sii/src/app/api/[domain]/officer/fees/education/payments/route.ts) | Ran `syncAutoEducationFees(website.id)` against PostgreSQL on every list fetch | Throttled auto-sync via Aiven Redis (`website:${website.id}:fees:auto_sync`, `120s` TTL) while keeping payment invoice rows **100% live** |
+| [officer/hostels/rooms/route.ts](file:///d:/im/sii/src/app/api/[domain]/officer/hostels/rooms/route.ts) | N+1 `for` loop inserting hostel seats one row at a time | Replaced with single bulk `INSERT ... SELECT generate_series(1, $5)` query |
+| [officer/page.tsx](file:///d:/im/sii/src/app/[domain]/(officer)/officer/page.tsx) | Fired redundant `officer/me` alongside `officer/dashboard` (which already returns `permissions` + `calendarEvents`) | Removed duplicate `officer/me` call (`2 → 1` mount call) and added `AbortController` |
+| [officer/library/books/page.tsx](file:///d:/im/sii/src/app/[domain]/(officer)/officer/library/books/page.tsx) | Eagerly fetched `writers` & `publishers` dropdowns on page mount before opening modal | Lazy-loaded `writers` & `publishers` when `bookModalOpen` opens + added `AbortController` |
+| [officer/fees-education-configure/page.tsx](file:///d:/im/sii/src/app/[domain]/(officer)/officer/fees-education-configure/page.tsx) | Bare `onClick={loadData}` incompatible with `loadData(signal?: AbortSignal)` | Wrapped as `onClick={() => loadData()}` (and wrapped `onClick={() => ...}` across all edited Officer pages) |
+
+### Aiven Redis Coverage (`api/[domain]/officer/**` — **34** Redis-wired · **12** sensitive uncached · **4** uncached/dynamic)
+- **Redis-cached/throttled/invalidated (34):** `admissions/fees`, `clubs`, `clubs/members`, `configure/payments`, `configure/payments/currencies`, `courses`, `dashboard`, `events`, `events/applicants`, `exams/fees`, `exams/meta`, `fees/education` (`invalidateAutoEducationFeeSync`), `fees/education/meta`, `fees/education/payments` (`120s` auto-sync throttle; invoice rows live), `finance/counter`, `hostels`, `hostels/allocations`, `hostels/applications`, `hostels/fees`, `hostels/reports`, `hostels/rooms`, `hostels/seats`, `id-card`, `library/books`, `library/categories`, `library/publishers`, `library/search-targets`, `library/shelves`, `library/stats`, `library/student-circulation`, `library/teacher-circulation`, `library/writers`, `me`, `notices`.
+- **Strictly uncached sensitive routes (12):** `configure/payments/assign`, `configure/payments/test`, `exams/payments`, `finance/withdraws`, `login`, `logout`, `pay/check`, `pay/create`, `pay/verify`, `recovery`, `transactions`, `verify`.
+- **Uncached dynamic/financial reads (4):** `fee-accounting`, `fees/education/make-due`, `fees/others`, `finance/funds`.
+
+### Officer UI `AbortController` Coverage (**42 / 42** active pages)
+All 42 data-fetching Officer UI pages now pass `signal` to `fetch()` with `AbortError` suppression and clean `onClick={() => ...}` wrappers (the remaining 2 pages — `events/page.tsx` and `notices/page.tsx` — are thin wrappers).
+
+---
+
 ## 4. Complete API Route Inventory (`src/app/api/[domain]/**` — 415 routes)
 
 > Legend: `Redis: Yes` = uses Aiven Redis caching/invalidation · `No-Cache (Sensitive)` = payment/auth/OTP/chat/download/ledger excluded by design · `No` = read/utility route without direct Redis call.
@@ -406,20 +445,20 @@
 | [x] | `home/visions/route.ts` | `GET` | Yes |
 | [x] | `home/website-settings/route.ts` | `GET,PUT` | Yes |
 
-### `api/[domain]/learner/` (8 routes · 1 Redis-wired)
+### `api/[domain]/learner/` (8 routes · 3 Redis-backed, 4 sensitive uncached, 1 dynamic)
 
 | Checked | Route | Methods | Redis |
 | :---: | --- | :---: | :---: |
-| [x] | `learner/card/route.ts` | `GET` | No |
+| [x] | `learner/card/route.ts` | `GET` | Yes (`60s`, `fetchDocumentsCache`) |
 | [x] | `learner/courses/chat/route.ts` | `GET,POST,PUT,DELETE` | No-Cache (Sensitive) |
-| [x] | `learner/courses/extensions/route.ts` | `GET,POST` | No |
-| [x] | `learner/courses/route.ts` | `GET,POST` | No |
+| [x] | `learner/courses/extensions/route.ts` | `GET,POST` | No (enrollment-gated dynamic) |
+| [x] | `learner/courses/route.ts` | `GET,POST` | Yes (course media `90s`; progress/payments live) |
 | [x] | `learner/login/route.ts` | `POST` | No-Cache (Sensitive) |
 | [x] | `learner/logout/route.ts` | `POST` | No-Cache (Sensitive) |
-| [x] | `learner/me/route.ts` | `GET,PUT` | Yes |
+| [x] | `learner/me/route.ts` | `GET,PUT` | Yes (`120s` + invalidation) |
 | [x] | `learner/recovery/route.ts` | `POST` | No-Cache (Sensitive) |
 
-### `api/[domain]/officer/` (50 routes · 25 Redis-wired)
+### `api/[domain]/officer/` (50 routes · 34 Redis-wired, 12 sensitive uncached, 4 uncached)
 
 | Checked | Route | Methods | Redis |
 | :---: | --- | :---: | :---: |
@@ -431,17 +470,17 @@
 | [x] | `officer/configure/payments/route.ts` | `GET,POST` | Yes |
 | [x] | `officer/configure/payments/test/route.ts` | `POST` | No-Cache (Sensitive) |
 | [x] | `officer/courses/route.ts` | `GET,POST,PUT,DELETE` | Yes |
-| [x] | `officer/dashboard/route.ts` | `GET` | No |
+| [x] | `officer/dashboard/route.ts` | `GET` | Yes (calendar 60s) |
 | [x] | `officer/events/applicants/route.ts` | `GET,PUT,DELETE` | Yes |
 | [x] | `officer/events/route.ts` | `GET,POST,PUT,DELETE` | Yes |
 | [x] | `officer/exams/fees/route.ts` | `GET,POST,PUT,DELETE` | Yes |
-| [x] | `officer/exams/meta/route.ts` | `GET` | No |
+| [x] | `officer/exams/meta/route.ts` | `GET` | Yes |
 | [x] | `officer/exams/payments/route.ts` | `GET,POST,PUT,DELETE` | No-Cache (Sensitive) |
 | [x] | `officer/fee-accounting/route.ts` | `GET,POST,DELETE` | No |
 | [x] | `officer/fees/education/make-due/route.ts` | `GET,POST` | No |
-| [x] | `officer/fees/education/meta/route.ts` | `GET` | No |
-| [x] | `officer/fees/education/payments/route.ts` | `GET,POST,PATCH,DELETE` | No-Cache (Sensitive) |
-| [x] | `officer/fees/education/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `officer/fees/education/meta/route.ts` | `GET` | Yes (180s) |
+| [x] | `officer/fees/education/payments/route.ts` | `GET,POST,PATCH,DELETE` | Yes (sync throttle; rows live) |
+| [x] | `officer/fees/education/route.ts` | `GET,POST,PUT,DELETE` | Yes (invalidates sync) |
 | [x] | `officer/fees/others/route.ts` | `GET,POST,PUT,DELETE` | No |
 | [x] | `officer/finance/counter/route.ts` | `GET,POST` | Yes |
 | [x] | `officer/finance/funds/route.ts` | `GET` | No |
@@ -449,24 +488,24 @@
 | [x] | `officer/hostels/allocations/route.ts` | `GET,POST,PUT` | Yes |
 | [x] | `officer/hostels/applications/route.ts` | `GET,PUT` | Yes |
 | [x] | `officer/hostels/fees/route.ts` | `GET,POST` | Yes |
-| [x] | `officer/hostels/reports/route.ts` | `GET` | No |
+| [x] | `officer/hostels/reports/route.ts` | `GET` | Yes |
 | [x] | `officer/hostels/rooms/route.ts` | `GET,POST,PUT,DELETE` | Yes |
 | [x] | `officer/hostels/route.ts` | `GET,POST,PUT,DELETE` | Yes |
 | [x] | `officer/hostels/seats/route.ts` | `GET,POST,PUT,DELETE` | Yes |
-| [x] | `officer/id-card/route.ts` | `GET` | No |
+| [x] | `officer/id-card/route.ts` | `GET` | Yes |
 | [x] | `officer/library/books/route.ts` | `GET,POST,PUT,DELETE` | Yes |
 | [x] | `officer/library/categories/route.ts` | `GET,POST,PUT,DELETE` | Yes |
 | [x] | `officer/library/publishers/route.ts` | `GET,POST,PUT,DELETE` | Yes |
-| [x] | `officer/library/search-targets/route.ts` | `GET` | No |
+| [x] | `officer/library/search-targets/route.ts` | `GET` | Yes |
 | [x] | `officer/library/shelves/route.ts` | `GET,POST,PUT,DELETE` | Yes |
-| [x] | `officer/library/stats/route.ts` | `GET` | No |
+| [x] | `officer/library/stats/route.ts` | `GET` | Yes |
 | [x] | `officer/library/student-circulation/route.ts` | `GET,POST,DELETE` | Yes |
 | [x] | `officer/library/teacher-circulation/route.ts` | `GET,POST,DELETE` | Yes |
 | [x] | `officer/library/writers/route.ts` | `GET,POST,PUT,DELETE` | Yes |
 | [x] | `officer/login/route.ts` | `POST` | No-Cache (Sensitive) |
 | [x] | `officer/logout/route.ts` | `POST` | No-Cache (Sensitive) |
 | [x] | `officer/me/route.ts` | `GET,PUT` | Yes |
-| [x] | `officer/notices/route.ts` | `GET` | No |
+| [x] | `officer/notices/route.ts` | `GET` | Yes |
 | [x] | `officer/pay/check/route.ts` | `GET,POST` | No-Cache (Sensitive) |
 | [x] | `officer/pay/create/route.ts` | `POST` | No-Cache (Sensitive) |
 | [x] | `officer/pay/verify/route.ts` | `GET,POST` | No-Cache (Sensitive) |

@@ -39,9 +39,11 @@ function FeesExamContent() {
         status: 'active'
     });
     useEffect(() => {
+        if (!domain) return;
+        const controller = new AbortController();
         async function loadMeta() {
             try {
-                const res = await fetch(`/api/${domain}/officer/exams/meta`);
+                const res = await fetch(`/api/${domain}/officer/exams/meta`, { signal: controller.signal });
                 if (res.ok) {
                     const data = await res.json();
                     setMeta({
@@ -56,12 +58,14 @@ function FeesExamContent() {
                 }
             }
             catch (err: any) {
+                if (err?.name === 'AbortError') return;
                 console.error('Failed to load metadata:', err);
             }
         }
         loadMeta();
+        return () => controller.abort();
     }, [domain]);
-    const fetchFees = useCallback(async (page: any = 1) => {
+    const fetchFees = useCallback(async (page: any = 1, signal?: AbortSignal) => {
         setLoading(true);
         try {
             const qParams = new URLSearchParams({
@@ -74,7 +78,7 @@ function FeesExamContent() {
                 qParams.append('exam_id', selectedExam as any);
             if (selectedStatus !== 'all')
                 qParams.append('status', selectedStatus as any);
-            const res = await fetch(`/api/${domain}/officer/exams/fees?${qParams.toString()}`);
+            const res = await fetch(`/api/${domain}/officer/exams/fees?${qParams.toString()}`, { signal });
             if (res.ok) {
                 const data = await res.json();
                 setFees(data.fees || []);
@@ -84,17 +88,22 @@ function FeesExamContent() {
             }
         }
         catch (err: any) {
+            if (err?.name === 'AbortError') return;
             console.error('Error fetching exam fees:', err);
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     }, [domain, searchTerm, selectedExam, selectedStatus]);
     useEffect(() => {
+        const controller = new AbortController();
         const timer = setTimeout(() => {
-            fetchFees(1);
+            fetchFees(1, controller.signal);
         }, 250);
-        return () => clearTimeout(timer);
+        return () => {
+            clearTimeout(timer);
+            controller.abort();
+        };
     }, [fetchFees]);
     const handleOpenCreate = () => {
         setEditingFee(null);

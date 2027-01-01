@@ -32,12 +32,13 @@ export default function OfficerLibraryShelvesPage() {
     const [rosterBooks, setRosterBooks] = useState<any>([]);
     const [rosterLoading, setRosterLoading] = useState<any>(false);
     const [deleteTarget, setDeleteTarget] = useState<any>(null);
-    const loadShelves = useCallback(async () => {
+    const loadShelves = useCallback(async (signal?: AbortSignal) => {
         setLoading(true);
         try {
             const url = getApiEndpoint(`officer/library/shelves?search=${encodeURIComponent(searchTerm)}&status=${statusFilter}`);
-            const res = await fetch(url);
+            const res = await fetch(url, signal ? { signal } : undefined);
             const data = await res.json();
+            if (signal?.aborted) return;
             if (data.success) {
                 setShelves(data.shelves || []);
                 if (data.metrics)
@@ -47,15 +48,17 @@ export default function OfficerLibraryShelvesPage() {
                 setFeedback({ type: 'error', message: data.error || 'Failed to load shelves.' });
             }
         }
-        catch {
-            setFeedback({ type: 'error', message: 'Network error while fetching library shelves.' });
+        catch (err: any) {
+            if (err?.name !== 'AbortError') setFeedback({ type: 'error', message: 'Network error while fetching library shelves.' });
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     }, [searchTerm, statusFilter, getApiEndpoint]);
     useEffect(() => {
-        loadShelves();
+        const controller = new AbortController();
+        loadShelves(controller.signal);
+        return () => controller.abort();
     }, [loadShelves]);
     useEffect(() => {
         setCurrentPage(1);
@@ -267,7 +270,7 @@ export default function OfficerLibraryShelvesPage() {
               <option value="inactive">{t("Inactive Only")}</option>
             </select>
 
-            <button onClick={loadShelves} className="px-2.5 py-1.5 rounded text-xs font-medium border border-border text-fg-muted hover:bg-bg-subtle hover:bg-surface-hover cursor-pointer">
+            <button onClick={() => loadShelves()} className="px-2.5 py-1.5 rounded text-xs font-medium border border-border text-fg-muted hover:bg-bg-subtle hover:bg-surface-hover cursor-pointer">
               {t("Refresh")}</button>
           </div>
         </div>

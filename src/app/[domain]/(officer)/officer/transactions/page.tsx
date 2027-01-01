@@ -45,7 +45,7 @@ export default function TenantTransactionsAndAccountsPage() {
     isDefault: true,
   });
 
-  const fetchTransactionsData = useCallback(async () => {
+  const fetchTransactionsData = useCallback(async (signal?: AbortSignal) => {
     if (!domain) return;
     setLoading(true);
     try {
@@ -55,18 +55,21 @@ export default function TenantTransactionsAndAccountsPage() {
         status: statusFilter,
         search: searchQuery,
       });
-      const res = await fetch(`/api/${domain}/officer/transactions?${qs.toString()}`);
+      const res = await fetch(`/api/${domain}/officer/transactions?${qs.toString()}`, { signal });
       const json = await res.json();
       if (res.ok) setData(json);
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       console.error("Failed to load transactions:", err);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [domain, purposeFilter, gatewayFilter, statusFilter, searchQuery]);
 
   useEffect(() => {
-    fetchTransactionsData();
+    const controller = new AbortController();
+    fetchTransactionsData(controller.signal);
+    return () => controller.abort();
   }, [fetchTransactionsData]);
 
   const handleCurrencyChange = async (newCurrency: string) => {

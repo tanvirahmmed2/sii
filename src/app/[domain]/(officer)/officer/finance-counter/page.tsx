@@ -24,14 +24,15 @@ export default function OfficerFinanceCounterPage() {
   const [websiteCurrency, setWebsiteCurrency] = useState('BDT');
   const [lastReceipt, setLastReceipt] = useState<any>(null);
 
-  const loadCounter = useCallback(async (qParam = search, catParam = categoryFilter) => {
+  const loadCounter = useCallback(async (qParam = search, catParam = categoryFilter, signal?: AbortSignal) => {
     try {
       setLoading(true);
       const qs = new URLSearchParams();
       if (qParam.trim()) qs.set('q', qParam.trim());
       if (catParam !== 'all') qs.set('category', catParam);
-      const res = await fetch(getApiEndpoint(`officer/finance/counter?${qs.toString()}`));
+      const res = await fetch(getApiEndpoint(`officer/finance/counter?${qs.toString()}`), signal ? { signal } : undefined);
       const data = await res.json();
+      if (signal?.aborted) return;
       if (!res.ok) throw new Error(data.error || 'Failed to load counter desk');
       setActor(data.actor || null);
       setDues(data.dues || []);
@@ -45,14 +46,16 @@ export default function OfficerFinanceCounterPage() {
         setGatewayAccountId((prev) => prev || String(defCounter.id));
       }
     } catch (err: any) {
-      toast.error(err.message);
+      if (err?.name !== 'AbortError') toast.error(err.message);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getApiEndpoint, search, categoryFilter]);
 
   useEffect(() => {
-    loadCounter('', 'all');
+    const controller = new AbortController();
+    loadCounter('', 'all', controller.signal);
+    return () => controller.abort();
   }, [getApiEndpoint]);
 
   const handleSearch = (e: React.FormEvent) => {

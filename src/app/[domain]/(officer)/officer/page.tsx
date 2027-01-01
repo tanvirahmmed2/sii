@@ -58,27 +58,24 @@ export default function OfficerDashboardPage() {
   const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
+    const controller = new AbortController();
     async function load() {
       try {
-        const [meRes, dashRes] = await Promise.all([
-          fetch(getApiEndpoint('officer/me')),
-          fetch(getApiEndpoint('officer/dashboard')).catch(() => null),
-        ]);
-        if (meRes.ok) {
-          const data = await meRes.json();
-          setPermissions(data.permissions || data.payload?.permissions || {});
-        }
-        if (dashRes && dashRes.ok) {
+        const dashRes = await fetch(getApiEndpoint('officer/dashboard'), { signal: controller.signal });
+        if (controller.signal.aborted) return;
+        if (dashRes.ok) {
           const dData = await dashRes.json();
+          if (dData.permissions) setPermissions(dData.permissions);
           setCalendarEvents(dData.calendarEvents || []);
         }
-      } catch (err) {
-        console.warn('Error loading officer home:', err);
+      } catch (err: any) {
+        if (err?.name !== 'AbortError') console.warn('Error loading officer home:', err);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
     load();
+    return () => controller.abort();
   }, [getApiEndpoint]);
 
   const allowedSlugs = Object.keys(permissions).filter((k) => permissions[k]?.can_view);

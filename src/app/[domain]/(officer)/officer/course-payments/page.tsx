@@ -22,23 +22,26 @@ export default function OfficerCoursePaymentsPage() {
   const [busyPaymentId, setBusyPaymentId] = useState<number | null>(null);
   const [busyEnrollmentId, setBusyEnrollmentId] = useState<number | null>(null);
 
-  const loadData = async () => {
+  const loadData = async (signal?: AbortSignal) => {
     try {
       setLoading(true);
-      const res = await fetch(getApiEndpoint('officer/courses'));
+      const res = await fetch(getApiEndpoint('officer/courses'), signal ? { signal } : undefined);
       const data = await res.json();
+      if (signal?.aborted) return;
       if (!res.ok) throw new Error(data.error || 'Failed to load course payments');
       setCourses(data.courses || []);
       setEnrollments(data.enrollments || []);
     } catch (err: any) {
-      toast.error(err.message);
+      if (err?.name !== 'AbortError') toast.error(err.message);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadData();
+    const controller = new AbortController();
+    loadData(controller.signal);
+    return () => controller.abort();
   }, [getApiEndpoint]);
 
   const filtered = useMemo(() => {

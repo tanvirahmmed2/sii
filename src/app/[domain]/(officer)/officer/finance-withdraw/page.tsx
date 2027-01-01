@@ -24,23 +24,26 @@ export default function OfficerFinanceWithdrawPage() {
     receipt_notes: '',
   });
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (signal?: AbortSignal) => {
     try {
       setLoading(true);
-      const res = await fetch(getApiEndpoint('officer/finance/withdraws'));
+      const res = await fetch(getApiEndpoint('officer/finance/withdraws'), signal ? { signal } : undefined);
       const data = await res.json();
+      if (signal?.aborted) return;
       if (!res.ok) throw new Error(data.error || 'Failed to load balances');
       setAccounts(data.accounts || []);
       setBalancesByCurrency(data.balancesByCurrency || {});
     } catch (err: any) {
-      toast.error(err.message);
+      if (err?.name !== 'AbortError') toast.error(err.message);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getApiEndpoint]);
 
   useEffect(() => {
-    loadData();
+    const controller = new AbortController();
+    loadData(controller.signal);
+    return () => controller.abort();
   }, [loadData]);
 
   const selectedAccount = accounts.find((a) => String(a.id) === String(form.gateway_account_id));

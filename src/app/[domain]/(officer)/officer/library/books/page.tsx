@@ -12,6 +12,7 @@ export default function OfficerLibraryBooksPage() {
     const [writers, setWriters] = useState<any>([]);
     const [publishers, setPublishers] = useState<any>([]);
     const [shelves, setShelves] = useState<any>([]);
+    const [modalLookupsLoaded, setModalLookupsLoaded] = useState(false);
     const [loading, setLoading] = useState<any>(true);
     const [searchTerm, setSearchTerm] = useState<any>('');
     const [selectedCategory, setSelectedCategory] = useState<any>('');
@@ -29,33 +30,45 @@ export default function OfficerLibraryBooksPage() {
     const [stockForm, setStockForm] = useState<any>({ total_copies: 1, available_copies: 1, is_available: true });
     const [deleteTarget, setDeleteTarget] = useState<any>(null);
     const [submitting, setSubmitting] = useState<any>(false);
-    const loadLookups = useCallback(async () => {
+    const loadLookups = useCallback(async (signal?: AbortSignal) => {
         try {
-            const [catRes, wriRes, pubRes, shelfRes] = await Promise.all([
-                fetch(getApiEndpoint('officer/library/categories?status=active')).then((r: any) => r.json()),
-                fetch(getApiEndpoint('officer/library/writers?status=active')).then((r: any) => r.json()),
-                fetch(getApiEndpoint('officer/library/publishers?status=active')).then((r: any) => r.json()),
-                fetch(getApiEndpoint('officer/library/shelves?status=active')).then((r: any) => r.json()),
+            const opt: RequestInit | undefined = signal ? { signal } : undefined;
+            const [catRes, shelfRes] = await Promise.all([
+                fetch(getApiEndpoint('officer/library/categories?status=active'), opt).then((r: any) => r.json()),
+                fetch(getApiEndpoint('officer/library/shelves?status=active'), opt).then((r: any) => r.json()),
             ]);
+            if (signal?.aborted) return;
             if (catRes.success)
                 setCategories(catRes.categories || []);
-            if (wriRes.success)
-                setWriters(wriRes.writers || []);
-            if (pubRes.success)
-                setPublishers(pubRes.publishers || []);
             if (shelfRes.success)
                 setShelves(shelfRes.shelves || []);
         }
         catch (err: any) {
-            console.error('Error fetching lookups:', err);
+            if (err?.name !== 'AbortError') console.error('Error fetching lookups:', err);
         }
     }, [getApiEndpoint]);
-    const loadBooks = useCallback(async () => {
+    const loadModalLookups = useCallback(async () => {
+        if (modalLookupsLoaded) return;
+        try {
+            const [wriRes, pubRes] = await Promise.all([
+                fetch(getApiEndpoint('officer/library/writers?status=active')).then((r: any) => r.json()),
+                fetch(getApiEndpoint('officer/library/publishers?status=active')).then((r: any) => r.json()),
+            ]);
+            if (wriRes.success) setWriters(wriRes.writers || []);
+            if (pubRes.success) setPublishers(pubRes.publishers || []);
+            setModalLookupsLoaded(true);
+        }
+        catch (err: any) {
+            console.error('Error fetching modal lookups:', err);
+        }
+    }, [getApiEndpoint, modalLookupsLoaded]);
+    const loadBooks = useCallback(async (signal?: AbortSignal) => {
         setLoading(true);
         try {
             const url = getApiEndpoint(`officer/library/books?search=${encodeURIComponent(searchTerm)}&category_id=${selectedCategory}&shelf_id=${selectedShelf}&availability=${selectedAvailability}&limit=500`);
-            const res = await fetch(url);
+            const res = await fetch(url, signal ? { signal } : undefined);
             const data = await res.json();
+            if (signal?.aborted) return;
             if (data.success) {
                 setBooks(data.books || []);
                 if (data.metrics)
@@ -65,19 +78,26 @@ export default function OfficerLibraryBooksPage() {
                 setFeedback({ type: 'error', message: data.error || 'Failed to load books.' });
             }
         }
-        catch {
-            setFeedback({ type: 'error', message: 'Network error while fetching books.' });
+        catch (err: any) {
+            if (err?.name !== 'AbortError') setFeedback({ type: 'error', message: 'Network error while fetching books.' });
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     }, [searchTerm, selectedCategory, selectedShelf, selectedAvailability, getApiEndpoint]);
     useEffect(() => {
-        loadLookups();
+        const controller = new AbortController();
+        loadLookups(controller.signal);
+        return () => controller.abort();
     }, [loadLookups]);
     useEffect(() => {
-        loadBooks();
+        const controller = new AbortController();
+        loadBooks(controller.signal);
+        return () => controller.abort();
     }, [loadBooks]);
+    useEffect(() => {
+        if (bookModalOpen) loadModalLookups();
+    }, [bookModalOpen, loadModalLookups]);
     useEffect(() => {
         setCurrentPage(1);
     }, [searchTerm, selectedCategory, selectedShelf, selectedAvailability, pageSize]);
@@ -340,7 +360,7 @@ export default function OfficerLibraryBooksPage() {
               <option value="out_of_stock">{t("Out of Stock")}</option>
             </select>
 
-            <button onClick={loadBooks} className="px-2.5 py-1.5 rounded text-xs font-medium border border-border text-fg-muted hover:bg-bg-subtle hover:bg-surface-hover cursor-pointer">
+            <button onClick={() => loadBooks()} className="px-2.5 py-1.5 rounded text-xs font-medium border border-border text-fg-muted hover:bg-bg-subtle hover:bg-surface-hover cursor-pointer">
               {t("Refresh")}</button>
           </div>
         </div>

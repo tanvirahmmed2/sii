@@ -21,10 +21,12 @@ export default function LearnerProfilePage() {
   const [showPasswords, setShowPasswords] = useState(false);
 
   useEffect(() => {
+    const controller = new AbortController();
     const load = async () => {
       try {
-        const res = await learnerFetch(getApiEndpoint, 'learner/me');
+        const res = await learnerFetch(getApiEndpoint, 'learner/me', { signal: controller.signal });
         const data = await res.json();
+        if (controller.signal.aborted) return;
         if (!res.ok) throw new Error(data.error || 'Failed to load profile');
         if (data.learner) {
           setLearner(data.learner);
@@ -32,12 +34,14 @@ export default function LearnerProfilePage() {
           setPhone(data.learner.phone || '');
         }
       } catch (err: any) {
+        if (err?.name === 'AbortError') return;
         toast.error(err.message || 'Unable to load learner profile.');
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
     load();
+    return () => controller.abort();
   }, [getApiEndpoint]);
 
   const handleSave = async (e: React.FormEvent) => {

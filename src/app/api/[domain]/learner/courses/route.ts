@@ -5,6 +5,7 @@ import { getLearnerSession } from '@/lib/middleware/learners';
 import { getStudentSession } from '@/lib/middleware/students';
 import { buildSecureVideoForViewer } from '@/lib/courses/contentManager';
 import { listCourseTopicsWithMentorsAndPeriods } from '@/lib/courses/topicsAndPeriods';
+import { fetchApiRedisCache, invalidateApiRedisNamespace } from '@/lib/redis/apiCache';
 
 async function resolveEnrolledViewer(request: any, context: any) {
   const website = await resolveWebsiteFromRequest(request, context);
@@ -115,32 +116,49 @@ export async function GET(request: any, context: any) {
         });
       }
 
-      const [contentsRes, playlistsRes, videosRes, filesRes, progressRes, liveClassesRes, topicsBundle] = await Promise.all([
-        queryDb(
-          `SELECT * FROM website_course_contents
-           WHERE website_id = $1 AND course_id = $2 AND is_published = TRUE
-           ORDER BY order_no ASC, id ASC`,
-          [website.id, cid]
-        ),
-        queryDb(
-          `SELECT * FROM website_course_playlists
-           WHERE website_id = $1 AND course_id = $2 AND is_published = TRUE
-           ORDER BY order_no ASC, id ASC`,
-          [website.id, cid]
-        ),
-        queryDb(
-          `SELECT v.*, p.title AS playlist_title
-           FROM website_course_videos v
-           LEFT JOIN website_course_playlists p ON p.id = v.playlist_id
-           WHERE v.website_id = $1 AND v.course_id = $2
-           ORDER BY COALESCE(p.order_no, 999999) ASC, v.order_no ASC, v.id ASC`,
-          [website.id, cid]
-        ),
-        queryDb(
-          `SELECT * FROM website_course_files
-           WHERE website_id = $1 AND course_id = $2
-           ORDER BY order_no ASC, id ASC`,
-          [website.id, cid]
+      const [mediaBundle, progressRes, liveClassesRes] = await Promise.all([
+        fetchApiRedisCache(
+          `api:learner_course_media:${website.id}:${cid}:default`,
+          async () => {
+            const [contentsRes, playlistsRes, videosRes, filesRes, topicsBundle] = await Promise.all([
+              queryDb(
+                `SELECT * FROM website_course_contents
+                 WHERE website_id = $1 AND course_id = $2 AND is_published = TRUE
+                 ORDER BY order_no ASC, id ASC`,
+                [website.id, cid]
+              ),
+              queryDb(
+                `SELECT * FROM website_course_playlists
+                 WHERE website_id = $1 AND course_id = $2 AND is_published = TRUE
+                 ORDER BY order_no ASC, id ASC`,
+                [website.id, cid]
+              ),
+              queryDb(
+                `SELECT v.*, p.title AS playlist_title
+                 FROM website_course_videos v
+                 LEFT JOIN website_course_playlists p ON p.id = v.playlist_id
+                 WHERE v.website_id = $1 AND v.course_id = $2
+                 ORDER BY COALESCE(p.order_no, 999999) ASC, v.order_no ASC, v.id ASC`,
+                [website.id, cid]
+              ),
+              queryDb(
+                `SELECT * FROM website_course_files
+                 WHERE website_id = $1 AND course_id = $2
+                 ORDER BY order_no ASC, id ASC`,
+                [website.id, cid]
+              ),
+              listCourseTopicsWithMentorsAndPeriods(website.id, cid, { includeHostUrls: false, onlyPublishedTopics: true }),
+            ]);
+            return {
+              contents: contentsRes.rows,
+              playlists: playlistsRes.rows,
+              videos: videosRes.rows.map((v: any) => buildSecureVideoForViewer(v, true)),
+              files: filesRes.rows,
+              topics: topicsBundle.topics || [],
+              periods: topicsBundle.periods || [],
+            };
+          },
+          90
         ),
         queryDb(
           `SELECT content_id, is_completed, completed_at
@@ -158,11 +176,9 @@ export async function GET(request: any, context: any) {
            ORDER BY CASE WHEN lc.status = 'live' THEN 0 ELSE 1 END, lc.start_time ASC`,
           [website.id, cid]
         ),
-        listCourseTopicsWithMentorsAndPeriods(website.id, cid, { includeHostUrls: false, onlyPublishedTopics: true }),
       ]);
 
-      const secureVideos = videosRes.rows.map((v: any) => buildSecureVideoForViewer(v, true));
-      const periodLiveClasses = (topicsBundle.periods || []).map((p: any) => ({
+      const periodLiveClasses = (mediaBundle.periods || []).map((p: any) => ({
         id: `period-${p.id}`,
         course_id: p.course_id,
         topic_id: p.topic_id,
@@ -180,14 +196,14 @@ export async function GET(request: any, context: any) {
         success: true,
         locked: false,
         enrollment,
-        contents: contentsRes.rows,
-        playlists: playlistsRes.rows,
-        videos: secureVideos,
-        files: filesRes.rows,
+        contents: mediaBundle.contents,
+        playlists: mediaBundle.playlists,
+        videos: mediaBundle.videos,
+        files: mediaBundle.files,
         progress: progressRes.rows,
         live_classes: [...(liveClassesRes.rows || []), ...periodLiveClasses],
-        topics: topicsBundle.topics || [],
-        periods: topicsBundle.periods || [],
+        topics: mediaBundle.topics,
+        periods: mediaBundle.periods,
       });
     }
 
@@ -363,6 +379,7 @@ export async function POST(request: any, context: any) {
     );
 
     await client.query('COMMIT');
+    await invalidateApiRedisNamespace('actor_learner', `${website.id}:${enrollment.learner_id}`);
     return NextResponse.json({
       success: true,
       progress_percent: progressPercent,

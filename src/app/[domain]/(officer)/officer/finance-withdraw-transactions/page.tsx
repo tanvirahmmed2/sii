@@ -18,26 +18,29 @@ export default function OfficerFinanceWithdrawTransactionsPage() {
   const [search, setSearch] = useState('');
   const [refDraft, setRefDraft] = useState<Record<number, string>>({});
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (signal?: AbortSignal) => {
     try {
       setLoading(true);
       const qs = new URLSearchParams();
       if (statusFilter !== 'all') qs.set('status', statusFilter);
       if (search.trim()) qs.set('search', search.trim());
-      const res = await fetch(getApiEndpoint(`officer/finance/withdraws?${qs.toString()}`));
+      const res = await fetch(getApiEndpoint(`officer/finance/withdraws?${qs.toString()}`), { signal });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to load withdraw transactions');
       setWithdraws(data.withdraws || []);
       setLedger(data.ledger || []);
     } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       toast.error(err.message);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getApiEndpoint, statusFilter, search]);
 
   useEffect(() => {
-    loadData();
+    const controller = new AbortController();
+    loadData(controller.signal);
+    return () => controller.abort();
   }, [loadData]);
 
   const handleAction = async (id: number, action: 'approve' | 'mark_processed' | 'reject') => {

@@ -123,13 +123,13 @@ export default function OfficerFeesEducationMakePage() {
     }));
   };
 
-  const loadInitial = async () => {
+  const loadInitial = async (signal?: AbortSignal) => {
     if (!domain) return;
     setLoadingMeta(true);
     try {
       const [metaRes, rulesRes] = await Promise.all([
-        fetch(`/api/${domain}/officer/fees/education/meta`),
-        fetch(`/api/${domain}/officer/fees/education?status=active`),
+        fetch(`/api/${domain}/officer/fees/education/meta`, { signal }),
+        fetch(`/api/${domain}/officer/fees/education?status=active`, { signal }),
       ]);
       if (metaRes.ok) {
         const json = await metaRes.json();
@@ -155,20 +155,25 @@ export default function OfficerFeesEducationMakePage() {
           }
         }
       }
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       console.error('Error loading batch fee data:', err);
       showFeedback('error', 'Network error loading education fee rules.');
     } finally {
-      setLoadingMeta(false);
+      if (!signal?.aborted) setLoadingMeta(false);
     }
   };
 
   useEffect(() => {
-    loadInitial();
+    if (!domain) return;
+    const controller = new AbortController();
+    loadInitial(controller.signal);
+    return () => controller.abort();
   }, [domain]);
 
   useEffect(() => {
     if (!domain || loadingMeta) return;
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       setPreviewLoading(true);
       try {
@@ -181,20 +186,24 @@ export default function OfficerFeesEducationMakePage() {
         if (formData.education_fee_id) qParams.set('education_fee_id', formData.education_fee_id);
         if (formData.month_name) qParams.set('month_name', formData.month_name);
 
-        const res = await fetch(`/api/${domain}/officer/fees/education/make-due?${qParams.toString()}`);
+        const res = await fetch(`/api/${domain}/officer/fees/education/make-due?${qParams.toString()}`, { signal: controller.signal });
         if (res.ok) {
           const json = await res.json();
           if (json.success) {
             setPreviewData(json);
           }
         }
-      } catch (err) {
+      } catch (err: any) {
+        if (err?.name === 'AbortError') return;
         console.error('Error previewing students:', err);
       } finally {
-        setPreviewLoading(false);
+        if (!controller.signal.aborted) setPreviewLoading(false);
       }
     }, 250);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [
     domain,
     loadingMeta,

@@ -20,10 +20,11 @@ export default function OfficerIDCardPage() {
     const cardFrontRef = useRef<any>(null);
     const cardBackRef = useRef<any>(null);
     useEffect(() => {
+        const controller = new AbortController();
         const fetchOfficerIDCard = async () => {
             try {
-                const res = await fetch(getApiEndpoint('officer/id-card'));
-                if (res.ok) {
+                const res = await fetch(getApiEndpoint('officer/id-card'), { signal: controller.signal });
+                if (res.ok && !controller.signal.aborted) {
                     const data = await res.json();
                     if (data.success) {
                         setOfficer(data.officer || null);
@@ -34,13 +35,14 @@ export default function OfficerIDCardPage() {
                 }
             }
             catch (error: any) {
-                console.error('Error fetching officer ID card:', error);
+                if (error?.name !== 'AbortError') console.error('Error fetching officer ID card:', error);
             }
             finally {
-                setLoading(false);
+                if (!controller.signal.aborted) setLoading(false);
             }
         };
         fetchOfficerIDCard();
+        return () => controller.abort();
     }, [getApiEndpoint]);
     if (loading) {
         return <TenantLoader fullScreen={false}/>;

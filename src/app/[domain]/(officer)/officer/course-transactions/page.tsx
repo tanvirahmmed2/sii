@@ -19,23 +19,26 @@ export default function OfficerCourseTransactionsPage() {
   const [gatewayFilter, setGatewayFilter] = useState('');
   const [search, setSearch] = useState('');
 
-  const loadTransactions = useCallback(async () => {
+  const loadTransactions = useCallback(async (signal?: AbortSignal) => {
     try {
       setLoading(true);
-      const res = await fetch(getApiEndpoint('officer/courses'));
+      const res = await fetch(getApiEndpoint('officer/courses'), signal ? { signal } : undefined);
       const data = await res.json();
+      if (signal?.aborted) return;
       if (!res.ok) throw new Error(data.error || 'Failed to load transactions');
       setCourses(data.courses || []);
       setTransactions(data.transactions || []);
     } catch (err: any) {
-      toast.error(err.message);
+      if (err?.name !== 'AbortError') toast.error(err.message);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getApiEndpoint]);
 
   useEffect(() => {
-    loadTransactions();
+    const controller = new AbortController();
+    loadTransactions(controller.signal);
+    return () => controller.abort();
   }, [loadTransactions]);
 
   const gateways = useMemo(() => {
@@ -82,7 +85,7 @@ export default function OfficerCourseTransactionsPage() {
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={loadTransactions}
+            onClick={() => loadTransactions()}
             disabled={loading}
             className="px-3.5 py-2 rounded-lg border border-border bg-surface text-xs font-semibold text-fg-muted text-fg cursor-pointer disabled:opacity-50"
           >

@@ -100,13 +100,13 @@ export async function POST(request: any, context: any) {
     );
     const room = ins.rows[0];
     if (auto_generate_seats) {
-      for (let i = 1; i <= parsedCap; i++) {
-        await client.query(
-          `INSERT INTO website_hostel_seats (website_id, hostel_id, room_id, seat_number, status, is_active)
-           VALUES ($1, $2, $3, $4, 'vacant', TRUE) ON CONFLICT (room_id, seat_number) DO NOTHING`,
-          [website.id, hostel_id, room.id, `${cleanRoomNo}-S${i}`]
-        );
-      }
+      await client.query(
+        `INSERT INTO website_hostel_seats (website_id, hostel_id, room_id, seat_number, status, is_active)
+         SELECT $1, $2, $3, $4 || '-S' || gs::text, 'vacant', TRUE
+         FROM generate_series(1, $5) AS gs
+         ON CONFLICT (room_id, seat_number) DO NOTHING`,
+        [website.id, hostel_id, room.id, cleanRoomNo, parsedCap]
+      );
     }
     await client.query('COMMIT');
     await invalidateHostelsCache(website.id);

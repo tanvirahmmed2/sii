@@ -32,7 +32,7 @@ export default function PaymentExamPaidPage() {
         transaction_id: '',
         notes: ''
     });
-    const fetchPayments = useCallback(async (page: any = 1) => {
+    const fetchPayments = useCallback(async (page: any = 1, signal?: AbortSignal) => {
         if (!domain) return;
         setLoading(true);
         try {
@@ -43,7 +43,7 @@ export default function PaymentExamPaidPage() {
             });
             if (searchTerm)
                 qParams.append('search', searchTerm as any);
-            const res = await fetch(`/api/${domain}/officer/exams/payments?${qParams.toString()}`);
+            const res = await fetch(`/api/${domain}/officer/exams/payments?${qParams.toString()}`, { signal });
             if (res.ok) {
                 const data = await res.json();
                 setPayments(data.payments || []);
@@ -53,17 +53,22 @@ export default function PaymentExamPaidPage() {
             }
         }
         catch (err: any) {
+            if (err?.name === 'AbortError') return;
             console.error('Error fetching paid records:', err);
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     }, [domain, searchTerm]);
     useEffect(() => {
+        const controller = new AbortController();
         const timer = setTimeout(() => {
-            fetchPayments(1);
+            fetchPayments(1, controller.signal);
         }, 250);
-        return () => clearTimeout(timer);
+        return () => {
+            clearTimeout(timer);
+            controller.abort();
+        };
     }, [fetchPayments]);
     const handleOpenEdit = (pay: any) => {
         setEditingPayment(pay);

@@ -14,11 +14,12 @@ export default function OfficerSettingsPage() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    const controller = new AbortController();
     const loadSettings = async () => {
       if (!getApiEndpoint) return;
       try {
-        const res = await fetch(getApiEndpoint('officer/me'));
-        if (res.ok) {
+        const res = await fetch(getApiEndpoint('officer/me'), { signal: controller.signal });
+        if (res.ok && !controller.signal.aborted) {
           const data = await res.json();
           const off = data.officer || data.payload?.officer;
           if (off) {
@@ -26,13 +27,14 @@ export default function OfficerSettingsPage() {
           }
         }
         const savedAlert = typeof window !== 'undefined' ? window.localStorage.getItem('officer_email_alerts') : null;
-        if (savedAlert !== null) setEmailAlerts(savedAlert === 'true');
+        if (savedAlert !== null && !controller.signal.aborted) setEmailAlerts(savedAlert === 'true');
       } catch {
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
     loadSettings();
+    return () => controller.abort();
   }, [getApiEndpoint]);
 
   const handleSave = async (e: React.FormEvent) => {

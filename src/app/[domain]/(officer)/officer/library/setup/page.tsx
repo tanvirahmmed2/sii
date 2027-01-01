@@ -35,11 +35,12 @@ export default function OfficerLibrarySetupPage() {
             default: return 'categories';
         }
     }, [activeTab]);
-    const loadData = useCallback(async () => {
+    const loadData = useCallback(async (signal?: AbortSignal) => {
         setLoading(true);
         try {
-            const res = await fetch(`${apiEndpoint}?search=${encodeURIComponent(searchTerm)}`);
+            const res = await fetch(`${apiEndpoint}?search=${encodeURIComponent(searchTerm)}`, signal ? { signal } : undefined);
             const result = await res.json();
+            if (signal?.aborted) return;
             if (result.success) {
                 setData(result[dataKey] || []);
             }
@@ -47,15 +48,17 @@ export default function OfficerLibrarySetupPage() {
                 setFeedback({ type: 'error', message: result.error || 'Failed to load records.' });
             }
         }
-        catch {
-            setFeedback({ type: 'error', message: 'Network error while fetching records.' });
+        catch (err: any) {
+            if (err?.name !== 'AbortError') setFeedback({ type: 'error', message: 'Network error while fetching records.' });
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     }, [apiEndpoint, dataKey, searchTerm]);
     useEffect(() => {
-        loadData();
+        const controller = new AbortController();
+        loadData(controller.signal);
+        return () => controller.abort();
     }, [loadData]);
     useEffect(() => {
         setCurrentPage(1);
@@ -203,7 +206,7 @@ export default function OfficerLibrarySetupPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <button onClick={loadData} className="px-2.5 py-1.5 rounded text-xs font-medium border border-border text-fg-muted hover:bg-bg-subtle hover:bg-surface-hover cursor-pointer">
+            <button onClick={() => loadData()} className="px-2.5 py-1.5 rounded text-xs font-medium border border-border text-fg-muted hover:bg-bg-subtle hover:bg-surface-hover cursor-pointer">
               {t("Refresh")}</button>
           </div>
         </div>

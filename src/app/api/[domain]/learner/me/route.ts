@@ -7,7 +7,8 @@ import {
   hashLearnerPassword,
   revokeAllLearnerSessions,
 } from 'src/lib/middleware/learners';
-import { invalidatePanelSessionsByTag } from 'src/lib/redis/redisClient';
+import { invalidatePanelSessionsByTag, invalidateDocumentsCache } from 'src/lib/redis/redisClient';
+import { fetchApiRedisCache, invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 import {
   uploadProfilePhoto300x300,
   cleanupReplacedCloudinaryAsset,
@@ -26,20 +27,27 @@ export async function GET(request: any, context: any) {
       return NextResponse.json({ success: false, error: 'Unauthorized: Learner login required.' }, { status: 401 });
     }
 
-    const enrRes = await queryDb(
-      `SELECT e.id, e.course_id, e.enrollment_code, e.status, e.payment_status, e.progress_percent, e.enrolled_at,
-              c.title AS course_title, c.slug AS course_slug, c.thumbnail_url, c.level, c.duration_label
-       FROM website_course_enrollments e
-       JOIN website_courses c ON c.id = e.course_id
-       WHERE e.website_id = $1 AND e.learner_id = $2
-       ORDER BY e.created_at DESC`,
-      [website.id, session.id]
+    const enrRows = await fetchApiRedisCache(
+      `api:actor_learner:${website.id}:${session.id}:profile`,
+      async () => {
+        const enrRes = await queryDb(
+          `SELECT e.id, e.course_id, e.enrollment_code, e.status, e.payment_status, e.progress_percent, e.enrolled_at,
+                  c.title AS course_title, c.slug AS course_slug, c.thumbnail_url, c.level, c.duration_label
+           FROM website_course_enrollments e
+           JOIN website_courses c ON c.id = e.course_id
+           WHERE e.website_id = $1 AND e.learner_id = $2
+           ORDER BY e.created_at DESC`,
+          [website.id, session.id]
+        );
+        return enrRes.rows;
+      },
+      120
     );
 
     return NextResponse.json({
       success: true,
       learner: session,
-      enrollments: enrRes.rows,
+      enrollments: enrRows,
     });
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message || 'Failed to load profile.' }, { status: 500 });
@@ -59,27 +67,6 @@ export async function PUT(request: any, context: any) {
 
     const body = await request.json().catch(() => ({}));
     const { name, phone, current_password, new_password, photo_url, image } = body;
-
-    let uploadedPhotoUrl: string | null = null;
-    let uploadedPhotoId: string | null = null;
-    let previousPhotoId: string | null = null;
-    const rawPhoto = typeof photo_url === 'string' && photo_url.startsWith('data:image/')
-      ? photo_url
-      : (typeof image === 'string' && image.startsWith('data:image/') ? image : null);
-
-    if (rawPhoto) {
-      const prevRes = await queryDb(
-        `SELECT photo_id FROM website_course_learners WHERE id = $1 AND website_id = $2 LIMIT 1`,
-        [session.id, website.id]
-      );
-      previousPhotoId = prevRes.rows[0]?.photo_id || null;
-      const up = await uploadProfilePhoto300x300(
-        rawPhoto,
-        CLOUDINARY_FOLDERS.website(website.id).images.learners
-      );
-      uploadedPhotoUrl = up.secure_url || up.url || null;
-      uploadedPhotoId = up.publicId || up.id || null;
-    }
 
     if (new_password) {
       if (String(new_password).length < 6) {
@@ -107,6 +94,27 @@ export async function PUT(request: any, context: any) {
       await revokeAllLearnerSessions(website.id, session.id);
     }
 
+    let uploadedPhotoUrl: string | null = null;
+    let uploadedPhotoId: string | null = null;
+    let previousPhotoId: string | null = null;
+    const rawPhoto = typeof photo_url === 'string' && photo_url.startsWith('data:image/')
+      ? photo_url
+      : (typeof image === 'string' && image.startsWith('data:image/') ? image : null);
+
+    if (rawPhoto) {
+      const prevRes = await queryDb(
+        `SELECT photo_id FROM website_course_learners WHERE id = $1 AND website_id = $2 LIMIT 1`,
+        [session.id, website.id]
+      );
+      previousPhotoId = prevRes.rows[0]?.photo_id || null;
+      const up = await uploadProfilePhoto300x300(
+        rawPhoto,
+        CLOUDINARY_FOLDERS.website(website.id).images.learners
+      );
+      uploadedPhotoUrl = up.secure_url || up.url || null;
+      uploadedPhotoId = up.publicId || up.id || null;
+    }
+
     const upd = await queryDb(
       `UPDATE website_course_learners
        SET name = COALESCE($1, name),
@@ -131,7 +139,11 @@ export async function PUT(request: any, context: any) {
       await cleanupReplacedCloudinaryAsset(previousPhotoId, uploadedPhotoId);
     }
 
-    await invalidatePanelSessionsByTag('learner', `learner:${session.id}`);
+    await Promise.all([
+      invalidatePanelSessionsByTag('learner', `learner:${session.id}`),
+      invalidateApiRedisNamespace('actor_learner', `${website.id}:${session.id}`),
+      invalidateDocumentsCache(website.id),
+    ]);
 
     return NextResponse.json({
       success: true,

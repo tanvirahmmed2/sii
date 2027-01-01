@@ -17,24 +17,27 @@ export default function OfficerPaymentHostelsUnpaidPage() {
   const [collectAmount, setCollectAmount] = useState('');
   const [collecting, setCollecting] = useState(false);
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
-      const res = await fetch(getApiEndpoint('officer/hostels/fees?status=unpaid'), { credentials: 'include' });
+      const res = await fetch(getApiEndpoint('officer/hostels/fees?status=unpaid'), { credentials: 'include', ...(signal ? { signal } : {}) });
       const data = await res.json();
+      if (signal?.aborted) return;
       if (!res.ok || !data.success) throw new Error(data.error || 'Failed to load unpaid hostel invoices.');
       const p = data.payload || data;
       setPayments(p.payments || []);
       setCurrency(data.currency || p.currency || 'BDT');
     } catch (err: any) {
-      toast.error(err.message);
+      if (err?.name !== 'AbortError') toast.error(err.message);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getApiEndpoint]);
 
   useEffect(() => {
-    loadData();
+    const controller = new AbortController();
+    loadData(controller.signal);
+    return () => controller.abort();
   }, [loadData]);
 
   const handleCollect = async (e: React.FormEvent) => {
@@ -67,7 +70,7 @@ export default function OfficerPaymentHostelsUnpaidPage() {
           <h1 className="text-lg font-semibold text-fg tracking-tight">{t('Unpaid Hostel Invoices')}</h1>
           <p className="text-xs text-fg-muted">{t('Pending hostel seat admission and recurring invoices.')}</p>
         </div>
-        <button type="button" onClick={loadData} className="magic-btn-secondary text-xs py-1.5 px-3 inline-flex items-center gap-1.5 cursor-pointer">
+        <button type="button" onClick={() => loadData()} className="magic-btn-secondary text-xs py-1.5 px-3 inline-flex items-center gap-1.5 cursor-pointer">
           <FiRefreshCw className="w-3.5 h-3.5" /> {t('Refresh')}
         </button>
       </div>

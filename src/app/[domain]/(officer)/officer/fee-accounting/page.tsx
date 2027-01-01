@@ -15,25 +15,28 @@ export default function OfficerFeeAccountingPage() {
   const [walletSummary, setWalletSummary] = useState<any>({ total_wallets: 0, total_wallet_balance: 0 });
   const [headForm, setHeadForm] = useState({ name: '', code: '', category: 'academic', is_taxable: false });
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (signal?: AbortSignal) => {
     try {
       setLoading(true);
-      const res = await fetch(getApiEndpoint('officer/fee-accounting'));
+      const res = await fetch(getApiEndpoint('officer/fee-accounting'), signal ? { signal } : undefined);
       const data = await res.json();
+      if (signal?.aborted) return;
       if (!res.ok) throw new Error(data.error || 'Failed to load fee accounting data');
       setFeeHeads(data.fee_heads || []);
       setStructures(data.fee_structures || []);
       setRefunds(data.refund_requests || []);
       setWalletSummary(data.wallet_summary || { total_wallets: 0, total_wallet_balance: 0 });
     } catch (err: any) {
-      toast.error(err.message);
+      if (err?.name !== 'AbortError') toast.error(err.message);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getApiEndpoint]);
 
   useEffect(() => {
-    loadData();
+    const controller = new AbortController();
+    loadData(controller.signal);
+    return () => controller.abort();
   }, [loadData]);
 
   const handleCreateHead = async (e: React.FormEvent) => {

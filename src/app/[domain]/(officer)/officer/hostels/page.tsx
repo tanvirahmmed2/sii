@@ -27,17 +27,20 @@ export default function OfficerHostelsPage() {
   const [unallocTarget, setUnallocTarget] = useState<any>(null);
   const [unallocReason, setUnallocReason] = useState('');
 
-  const loadAll = useCallback(async () => {
+  const loadAll = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
+      const opts: RequestInit = signal ? { credentials: 'include', signal } : { credentials: 'include' };
       const [hRes, rRes, sRes, aRes, appRes] = await Promise.all([
-        fetch(getApiEndpoint('officer/hostels'), { credentials: 'include' }),
-        fetch(getApiEndpoint('officer/hostels/rooms'), { credentials: 'include' }),
-        fetch(getApiEndpoint('officer/hostels/seats'), { credentials: 'include' }),
-        fetch(getApiEndpoint('officer/hostels/allocations?status=active'), { credentials: 'include' }),
-        fetch(getApiEndpoint('officer/hostels/applications'), { credentials: 'include' }),
+        fetch(getApiEndpoint('officer/hostels'), opts),
+        fetch(getApiEndpoint('officer/hostels/rooms'), opts),
+        fetch(getApiEndpoint('officer/hostels/seats'), opts),
+        fetch(getApiEndpoint('officer/hostels/allocations?status=active'), opts),
+        fetch(getApiEndpoint('officer/hostels/applications'), opts),
       ]);
+      if (signal?.aborted) return;
       const [hJ, rJ, sJ, aJ, appJ] = await Promise.all([hRes.json(), rRes.json(), sRes.json(), aRes.json(), appRes.json()]);
+      if (signal?.aborted) return;
       if (!hRes.ok || !hJ.success) throw new Error(hJ.error || 'Access denied or failed to load hostels.');
       const hp = hJ.payload || hJ;
       setHostels(hp.hostels || []);
@@ -51,14 +54,16 @@ export default function OfficerHostelsPage() {
       }
       if (appJ.success) setApplications((appJ.payload || appJ).applications || []);
     } catch (err: any) {
-      toast.error(err.message || 'Failed to load officer hostels desk.');
+      if (err?.name !== 'AbortError') toast.error(err.message || 'Failed to load officer hostels desk.');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getApiEndpoint]);
 
   useEffect(() => {
-    loadAll();
+    const controller = new AbortController();
+    loadAll(controller.signal);
+    return () => controller.abort();
   }, [loadAll]);
 
   const handleAllocate = async (e: React.FormEvent) => {
@@ -155,7 +160,7 @@ export default function OfficerHostelsPage() {
           </h1>
           <p className="text-xs text-fg-muted">{t('Inspect vacant, pending, and allocated seats and manage hostel allocations.')}</p>
         </div>
-        <button type="button" onClick={loadAll} className="magic-btn-secondary text-xs py-1.5 px-3 inline-flex items-center gap-1.5 cursor-pointer self-start">
+        <button type="button" onClick={() => loadAll()} className="magic-btn-secondary text-xs py-1.5 px-3 inline-flex items-center gap-1.5 cursor-pointer self-start">
           <FiRefreshCw className="w-3.5 h-3.5" /> {t('Refresh')}
         </button>
       </div>

@@ -24,11 +24,12 @@ export default function OfficerFeesCoursesPage() {
     audience: 'all',
   });
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (signal?: AbortSignal) => {
     try {
       setLoading(true);
-      const res = await fetch(getApiEndpoint('officer/courses'));
+      const res = await fetch(getApiEndpoint('officer/courses'), signal ? { signal } : undefined);
       const data = await res.json();
+      if (signal?.aborted) return;
       if (!res.ok) throw new Error(data.error || 'Failed to load course pricing');
       const list = data.courses || [];
       setCourses(list);
@@ -47,14 +48,16 @@ export default function OfficerFeesCoursesPage() {
       }
       setEditing(map);
     } catch (err: any) {
-      toast.error(err.message);
+      if (err?.name !== 'AbortError') toast.error(err.message);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getApiEndpoint]);
 
   useEffect(() => {
-    loadData();
+    const controller = new AbortController();
+    loadData(controller.signal);
+    return () => controller.abort();
   }, [loadData]);
 
   const handleSaveCoursePrice = async (course: any) => {

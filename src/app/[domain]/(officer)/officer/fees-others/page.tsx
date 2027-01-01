@@ -34,11 +34,12 @@ export default function OfficerFeesOthersPage() {
     payer_phone: '',
   });
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (signal?: AbortSignal) => {
     try {
       setLoading(true);
-      const res = await fetch(getApiEndpoint('officer/fees/others'));
+      const res = await fetch(getApiEndpoint('officer/fees/others'), signal ? { signal } : undefined);
       const data = await res.json();
+      if (signal?.aborted) return;
       if (!res.ok) throw new Error(data.error || 'Failed to load other fees');
       setClasses(data.classes || []);
       setSessions(data.sessions || []);
@@ -47,14 +48,16 @@ export default function OfficerFeesOthersPage() {
         setFeeForm((prev) => ({ ...prev, currency: data.websiteCurrency }));
       }
     } catch (err: any) {
-      toast.error(err.message);
+      if (err?.name !== 'AbortError') toast.error(err.message);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getApiEndpoint]);
 
   useEffect(() => {
-    loadData();
+    const controller = new AbortController();
+    loadData(controller.signal);
+    return () => controller.abort();
   }, [loadData]);
 
   const handleSaveFee = async (e: React.FormEvent) => {

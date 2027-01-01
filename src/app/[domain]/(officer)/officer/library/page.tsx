@@ -17,16 +17,18 @@ export default function OfficerLibraryPage() {
     const [searchTerm, setSearchTerm] = useState<any>('');
     const [currentPage, setCurrentPage] = useState<any>(1);
     const [pageSize, setPageSize] = useState<any>(10);
-    const loadInitialData = useCallback(async () => {
+    const loadInitialData = useCallback(async (signal?: AbortSignal) => {
         setLoading(true);
         try {
+            const opt: RequestInit | undefined = signal ? { signal } : undefined;
             const [statsRes, booksRes, shelvesRes, studentRes, teacherRes] = await Promise.all([
-                fetch(getApiEndpoint('officer/library/stats')).then((r: any) => r.json()),
-                fetch(getApiEndpoint('officer/library/books?limit=100')).then((r: any) => r.json()),
-                fetch(getApiEndpoint('officer/library/shelves?limit=100')).then((r: any) => r.json()),
-                fetch(getApiEndpoint('officer/library/student-circulation?limit=100')).then((r: any) => r.json()),
-                fetch(getApiEndpoint('officer/library/teacher-circulation?limit=100')).then((r: any) => r.json()),
+                fetch(getApiEndpoint('officer/library/stats'), opt).then((r: any) => r.json()),
+                fetch(getApiEndpoint('officer/library/books?limit=100'), opt).then((r: any) => r.json()),
+                fetch(getApiEndpoint('officer/library/shelves?limit=100'), opt).then((r: any) => r.json()),
+                fetch(getApiEndpoint('officer/library/student-circulation?limit=100'), opt).then((r: any) => r.json()),
+                fetch(getApiEndpoint('officer/library/teacher-circulation?limit=100'), opt).then((r: any) => r.json()),
             ]);
+            if (signal?.aborted) return;
             if (statsRes.success)
                 setStats(statsRes.stats);
             if (booksRes.success)
@@ -38,15 +40,17 @@ export default function OfficerLibraryPage() {
             if (teacherRes.success)
                 setTeacherCirc(teacherRes.issues || []);
         }
-        catch {
-            setFeedback({ type: 'error', message: 'Network error while loading officer library statistics.' });
+        catch (err: any) {
+            if (err?.name !== 'AbortError') setFeedback({ type: 'error', message: 'Network error while loading officer library statistics.' });
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     }, [getApiEndpoint]);
     useEffect(() => {
-        loadInitialData();
+        const controller = new AbortController();
+        loadInitialData(controller.signal);
+        return () => controller.abort();
     }, [loadInitialData]);
     useEffect(() => {
         setCurrentPage(1);
@@ -97,7 +101,7 @@ export default function OfficerLibraryPage() {
           <p className="text-xs text-fg-subtle mt-0.5">
             {t("Operational center for catalog titles, inventory copies, rack allocations, and student/faculty borrowing desks.")}</p>
         </div>
-        <button onClick={loadInitialData} disabled={loading} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-fg-muted text-fg bg-surface bg-surface-hover border border-border rounded hover:bg-bg-subtle hover:bg-surface-muted transition-colors self-start sm:self-auto cursor-pointer">
+        <button onClick={() => loadInitialData()} disabled={loading} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-fg-muted text-fg bg-surface bg-surface-hover border border-border rounded hover:bg-bg-subtle hover:bg-surface-muted transition-colors self-start sm:self-auto cursor-pointer">
           <svg className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
           </svg>

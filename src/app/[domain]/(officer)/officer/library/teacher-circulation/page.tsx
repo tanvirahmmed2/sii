@@ -34,12 +34,13 @@ export default function OfficerTeacherCirculationPage() {
     const [conditionNote, setConditionNote] = useState<any>('Good condition, verified intact.');
     const [deleteTarget, setDeleteTarget] = useState<any>(null);
     const [submitting, setSubmitting] = useState<any>(false);
-    const loadIssues = useCallback(async () => {
+    const loadIssues = useCallback(async (signal?: AbortSignal) => {
         setLoading(true);
         try {
             const url = getApiEndpoint(`officer/library/teacher-circulation?search=${encodeURIComponent(searchTerm)}&status=${statusFilter}`);
-            const res = await fetch(url);
+            const res = await fetch(url, signal ? { signal } : undefined);
             const data = await res.json();
+            if (signal?.aborted) return;
             if (data.success) {
                 setIssues(data.issues || []);
                 if (data.metrics)
@@ -49,15 +50,17 @@ export default function OfficerTeacherCirculationPage() {
                 setFeedback({ type: 'error', message: data.error || 'Failed to load faculty circulation records.' });
             }
         }
-        catch {
-            setFeedback({ type: 'error', message: 'Network error while loading faculty circulation.' });
+        catch (err: any) {
+            if (err?.name !== 'AbortError') setFeedback({ type: 'error', message: 'Network error while loading faculty circulation.' });
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     }, [searchTerm, statusFilter, getApiEndpoint]);
     useEffect(() => {
-        loadIssues();
+        const controller = new AbortController();
+        loadIssues(controller.signal);
+        return () => controller.abort();
     }, [loadIssues]);
     useEffect(() => {
         setCurrentPage(1);
@@ -294,7 +297,7 @@ export default function OfficerTeacherCirculationPage() {
               <option value="returned">{__t("Returned Only")}</option>
             </select>
 
-            <button onClick={loadIssues} className="px-2.5 py-1.5 rounded text-xs font-medium border border-border text-fg-muted hover:bg-bg-subtle hover:bg-surface-hover cursor-pointer">
+            <button onClick={() => loadIssues()} className="px-2.5 py-1.5 rounded text-xs font-medium border border-border text-fg-muted hover:bg-bg-subtle hover:bg-surface-hover cursor-pointer">
               {__t("Refresh")}</button>
           </div>
         </div>

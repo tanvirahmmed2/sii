@@ -24,14 +24,15 @@ export default function OfficerFeesHostelsPage() {
   const [collectTarget, setCollectTarget] = useState<any>(null);
   const [collectAmount, setCollectAmount] = useState('');
 
-  const loadData = useCallback(async (syncAuto = false) => {
+  const loadData = useCallback(async (syncAuto = false, signal?: AbortSignal) => {
     setLoading(true);
     try {
       const qs = new URLSearchParams();
       if (statusFilter !== 'all') qs.set('status', statusFilter);
       if (syncAuto) qs.set('sync_auto', '1');
-      const res = await fetch(getApiEndpoint(`officer/hostels/fees?${qs.toString()}`), { credentials: 'include' });
+      const res = await fetch(getApiEndpoint(`officer/hostels/fees?${qs.toString()}`), { credentials: 'include', ...(signal ? { signal } : {}) });
       const data = await res.json();
+      if (signal?.aborted) return;
       if (!res.ok || !data.success) throw new Error(data.error || 'Failed to load officer hostel fees.');
       const p = data.payload || data;
       setCurrency(data.currency || p.currency || 'BDT');
@@ -41,14 +42,16 @@ export default function OfficerFeesHostelsPage() {
       setRecurringFees(p.recurringFees || []);
       if (p.triggerConfig) setTriggerConfig(p.triggerConfig);
     } catch (err: any) {
-      toast.error(err.message);
+      if (err?.name !== 'AbortError') toast.error(err.message);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getApiEndpoint, statusFilter]);
 
   useEffect(() => {
-    loadData(false);
+    const controller = new AbortController();
+    loadData(false, controller.signal);
+    return () => controller.abort();
   }, [loadData]);
 
   const handleGenerate = async (hostelFeeId?: number) => {

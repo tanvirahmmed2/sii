@@ -25,10 +25,11 @@ export default function LearnerCardPage() {
   const cardBackRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    const controller = new AbortController();
     const loadCard = async () => {
       try {
-        const res = await learnerFetch(getApiEndpoint, 'learner/card');
-        if (res.ok) {
+        const res = await learnerFetch(getApiEndpoint, 'learner/card', { signal: controller.signal });
+        if (res.ok && !controller.signal.aborted) {
           const data = await res.json();
           if (data.success) {
             setLearner(data.learner || null);
@@ -38,13 +39,14 @@ export default function LearnerCardPage() {
             setIsProvided(Boolean(data.isProvided));
           }
         }
-      } catch (err) {
-        console.error('Error fetching learner card:', err);
+      } catch (err: any) {
+        if (err?.name !== 'AbortError') console.error('Error fetching learner card:', err);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
     loadCard();
+    return () => controller.abort();
   }, [getApiEndpoint]);
 
   if (loading) {

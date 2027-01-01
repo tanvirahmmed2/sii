@@ -16,11 +16,11 @@ export default function OfficerProfilePage() {
     const [newPassword, setNewPassword] = useState<any>('');
     const [confirmPassword, setConfirmPassword] = useState<any>('');
     const [savingPassword, setSavingPassword] = useState<any>(false);
-    const fetchProfile = async () => {
+    const fetchProfile = async (signal?: AbortSignal) => {
         try {
             setLoading(true);
-            const res = await fetch(getApiEndpoint('officer/me'));
-            if (res.ok) {
+            const res = await fetch(getApiEndpoint('officer/me'), signal ? { signal } : undefined);
+            if (res.ok && !signal?.aborted) {
                 const data = await res.json();
                 const o = data.officer || data.payload?.officer;
                 setOfficer(o);
@@ -32,14 +32,16 @@ export default function OfficerProfilePage() {
             }
         }
         catch (err: any) {
-            console.error('Error loading officer profile:', err);
+            if (err?.name !== 'AbortError') console.error('Error loading officer profile:', err);
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
     useEffect(() => {
-        fetchProfile();
+        const controller = new AbortController();
+        fetchProfile(controller.signal);
+        return () => controller.abort();
     }, [getApiEndpoint]);
     const handleProfileSubmit = async (e: any) => {
         e.preventDefault();
