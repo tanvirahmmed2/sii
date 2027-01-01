@@ -16,25 +16,28 @@ export default function HostelsReportVacancyPage() {
   const [hostelBreakdown, setHostelBreakdown] = useState<any[]>([]);
   const [hostelId, setHostelId] = useState('');
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
       const qs = hostelId ? `?hostel_id=${encodeURIComponent(hostelId)}` : '';
-      const res = await fetch(getApiEndpoint(`admin-panel/hostels/reports${qs}`), { credentials: 'include' });
+      const res = await fetch(getApiEndpoint(`admin-panel/hostels/reports${qs}`), { credentials: 'include', signal });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Failed to load vacancy report.');
       const p = data.payload || data;
       setRooms(p.rooms || []);
       setHostelBreakdown(p.hostelBreakdown || []);
     } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       toast.error(err.message);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getApiEndpoint, hostelId]);
 
   useEffect(() => {
-    loadData();
+    const controller = new AbortController();
+    loadData(controller.signal);
+    return () => controller.abort();
   }, [loadData]);
 
   return (
@@ -51,7 +54,7 @@ export default function HostelsReportVacancyPage() {
             <option value="">{t('All Hostels')}</option>
             {hostelBreakdown.map((h) => (<option key={h.id} value={h.id}>{h.name}</option>))}
           </select>
-          <button type="button" onClick={loadData} className="magic-btn-secondary text-xs py-1.5 px-3 inline-flex items-center gap-1.5 cursor-pointer">
+          <button type="button" onClick={() => loadData()} className="magic-btn-secondary text-xs py-1.5 px-3 inline-flex items-center gap-1.5 cursor-pointer">
             <FiRefreshCw className="w-3.5 h-3.5" /> {t('Refresh')}
           </button>
         </div>

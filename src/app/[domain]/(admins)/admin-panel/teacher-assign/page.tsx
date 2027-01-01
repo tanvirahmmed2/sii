@@ -72,13 +72,13 @@ function TeacherAssignContent() {
         }
     }, []);
 
-    const loadData = useCallback(async (silent = false) => {
+    const loadData = useCallback(async (silent = false, signal?: AbortSignal) => {
         if (!domain) return;
         try {
             if (!silent) setLoading(true);
             const [teachersRes, assignRes] = await Promise.all([
-                fetch(`/api/${domain}/admin-panel/teacher?limit=100`),
-                fetch(`/api/${domain}/admin-panel/teacher/assign`),
+                fetch(`/api/${domain}/admin-panel/teacher?limit=100`, { signal }),
+                fetch(`/api/${domain}/admin-panel/teacher/assign`, { signal }),
             ]);
             const [teachersData, assignData] = await Promise.all([
                 teachersRes.json(),
@@ -103,16 +103,21 @@ function TeacherAssignContent() {
                 setEnabledDimensions(assignData.enabledDimensions || []);
                 if (assignData.permissions) setPermissions(assignData.permissions);
             }
-        } catch {
+        } catch (err: any) {
+            if (err?.name === 'AbortError') return;
             showToast('Failed to load teacher academic assignments.', true);
         } finally {
-            setHasFetched(true);
-            setLoading(false);
+            if (!signal?.aborted) {
+                setHasFetched(true);
+                setLoading(false);
+            }
         }
     }, [domain, initialAcademicSubjectId, showToast]);
 
     useEffect(() => {
-        loadData();
+        const controller = new AbortController();
+        loadData(false, controller.signal);
+        return () => controller.abort();
     }, [loadData]);
 
     const labels = academicConfig?.labels || {

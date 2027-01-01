@@ -42,14 +42,14 @@ export default function ClubModeratorPage() {
             setTimeout(() => setToastMessage(null), 4000);
         }
     };
-    const loadData = async (targetClubId: any) => {
+    const loadData = async (targetClubId: any, signal?: AbortSignal) => {
         setLoading(true);
         try {
             let url = `/api/${domain}/admin-panel/clubs/moderator`;
             if (targetClubId) {
                 url += `?club_id=${targetClubId}`;
             }
-            const res = await fetch(url);
+            const res = await fetch(url, { signal });
             const data = await res.json();
             if (data.success) {
                 setClubs(data.clubs || []);
@@ -72,15 +72,19 @@ export default function ClubModeratorPage() {
             }
         }
         catch (err: any) {
+            if (err?.name === 'AbortError') return;
             console.error('Error loading moderator workstation:', err);
             showToast('Network error while loading moderator data.', true);
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
     useEffect(() => {
-        loadData(selectedClubId || initialClubId);
+        if (!domain) return;
+        const controller = new AbortController();
+        loadData(selectedClubId || initialClubId, controller.signal);
+        return () => controller.abort();
     }, [domain]);
     const handleClubSelect = (clubId: any) => {
         setSelectedClubId(clubId);

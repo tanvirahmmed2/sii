@@ -59,14 +59,14 @@ export default function FeesHostelsPage() {
   const [collectAmount, setCollectAmount] = useState('');
   const [collectMethod, setCollectMethod] = useState('cash');
 
-  const loadData = useCallback(async (syncAuto = false) => {
+  const loadData = useCallback(async (syncAuto = false, signal?: AbortSignal) => {
     setLoading(true);
     try {
       const qs = new URLSearchParams();
       if (hostelFilter) qs.set('hostel_id', hostelFilter);
       if (statusFilter !== 'all') qs.set('status', statusFilter);
       if (syncAuto) qs.set('sync_auto', '1');
-      const res = await fetch(getApiEndpoint(`admin-panel/hostels/fees?${qs.toString()}`), { credentials: 'include' });
+      const res = await fetch(getApiEndpoint(`admin-panel/hostels/fees?${qs.toString()}`), { credentials: 'include', signal });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Failed to load hostel fees.');
       const p = data.payload || data;
@@ -78,14 +78,17 @@ export default function FeesHostelsPage() {
       setMetrics(p.metrics || {});
       if (p.triggerConfig) setTriggerConfig(p.triggerConfig);
     } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       toast.error(err.message);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getApiEndpoint, hostelFilter, statusFilter]);
 
   useEffect(() => {
-    loadData(false);
+    const controller = new AbortController();
+    loadData(false, controller.signal);
+    return () => controller.abort();
   }, [loadData]);
 
   const handleToggleTriggerMode = async () => {

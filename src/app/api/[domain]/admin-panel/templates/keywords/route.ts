@@ -3,6 +3,7 @@ import { queryDb } from 'src/lib/database/db';
 import { verifyAdminModuleAccess } from 'src/lib/middleware/admin';
 import { DATA_CATEGORIES, getDefaultMergeTagsForTask, TemplateMergeTag } from 'src/lib/templates/mergeTags';
 import { resolveTaskConfig, ALL_TASKS } from 'src/lib/templates/templateTables';
+import { fetchApiRedisCache } from 'src/lib/redis/apiCache';
 
 const TASK_SCHEMA_TABLES: Record<string, string[]> = {
   student_id_card: ['websites', 'website_students', 'website_student_info', 'website_student_guardians', 'website_student_ids', 'website_departments', 'website_classes', 'website_semesters', 'website_sessions', 'website_sections'],
@@ -32,41 +33,48 @@ export async function GET(request: any, context: any) {
     const seenTags = new Set(baseTags.map((t) => t.tag));
 
     const targetTables = TASK_SCHEMA_TABLES[task.category] || TASK_SCHEMA_TABLES.student_id_card;
-    let dbKeywords: TemplateMergeTag[] = [];
+    const dbKeywords: TemplateMergeTag[] = await fetchApiRedisCache(
+      `api:admin_template_keywords:global:${task.category}`,
+      async () => {
+        const list: TemplateMergeTag[] = [];
+        try {
+          const colRes = await queryDb(
+            `SELECT table_name, column_name, data_type
+             FROM information_schema.columns
+             WHERE table_schema = 'public'
+               AND table_name = ANY($1::text[])
+             ORDER BY table_name ASC, ordinal_position ASC`,
+            [targetTables]
+          );
 
-    try {
-      const colRes = await queryDb(
-        `SELECT table_name, column_name, data_type
-         FROM information_schema.columns
-         WHERE table_schema = 'public'
-           AND table_name = ANY($1::text[])
-         ORDER BY table_name ASC, ordinal_position ASC`,
-        [targetTables]
-      );
+          const seen = new Set(seenTags);
+          for (const row of colRes.rows || []) {
+            const col = String(row.column_name || '').trim();
+            if (!col || SKIP_COLS.has(col) || col === 'id' || col === 'website_id') continue;
+            const tag = `{{${col}}}`;
+            if (seen.has(tag)) continue;
+            seen.add(tag);
 
-      for (const row of colRes.rows || []) {
-        const col = String(row.column_name || '').trim();
-        if (!col || SKIP_COLS.has(col) || col === 'id' || col === 'website_id') continue;
-        const tag = `{{${col}}}`;
-        if (seenTags.has(tag)) continue;
-        seenTags.add(tag);
+            const prettyTable = String(row.table_name || '')
+              .replace(/^website_/, '')
+              .replace(/_/g, ' ')
+              .replace(/\b\w/g, (c) => c.toUpperCase());
+            const prettyCol = col.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
-        const prettyTable = String(row.table_name || '')
-          .replace(/^website_/, '')
-          .replace(/_/g, ' ')
-          .replace(/\b\w/g, (c) => c.toUpperCase());
-        const prettyCol = col.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-
-        dbKeywords.push({
-          tag,
-          label: `${prettyCol} (${prettyTable})`,
-          category: 'database',
-          sample: row.data_type?.includes('date') || col.includes('date') ? '2026-12-14' : prettyCol,
-        });
-      }
-    } catch {
-      dbKeywords = [];
-    }
+            list.push({
+              tag,
+              label: `${prettyCol} (${prettyTable})`,
+              category: 'database',
+              sample: row.data_type?.includes('date') || col.includes('date') ? '2026-12-14' : prettyCol,
+            });
+          }
+        } catch {
+          return [];
+        }
+        return list;
+      },
+      3600
+    );
 
     const keywords = [...baseTags, ...dbKeywords];
     const categories = [

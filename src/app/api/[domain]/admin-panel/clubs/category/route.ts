@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { verifyClubAdminAccess } from 'src/lib/middleware/clubAuth';
+import { fetchApiRedisCache, invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 function slugify(text: any) {
     return String(text || '')
         .toLowerCase()
@@ -37,36 +38,44 @@ export async function GET(request: any, context: any) {
         const { searchParams } = new URL(request.url);
         const search = searchParams.get('search')?.trim() || '';
         const status = searchParams.get('status');
-        let queryStr = `
-      SELECT cat.*,
-             COALESCE((
-               SELECT COUNT(*) 
-               FROM website_clubs c 
-               WHERE c.website_id = cat.website_id 
-                 AND (c.category_id = cat.id OR LOWER(c.category) = LOWER(cat.name))
-             ), 0)::int AS clubs_count
-      FROM website_clubs_category cat
-      WHERE cat.website_id = $1
-    `;
-        const params = [website.id];
-        if (search) {
-            params.push(`%${search}%`);
-            queryStr += ` AND (cat.name ILIKE $${params.length} OR cat.description ILIKE $${params.length})`;
-        }
-        if (status === 'active') {
-            params.push(true);
-            queryStr += ` AND cat.is_active = $${params.length}`;
-        }
-        else if (status === 'inactive') {
-            params.push(false);
-            queryStr += ` AND cat.is_active = $${params.length}`;
-        }
-        queryStr += ` ORDER BY cat.name ASC, cat.id DESC`;
-        const result = await queryDb(queryStr, params);
+        const cacheKey = `q=${search.toLowerCase()}:st=${status || 'all'}`;
+        const categories = await fetchApiRedisCache(
+            `api:admin_club_categories:${website.id}:${cacheKey}`,
+            async () => {
+                let queryStr = `
+                  SELECT cat.*,
+                         COALESCE((
+                           SELECT COUNT(*) 
+                           FROM website_clubs c 
+                           WHERE c.website_id = cat.website_id 
+                             AND (c.category_id = cat.id OR LOWER(c.category) = LOWER(cat.name))
+                         ), 0)::int AS clubs_count
+                  FROM website_clubs_category cat
+                  WHERE cat.website_id = $1
+                `;
+                const params: any[] = [website.id];
+                if (search) {
+                    params.push(`%${search}%`);
+                    queryStr += ` AND (cat.name ILIKE $${params.length} OR cat.description ILIKE $${params.length})`;
+                }
+                if (status === 'active') {
+                    params.push(true);
+                    queryStr += ` AND cat.is_active = $${params.length}`;
+                }
+                else if (status === 'inactive') {
+                    params.push(false);
+                    queryStr += ` AND cat.is_active = $${params.length}`;
+                }
+                queryStr += ` ORDER BY cat.name ASC, cat.id DESC`;
+                const result = await queryDb(queryStr, params);
+                return result.rows;
+            },
+            180
+        );
         return NextResponse.json({
             success: true,
-            categories: result.rows,
-            total: result.rowCount,
+            categories,
+            total: categories.length,
         });
     }
     catch (error: any) {
@@ -98,6 +107,7 @@ export async function POST(request: any, context: any) {
         const insertRes = await queryDb(`INSERT INTO website_clubs_category (website_id, name, slug, description, is_active)
        VALUES ($1, $2, $3, $4, $5)
        RETURNING *`, [website.id, name, slug, description, isActive]);
+        await invalidateApiRedisNamespace('admin_club_categories', website.id);
         return NextResponse.json({
             success: true,
             message: 'Category created successfully.',
@@ -142,6 +152,7 @@ export async function PUT(request: any, context: any) {
        SET name = $1, slug = $2, description = $3, is_active = $4, updated_at = CURRENT_TIMESTAMP
        WHERE id = $5 AND website_id = $6
        RETURNING *`, [name, slug, description, isActive, categoryId, website.id]);
+        await invalidateApiRedisNamespace('admin_club_categories', website.id);
         return NextResponse.json({
             success: true,
             message: 'Category updated successfully.',
@@ -174,6 +185,7 @@ export async function DELETE(request: any, context: any) {
         if (delRes.rows.length === 0) {
             return NextResponse.json({ success: false, error: 'Category not found or already deleted.' }, { status: 404 });
         }
+        await invalidateApiRedisNamespace('admin_club_categories', website.id);
         return NextResponse.json({
             success: true,
             message: `Category "${delRes.rows[0].name}" deleted successfully.`,

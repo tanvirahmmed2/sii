@@ -34,11 +34,11 @@ export default function LibraryTeacherIssuePage() {
     const [fineStatus, setFineStatus] = useState<any>('none');
     const [conditionNote, setConditionNote] = useState<any>('Good condition, verified intact.');
     const [deleteTarget, setDeleteTarget] = useState<any>(null);
-    const loadIssues = useCallback(async () => {
+    const loadIssues = useCallback(async (signal?: AbortSignal) => {
         setLoading(true);
         try {
             const url = `/api/${domain}/admin-panel/library/teacher-circulation?search=${encodeURIComponent(searchTerm)}&status=${statusFilter}`;
-            const res = await fetch(url);
+            const res = await fetch(url, { signal });
             const data = await res.json();
             if (data.success) {
                 setIssues(data.issues || []);
@@ -49,15 +49,18 @@ export default function LibraryTeacherIssuePage() {
                 setFeedback({ type: 'error', message: data.error || 'Failed to load faculty issue records.' });
             }
         }
-        catch {
+        catch (err: any) {
+            if (err?.name === 'AbortError') return;
             setFeedback({ type: 'error', message: 'Network error while loading faculty issues.' });
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
-    }, [searchTerm, statusFilter]);
+    }, [domain, searchTerm, statusFilter]);
     useEffect(() => {
-        loadIssues();
+        const controller = new AbortController();
+        loadIssues(controller.signal);
+        return () => controller.abort();
     }, [loadIssues]);
     useEffect(() => {
         setCurrentPage(1);
@@ -65,37 +68,47 @@ export default function LibraryTeacherIssuePage() {
     useEffect(() => {
         if (!issueModalOpen)
             return;
+        const controller = new AbortController();
         const fetchTeachers = async () => {
             try {
-                const res = await fetch(`/api/${domain}/admin-panel/library/search-targets?type=teachers&q=${encodeURIComponent(targetSearch)}`);
+                const res = await fetch(`/api/${domain}/admin-panel/library/search-targets?type=teachers&q=${encodeURIComponent(targetSearch)}`, { signal: controller.signal });
                 const data = await res.json();
                 if (data.success)
                     setTeacherList(data.targets || []);
             }
             catch (err: any) {
+                if (err?.name === 'AbortError') return;
                 console.error('Error searching teachers:', err);
             }
         };
         const timer = setTimeout(fetchTeachers, 250);
-        return () => clearTimeout(timer);
-    }, [targetSearch, issueModalOpen]);
+        return () => {
+            clearTimeout(timer);
+            controller.abort();
+        };
+    }, [domain, targetSearch, issueModalOpen]);
     useEffect(() => {
         if (!issueModalOpen)
             return;
+        const controller = new AbortController();
         const fetchBooks = async () => {
             try {
-                const res = await fetch(`/api/${domain}/admin-panel/library/search-targets?type=books&in_stock_only=true&q=${encodeURIComponent(bookSearch)}`);
+                const res = await fetch(`/api/${domain}/admin-panel/library/search-targets?type=books&in_stock_only=true&q=${encodeURIComponent(bookSearch)}`, { signal: controller.signal });
                 const data = await res.json();
                 if (data.success)
                     setBookList(data.targets || []);
             }
             catch (err: any) {
+                if (err?.name === 'AbortError') return;
                 console.error('Error searching books:', err);
             }
         };
         const timer = setTimeout(fetchBooks, 250);
-        return () => clearTimeout(timer);
-    }, [bookSearch, issueModalOpen]);
+        return () => {
+            clearTimeout(timer);
+            controller.abort();
+        };
+    }, [domain, bookSearch, issueModalOpen]);
     const filteredIssues = useMemo(() => {
         return issues.filter((iss: any) => {
             const matchSearch = !searchTerm ||
@@ -326,7 +339,7 @@ export default function LibraryTeacherIssuePage() {
               <option value="all">{t("All Faculty Records")}</option>
             </select>
 
-            <button onClick={loadIssues} className="px-2.5 py-1.5 rounded text-xs font-medium border border-border text-fg-muted hover:bg-bg-subtle hover:bg-surface-hover cursor-pointer">
+            <button onClick={() => loadIssues()} className="px-2.5 py-1.5 rounded text-xs font-medium border border-border text-fg-muted hover:bg-bg-subtle hover:bg-surface-hover cursor-pointer">
               {t("Refresh")}</button>
           </div>
         </div>

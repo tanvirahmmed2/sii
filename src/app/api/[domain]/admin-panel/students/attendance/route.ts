@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { verifyStudentAdminAccess } from 'src/lib/middleware/student-auth';
 import { dispatchCommunicationByPurpose } from 'src/lib/communications/purposeDispatcher';
+import { invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 export async function GET(request: any, context: any) {
     try {
         const auth = await verifyStudentAdminAccess(request, context, 'view');
@@ -161,37 +162,50 @@ export async function POST(request: any, context: any) {
         if (!Array.isArray(records) || records.length === 0) {
             return NextResponse.json({ success: false, error: 'Attendance records are required.' }, { status: 400 });
         }
+        const validRecords = records.filter((rec: any) => rec?.student_id);
         let savedCount = 0;
-        for (const rec of records) {
-            if (!rec.student_id)
-                continue;
-            await queryDb(`INSERT INTO website_student_attendances (
-            website_id, student_id, department_id, class_id, section_id, session_id, semester_id,
-            date, status, remark, updated_at
-         )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, CURRENT_TIMESTAMP)
-         ON CONFLICT (website_id, student_id, date, COALESCE(period_id, 0))
-         DO UPDATE SET
-            status = EXCLUDED.status,
-            remark = EXCLUDED.remark,
-            department_id = COALESCE(EXCLUDED.department_id, website_student_attendances.department_id),
-            class_id = COALESCE(EXCLUDED.class_id, website_student_attendances.class_id),
-            section_id = COALESCE(EXCLUDED.section_id, website_student_attendances.section_id),
-            session_id = COALESCE(EXCLUDED.session_id, website_student_attendances.session_id),
-            semester_id = COALESCE(EXCLUDED.semester_id, website_student_attendances.semester_id),
-            updated_at = CURRENT_TIMESTAMP`, [
-                website.id,
-                rec.student_id,
-                department_id || null,
-                class_id || null,
-                section_id || null,
-                session_id || null,
-                semester_id || null,
-                date,
-                rec.status || 'present',
-                rec.remark || null,
-            ]);
-            savedCount++;
+        if (validRecords.length > 0) {
+            const values: any[] = [];
+            const rowsSql = validRecords.map((rec: any, i: number) => {
+                const o = i * 4;
+                values.push(rec.student_id, rec.status || 'present', rec.remark || null, date);
+                return `($${o + 1}::bigint, $${o + 2}::text, $${o + 3}::text, $${o + 4}::date)`;
+            }).join(', ');
+            const pBase = values.length;
+            const bulkRes = await queryDb(
+                `INSERT INTO website_student_attendances (
+                    website_id, student_id, department_id, class_id, section_id, session_id, semester_id,
+                    date, status, remark, updated_at
+                 )
+                 SELECT $${pBase + 1}, s.id, $${pBase + 2}, $${pBase + 3}, $${pBase + 4}, $${pBase + 5}, $${pBase + 6},
+                        v.date, v.status, v.remark, CURRENT_TIMESTAMP
+                 FROM (VALUES ${rowsSql}) AS v(student_id, status, remark, date)
+                 JOIN website_students s ON s.id = v.student_id AND s.website_id = $${pBase + 1}
+                 ON CONFLICT (website_id, student_id, date, COALESCE(period_id, 0))
+                 DO UPDATE SET
+                    status = EXCLUDED.status,
+                    remark = EXCLUDED.remark,
+                    department_id = COALESCE(EXCLUDED.department_id, website_student_attendances.department_id),
+                    class_id = COALESCE(EXCLUDED.class_id, website_student_attendances.class_id),
+                    section_id = COALESCE(EXCLUDED.section_id, website_student_attendances.section_id),
+                    session_id = COALESCE(EXCLUDED.session_id, website_student_attendances.session_id),
+                    semester_id = COALESCE(EXCLUDED.semester_id, website_student_attendances.semester_id),
+                    updated_at = CURRENT_TIMESTAMP`,
+                [
+                    ...values,
+                    website.id,
+                    department_id || null,
+                    class_id || null,
+                    section_id || null,
+                    session_id || null,
+                    semester_id || null,
+                ]
+            );
+            savedCount = bulkRes.rowCount || 0;
+            Promise.allSettled([
+                invalidateApiRedisNamespace('student_attendance', website.id),
+                invalidateApiRedisNamespace('student_dashboard', website.id),
+            ]).catch(() => {});
         }
         const stuIds = Array.from(new Set(records.map((r: any) => Number(r.student_id)).filter((id: number) => Number.isFinite(id) && id > 0)));
         if (stuIds.length > 0) {

@@ -33,31 +33,37 @@ export default function StudentAcademicInfoPage() {
     });
 
     useEffect(() => {
-        let active = true;
-        fetch(getApiEndpoint('admin-panel/academic-config'))
+        const controller = new AbortController();
+        fetch(getApiEndpoint('admin-panel/academic-config'), { signal: controller.signal })
             .then((r) => r.json())
-            .catch(() => ({}))
+            .catch((err) => {
+                if (err?.name === 'AbortError') throw err;
+                return {};
+            })
             .then((cfgJson) => {
-                if (!active) return;
+                if (controller.signal.aborted) return;
                 const cfg = cfgJson?.config || null;
                 if (cfg) setAcademicConfig(cfg);
                 return Promise.all([
-                    (!cfg || cfg.use_department) ? fetch(getApiEndpoint('admin-panel/departments')).then((r) => r.json()).catch(() => ({})) : Promise.resolve({}),
-                    (!cfg || cfg.use_class) ? fetch(getApiEndpoint('admin-panel/classes')).then((r) => r.json()).catch(() => ({})) : Promise.resolve({}),
-                    (!cfg || cfg.use_section) ? fetch(getApiEndpoint('admin-panel/sections')).then((r) => r.json()).catch(() => ({})) : Promise.resolve({}),
-                    (!cfg || cfg.use_session) ? fetch(getApiEndpoint('admin-panel/sessions')).then((r) => r.json()).catch(() => ({})) : Promise.resolve({}),
-                    (!cfg || cfg.use_semester) ? fetch(getApiEndpoint('admin-panel/semesters')).then((r) => r.json()).catch(() => ({})) : Promise.resolve({}),
+                    (!cfg || cfg.use_department) ? fetch(getApiEndpoint('admin-panel/departments'), { signal: controller.signal }).then((r) => r.json()).catch(() => ({})) : Promise.resolve({}),
+                    (!cfg || cfg.use_class) ? fetch(getApiEndpoint('admin-panel/classes'), { signal: controller.signal }).then((r) => r.json()).catch(() => ({})) : Promise.resolve({}),
+                    (!cfg || cfg.use_section) ? fetch(getApiEndpoint('admin-panel/sections'), { signal: controller.signal }).then((r) => r.json()).catch(() => ({})) : Promise.resolve({}),
+                    (!cfg || cfg.use_session) ? fetch(getApiEndpoint('admin-panel/sessions'), { signal: controller.signal }).then((r) => r.json()).catch(() => ({})) : Promise.resolve({}),
+                    (!cfg || cfg.use_semester) ? fetch(getApiEndpoint('admin-panel/semesters'), { signal: controller.signal }).then((r) => r.json()).catch(() => ({})) : Promise.resolve({}),
                 ]).then(([d, c, s, ses, sem]) => {
-                    if (!active) return;
+                    if (controller.signal.aborted) return;
                     setAllDepartments(d?.payload?.departments || d?.departments || []);
                     setAllClasses(c?.payload?.classes || c?.classes || []);
                     setAllSections(s?.payload?.sections || s?.sections || []);
                     setAllSessions(ses?.payload?.sessions || ses?.sessions || []);
                     setAllSemesters(sem?.payload?.semesters || sem?.semesters || []);
                 });
+            })
+            .catch((err) => {
+                if (err?.name === 'AbortError') return;
             });
         return () => {
-            active = false;
+            controller.abort();
         };
     }, [getApiEndpoint]);
 

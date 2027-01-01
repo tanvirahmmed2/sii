@@ -48,7 +48,7 @@ export default function HostelsRoomAndSeatsPage() {
   });
   const [saving, setSaving] = useState(false);
 
-  const loadAll = useCallback(async () => {
+  const loadAll = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
       const rQs = new URLSearchParams();
@@ -59,9 +59,9 @@ export default function HostelsRoomAndSeatsPage() {
       if (seatStatusFilter !== 'all') sQs.set('status', seatStatusFilter);
 
       const [hRes, rRes, sRes] = await Promise.all([
-        fetch(getApiEndpoint('admin-panel/hostels'), { credentials: 'include' }),
-        fetch(getApiEndpoint(`admin-panel/hostels/rooms?${rQs.toString()}`), { credentials: 'include' }),
-        fetch(getApiEndpoint(`admin-panel/hostels/seats?${sQs.toString()}`), { credentials: 'include' }),
+        fetch(getApiEndpoint('admin-panel/hostels'), { credentials: 'include', signal }),
+        fetch(getApiEndpoint(`admin-panel/hostels/rooms?${rQs.toString()}`), { credentials: 'include', signal }),
+        fetch(getApiEndpoint(`admin-panel/hostels/seats?${sQs.toString()}`), { credentials: 'include', signal }),
       ]);
       const [hJson, rJson, sJson] = await Promise.all([hRes.json(), rRes.json(), sRes.json()]);
       if (hJson.success) setHostels(hJson.payload?.hostels || hJson.hostels || []);
@@ -72,14 +72,17 @@ export default function HostelsRoomAndSeatsPage() {
       }
       if (sJson.success) setSeats(sJson.payload?.seats || sJson.seats || []);
     } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       toast.error(err.message || 'Failed to load rooms and seats.');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getApiEndpoint, hostelFilter, roomFilter, seatStatusFilter]);
 
   useEffect(() => {
-    loadAll();
+    const controller = new AbortController();
+    loadAll(controller.signal);
+    return () => controller.abort();
   }, [loadAll]);
 
   const handleSaveRoom = async (e: React.FormEvent) => {
@@ -164,7 +167,7 @@ export default function HostelsRoomAndSeatsPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={loadAll} className="magic-btn-secondary text-xs py-1.5 px-3 inline-flex items-center gap-1.5 cursor-pointer">
+          <button type="button" onClick={() => loadAll()} className="magic-btn-secondary text-xs py-1.5 px-3 inline-flex items-center gap-1.5 cursor-pointer">
             <FiRefreshCw className="w-3.5 h-3.5" /> {t('Refresh')}
           </button>
           {permissions.canCreate && (

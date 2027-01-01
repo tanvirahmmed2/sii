@@ -587,11 +587,12 @@ export async function verifyAdminModuleAccess(request: any, context: any, module
 
 export function getAdminModuleActionPermissions(auth: any, moduleSlugOrList: any) {
   const isCreatorOrDev = Boolean(auth?.isCreator);
+  const session = auth?.adminSession || auth;
   return {
     canView: true,
-    canCreate: isCreatorOrDev || hasAdminModulePermission(auth?.adminSession, moduleSlugOrList, 'create'),
-    canEdit: isCreatorOrDev || hasAdminModulePermission(auth?.adminSession, moduleSlugOrList, 'edit'),
-    canDelete: isCreatorOrDev || hasAdminModulePermission(auth?.adminSession, moduleSlugOrList, 'delete'),
+    canCreate: isCreatorOrDev || hasAdminModulePermission(session, moduleSlugOrList, 'create'),
+    canEdit: isCreatorOrDev || hasAdminModulePermission(session, moduleSlugOrList, 'edit'),
+    canDelete: isCreatorOrDev || hasAdminModulePermission(session, moduleSlugOrList, 'delete'),
   };
 }
 

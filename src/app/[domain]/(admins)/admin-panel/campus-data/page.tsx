@@ -1,5 +1,6 @@
 'use client';
 import React, { useState, useEffect, useContext, useMemo, useCallback, useRef } from 'react';
+import { sanitizeHtml } from 'src/lib/security/sanitizeHtml';
 import dynamic from 'next/dynamic';
 import axios from 'axios';
 import { toast } from 'react-hot-toast';
@@ -345,7 +346,7 @@ export default function CampusDataAdminPage() {
                     </td>
 
                     <td className="px-3 py-2.5 space-y-0.5 max-w-lg">
-                      {item.description && (<div className="text-[11px] text-fg-subtle line-clamp-2 leading-relaxed" dangerouslySetInnerHTML={{ __html: item.description }}/>)}
+                      {item.description && (<div className="text-[11px] text-fg-subtle line-clamp-2 leading-relaxed" dangerouslySetInnerHTML={{ __html: sanitizeHtml(item.description) }}/>)}
                       {item.map_url && (<div className="text-[10px] text-primary">
                           {t("Map")}{":"}{' '}{item.map_url}
                         </div>)}

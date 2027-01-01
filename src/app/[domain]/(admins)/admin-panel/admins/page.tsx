@@ -38,10 +38,10 @@ export default function AdminPanelAdminsPage() {
   const [permMatrix, setPermMatrix] = useState<Record<string, { can_view: boolean; can_create: boolean; can_edit: boolean; can_delete: boolean }>>({});
   const [modFilter, setModFilter] = useState('');
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
-      const res = await fetch(getApiEndpoint('admin-panel/admins'), { credentials: 'include' });
+      const res = await fetch(getApiEndpoint('admin-panel/admins'), { credentials: 'include', signal });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Failed to load admin directory.');
       setAdmins(data.admins || []);
@@ -49,14 +49,17 @@ export default function AdminPanelAdminsPage() {
       setPayScales(data.payScales || []);
       if (data.developerCapabilities) setDevCaps(data.developerCapabilities);
     } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       setFeedback({ type: 'error', text: err.message });
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getApiEndpoint]);
 
   useEffect(() => {
-    loadData();
+    const controller = new AbortController();
+    loadData(controller.signal);
+    return () => controller.abort();
   }, [loadData]);
 
   const groupedModules = useMemo(() => {
@@ -188,7 +191,7 @@ export default function AdminPanelAdminsPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={loadData} className="magic-btn-secondary py-1.5 px-3 text-xs inline-flex items-center gap-1.5 cursor-pointer">
+          <button type="button" onClick={() => loadData()} className="magic-btn-secondary py-1.5 px-3 text-xs inline-flex items-center gap-1.5 cursor-pointer">
             <FiRefreshCw className="w-3.5 h-3.5" /> {t('Refresh')}
           </button>
           {devCaps.canAddAdmin && (

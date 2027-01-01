@@ -18,7 +18,7 @@ export default function AdminHomePage() {
   const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
-    let ignore = false;
+    const controller = new AbortController();
     const fetchDashboard = async () => {
       try {
         const endpoint = getApiEndpoint
@@ -26,23 +26,24 @@ export default function AdminHomePage() {
           : domain
             ? `/api/${domain}/admin-panel/dashboard`
             : '/api/admin-panel/dashboard';
-        const res = await fetch(endpoint);
-        if (ignore) return;
+        const res = await fetch(endpoint, { signal: controller.signal });
+        if (controller.signal.aborted) return;
         if (res.ok) {
           const json = await res.json();
           const stats = json.payload?.stats || json.paylod?.stats || json.stats;
           setCalendarEvents(json.calendarEvents || stats?.calendarEvents || []);
           setInstituteInfo(json.instituteInfo || stats?.instituteInfo || null);
         }
-      } catch (err) {
+      } catch (err: any) {
+        if (err?.name === 'AbortError') return;
         console.error('Failed to load admin home:', err);
       } finally {
-        if (!ignore) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
     fetchDashboard();
     return () => {
-      ignore = true;
+      controller.abort();
     };
   }, [getApiEndpoint, domain]);
 

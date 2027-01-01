@@ -12,6 +12,7 @@ export const HOSTEL_SECTION_MODULES = [
   'payment-hostels-paid',
   'payment-hostels-unpaid',
   'hostels-list',
+  'hostels-room',
   'hostels-rooms',
   'hostels-allocations',
   'hostels-applicants',
@@ -154,7 +155,7 @@ export function getHostelActionPermissions(auth: any) {
     };
   }
   if (auth?.adminSession) {
-    return getAdminModuleActionPermissions(auth.adminSession, HOSTEL_SECTION_MODULES);
+    return getAdminModuleActionPermissions(auth, HOSTEL_SECTION_MODULES);
   }
   return { canView: false, canCreate: false, canEdit: false, canDelete: false };
 }

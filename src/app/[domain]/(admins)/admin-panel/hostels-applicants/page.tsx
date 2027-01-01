@@ -16,26 +16,29 @@ export default function HostelsApplicantsPage() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
       const qs = new URLSearchParams();
       if (statusFilter !== 'all') qs.set('status', statusFilter);
       if (searchTerm.trim()) qs.set('search', searchTerm.trim());
-      const res = await fetch(getApiEndpoint(`admin-panel/hostels/applications?${qs.toString()}`), { credentials: 'include' });
+      const res = await fetch(getApiEndpoint(`admin-panel/hostels/applications?${qs.toString()}`), { credentials: 'include', signal });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Failed to load applications.');
       const p = data.payload || data;
       setApplications(p.applications || []);
     } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       toast.error(err.message);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getApiEndpoint, statusFilter, searchTerm]);
 
   useEffect(() => {
-    loadData();
+    const controller = new AbortController();
+    loadData(controller.signal);
+    return () => controller.abort();
   }, [loadData]);
 
   const handleStatusUpdate = async (id: number, status: string) => {
@@ -64,7 +67,7 @@ export default function HostelsApplicantsPage() {
           </h1>
           <p className="text-xs text-fg-muted">{t('Review student accommodation requests before reserving vacant seats.')}</p>
         </div>
-        <button type="button" onClick={loadData} className="magic-btn-secondary text-xs py-1.5 px-3 inline-flex items-center gap-1.5 cursor-pointer">
+        <button type="button" onClick={() => loadData()} className="magic-btn-secondary text-xs py-1.5 px-3 inline-flex items-center gap-1.5 cursor-pointer">
           <FiRefreshCw className="w-3.5 h-3.5" /> {t('Refresh')}
         </button>
       </div>

@@ -3,6 +3,7 @@ import pool, { queryDb } from 'src/lib/database/db';
 import { verifyEducationFeeAccess } from 'src/lib/middleware/education_fee_auth';
 import { creditWebsiteFundTx } from 'src/lib/database/funds';
 import { syncAutoEducationFees } from 'src/lib/fees/educationFeeEngine';
+import { fetchFromRedisServer } from 'src/lib/redis/redisClient';
 
 export async function GET(request: any, context: any) {
     try {
@@ -11,7 +12,14 @@ export async function GET(request: any, context: any) {
             return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
         }
         const { website, actor } = auth;
-        await syncAutoEducationFees(website.id, { actorName: actor?.name || 'System Auto-Apply' });
+        await fetchFromRedisServer(
+            `website:${website.id}:fees:auto_sync`,
+            async () => {
+                await syncAutoEducationFees(website.id, { actorName: actor?.name || 'System Auto-Apply' }).catch(() => {});
+                return { synced: true };
+            },
+            120
+        ).catch(() => {});
 
         const { searchParams } = new URL(request.url);
         const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10));

@@ -44,7 +44,7 @@ export default function ClassTeacherPage() {
   const [deletingId, setDeletingId] = useState<any>(null);
   const formRef = useRef<any>(null);
 
-  const fetchData = useCallback(async (silent: any = false) => {
+  const fetchData = useCallback(async (silent: any = false, signal?: AbortSignal) => {
     try {
       if (!silent) setLoading(true);
       const qs = new URLSearchParams();
@@ -52,7 +52,7 @@ export default function ClassTeacherPage() {
       if (classFilter !== 'all') qs.set('class_id', classFilter);
       if (sessionFilter !== 'all') qs.set('session_id', sessionFilter);
       if (semesterFilter !== 'all') qs.set('semester_id', semesterFilter);
-      const res = await fetch(`/api/${domain}/admin-panel/class-teacher?${qs.toString()}`);
+      const res = await fetch(`/api/${domain}/admin-panel/class-teacher?${qs.toString()}`, { signal });
       const data = await res.json();
       if (data.success) {
         setAssignments(data.assignments || []);
@@ -67,17 +67,23 @@ export default function ClassTeacherPage() {
       } else {
         setErrorMsg(data.error || 'Failed to load class teacher assignments.');
       }
-    } catch {
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       setErrorMsg('Network error loading class teacher assignments.');
     } finally {
-      setHasFetched(true);
-      setLoading(false);
+      if (!signal?.aborted) {
+        setHasFetched(true);
+        setLoading(false);
+      }
     }
   }, [domain, departmentFilter, classFilter, sessionFilter, semesterFilter]);
 
   useEffect(() => {
-    fetchData(false);
-  }, [fetchData]);
+    if (!domain) return;
+    const controller = new AbortController();
+    fetchData(false, controller.signal);
+    return () => controller.abort();
+  }, [domain, fetchData]);
 
   const useDepartment = Boolean(academicConfig?.use_department);
   const useClass = Boolean(academicConfig?.use_class);

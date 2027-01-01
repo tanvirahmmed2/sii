@@ -35,13 +35,13 @@ export default function HostelsAllocationsPage() {
   const [unallocTarget, setUnallocTarget] = useState<any>(null);
   const [unallocReason, setUnallocReason] = useState('');
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
       const qs = new URLSearchParams();
       if (statusFilter !== 'all') qs.set('status', statusFilter);
       if (searchTerm.trim()) qs.set('search', searchTerm.trim());
-      const res = await fetch(getApiEndpoint(`admin-panel/hostels/allocations?${qs.toString()}`), { credentials: 'include' });
+      const res = await fetch(getApiEndpoint(`admin-panel/hostels/allocations?${qs.toString()}`), { credentials: 'include', signal });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Failed to load allocations.');
       const p = data.payload || data;
@@ -52,14 +52,17 @@ export default function HostelsAllocationsPage() {
       setCurrency(data.currency || p.currency || 'BDT');
       if (data.permissions || p.permissions) setPermissions(data.permissions || p.permissions);
     } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       toast.error(err.message || 'Failed to load allocations.');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getApiEndpoint, statusFilter, searchTerm]);
 
   useEffect(() => {
-    loadData();
+    const controller = new AbortController();
+    loadData(controller.signal);
+    return () => controller.abort();
   }, [loadData]);
 
   const handleAllocate = async (e: React.FormEvent) => {
@@ -145,7 +148,7 @@ export default function HostelsAllocationsPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={loadData} className="magic-btn-secondary text-xs py-1.5 px-3 inline-flex items-center gap-1.5 cursor-pointer">
+          <button type="button" onClick={() => loadData()} className="magic-btn-secondary text-xs py-1.5 px-3 inline-flex items-center gap-1.5 cursor-pointer">
             <FiRefreshCw className="w-3.5 h-3.5" /> {t('Refresh')}
           </button>
           {permissions.canCreate && (

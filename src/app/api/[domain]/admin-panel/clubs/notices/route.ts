@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { verifyClubAdminAccess } from 'src/lib/middleware/clubAuth';
+import { fetchApiRedisCache, invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 function slugify(text: any) {
     return String(text || '')
         .toLowerCase()
@@ -38,39 +39,49 @@ export async function GET(request: any, context: any) {
         const clubId = searchParams.get('club_id');
         const search = searchParams.get('search')?.trim() || '';
         const status = searchParams.get('status');
-        let queryStr = `
-      SELECT cn.*,
-             c.name AS club_name,
-             c.category AS club_category
-      FROM website_club_notices cn
-      JOIN website_clubs c ON c.id = cn.club_id
-      WHERE cn.website_id = $1
-    `;
-        const params = [website.id];
-        if (clubId && clubId !== 'all') {
-            params.push(parseInt(clubId, 10));
-            queryStr += ` AND cn.club_id = $${params.length}`;
-        }
-        if (search) {
-            params.push(`%${search}%`);
-            queryStr += ` AND (cn.title ILIKE $${params.length} OR cn.description ILIKE $${params.length} OR c.name ILIKE $${params.length})`;
-        }
-        if (status === 'active') {
-            params.push(true);
-            queryStr += ` AND cn.is_active = $${params.length}`;
-        }
-        else if (status === 'inactive') {
-            params.push(false);
-            queryStr += ` AND cn.is_active = $${params.length}`;
-        }
-        queryStr += ` ORDER BY cn.published_date DESC, cn.id DESC`;
-        const result = await queryDb(queryStr, params);
-        const clubsRes = await queryDb(`SELECT id, name, category FROM website_clubs WHERE website_id = $1 AND is_active = true ORDER BY name ASC`, [website.id]);
+        const cacheKey = `c=${clubId || 'all'}:q=${search.toLowerCase()}:st=${status || 'all'}`;
+        const cached = await fetchApiRedisCache(
+            `api:admin_club_notices:${website.id}:${cacheKey}`,
+            async () => {
+                let queryStr = `
+                  SELECT cn.*,
+                         c.name AS club_name,
+                         c.category AS club_category
+                  FROM website_club_notices cn
+                  JOIN website_clubs c ON c.id = cn.club_id
+                  WHERE cn.website_id = $1
+                `;
+                const params: any[] = [website.id];
+                if (clubId && clubId !== 'all') {
+                    params.push(parseInt(clubId, 10));
+                    queryStr += ` AND cn.club_id = $${params.length}`;
+                }
+                if (search) {
+                    params.push(`%${search}%`);
+                    queryStr += ` AND (cn.title ILIKE $${params.length} OR cn.description ILIKE $${params.length} OR c.name ILIKE $${params.length})`;
+                }
+                if (status === 'active') {
+                    params.push(true);
+                    queryStr += ` AND cn.is_active = $${params.length}`;
+                }
+                else if (status === 'inactive') {
+                    params.push(false);
+                    queryStr += ` AND cn.is_active = $${params.length}`;
+                }
+                queryStr += ` ORDER BY cn.published_date DESC, cn.id DESC`;
+                const [result, clubsRes] = await Promise.all([
+                    queryDb(queryStr, params),
+                    queryDb(`SELECT id, name, category FROM website_clubs WHERE website_id = $1 AND is_active = true ORDER BY name ASC`, [website.id]),
+                ]);
+                return { notices: result.rows, clubs: clubsRes.rows, total: result.rowCount };
+            },
+            120
+        );
         return NextResponse.json({
             success: true,
-            notices: result.rows,
-            clubs: clubsRes.rows,
-            total: result.rowCount,
+            notices: cached.notices,
+            clubs: cached.clubs,
+            total: cached.total,
         });
     }
     catch (error: any) {
@@ -104,6 +115,7 @@ export async function POST(request: any, context: any) {
          website_id, club_id, title, slug, description, attachment_url, published_date, is_active
        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        RETURNING *`, [website.id, clubId, title, slug, description, attachmentUrl, publishedDate, isActive]);
+        await invalidateApiRedisNamespace('admin_club_notices', website.id);
         return NextResponse.json({
             success: true,
             message: 'Notice published successfully.',
@@ -145,6 +157,7 @@ export async function PUT(request: any, context: any) {
            updated_at = CURRENT_TIMESTAMP
        WHERE id = $8 AND website_id = $9
        RETURNING *`, [clubId, title, slug, description, attachmentUrl, publishedDate, isActive, noticeId, website.id]);
+        await invalidateApiRedisNamespace('admin_club_notices', website.id);
         return NextResponse.json({
             success: true,
             message: 'Notice updated successfully.',
@@ -177,6 +190,7 @@ export async function DELETE(request: any, context: any) {
         if (delRes.rows.length === 0) {
             return NextResponse.json({ success: false, error: 'Notice not found or already deleted.' }, { status: 404 });
         }
+        await invalidateApiRedisNamespace('admin_club_notices', website.id);
         return NextResponse.json({
             success: true,
             message: `Notice "${delRes.rows[0].title}" deleted successfully.`,

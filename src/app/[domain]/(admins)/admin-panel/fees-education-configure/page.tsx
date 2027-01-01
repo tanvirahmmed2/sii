@@ -106,13 +106,13 @@ export default function FeesEducationConfigurePage() {
     setTimeout(() => setFeedback(null), 5000);
   };
 
-  const loadData = async () => {
+  const loadData = async (signal?: AbortSignal) => {
     if (!domain) return;
     setLoading(true);
     try {
       const [metaRes, feesRes] = await Promise.all([
-        fetch(`/api/${domain}/admin-panel/fees/education/meta`),
-        fetch(`/api/${domain}/admin-panel/fees/education`),
+        fetch(`/api/${domain}/admin-panel/fees/education/meta`, { signal }),
+        fetch(`/api/${domain}/admin-panel/fees/education`, { signal }),
       ]);
       if (metaRes.ok) {
         const metaJson = await metaRes.json();
@@ -137,16 +137,20 @@ export default function FeesEducationConfigurePage() {
           if (feesJson.triggerConfig) setTriggerConfig(feesJson.triggerConfig);
         }
       }
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       console.error('Error loading fee configuration data:', err);
       showFeedback('error', 'Network error loading fee configuration data.');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   };
 
   useEffect(() => {
-    if (domain) loadData();
+    if (!domain) return;
+    const controller = new AbortController();
+    loadData(controller.signal);
+    return () => controller.abort();
   }, [domain]);
 
   const activeFeeTypes = useMemo(
@@ -1085,7 +1089,7 @@ export default function FeesEducationConfigurePage() {
             </select>
 
             <button
-              onClick={loadData}
+              onClick={() => loadData()}
               className="p-1.5 rounded-lg border border-border text-fg-muted hover:bg-bg-subtle hover:bg-surface-hover cursor-pointer transition-colors"
               title={__t("Refresh")}
             >

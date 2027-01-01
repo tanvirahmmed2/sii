@@ -17,24 +17,27 @@ export default function ManagementHostelsPage() {
   const [teachers, setTeachers] = useState<any[]>([]);
   const [savingId, setSavingId] = useState<number | null>(null);
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
-      const res = await fetch(getApiEndpoint('admin-panel/hostels'), { credentials: 'include' });
+      const res = await fetch(getApiEndpoint('admin-panel/hostels'), { credentials: 'include', signal });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Failed to load hostels.');
       const p = data.payload || data;
       setHostels(p.hostels || []);
       setTeachers(p.teachers || []);
     } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       toast.error(err.message);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getApiEndpoint]);
 
   useEffect(() => {
-    loadData();
+    const controller = new AbortController();
+    loadData(controller.signal);
+    return () => controller.abort();
   }, [loadData]);
 
   const handleAssignProvost = async (hostel: any, teacherId: string) => {
@@ -72,7 +75,7 @@ export default function ManagementHostelsPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={loadData} className="magic-btn-secondary text-xs py-1.5 px-3 inline-flex items-center gap-1.5 cursor-pointer">
+          <button type="button" onClick={() => loadData()} className="magic-btn-secondary text-xs py-1.5 px-3 inline-flex items-center gap-1.5 cursor-pointer">
             <FiRefreshCw className="w-3.5 h-3.5" /> {t('Refresh')}
           </button>
           <Link href={tenantUrl('/admin-panel/hostels-list')} className="magic-btn-primary text-xs py-1.5 px-3 inline-flex items-center gap-1.5">

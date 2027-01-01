@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { getAdminModuleActionPermissions, verifyAdminModuleAccess } from 'src/lib/middleware/admin';
 import { getWebsiteAcademicConfig } from 'src/lib/modules/academicConfig';
+import { fetchApiRedisCache, invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 const PERIOD_MODULES = ['routine', 'class-setup', 'settings', 'class-periods'];
 async function verifyAdminAccess(request: any, context: any, action: any = 'view') {
     return verifyAdminModuleAccess(request, context, PERIOD_MODULES, action);
@@ -14,29 +15,36 @@ export async function GET(request: any, context: any) {
         const academicConfig = await getWebsiteAcademicConfig(auth.website);
         const { searchParams } = new URL(request.url);
         const dayId = searchParams.get('day_id');
-        let queryText = `
-      SELECT p.*,
-             d.name AS day_name,
-             d.day_order,
-             d.status AS day_status,
-             COALESCE((SELECT COUNT(*) FROM website_routines wr WHERE wr.period_id = p.id), 0)::int AS routine_count
-      FROM website_periods p
-      JOIN website_days d ON d.id = p.day_id
-      WHERE p.website_id = $1
-    `;
-        const params = [auth.website.id];
-        if (dayId) {
-            params.push(dayId);
-            queryText += ` AND p.day_id = $2`;
-        }
-        queryText += ` ORDER BY d.day_order ASC, p.start_time ASC, p.id ASC`;
-        const result = await queryDb(queryText, params);
+        const periods = await fetchApiRedisCache(
+            `api:admin_periods:${auth.website.id}:d=${dayId || 'all'}`,
+            async () => {
+                let queryText = `
+                  SELECT p.*,
+                         d.name AS day_name,
+                         d.day_order,
+                         d.status AS day_status,
+                         COALESCE((SELECT COUNT(*) FROM website_routines wr WHERE wr.period_id = p.id), 0)::int AS routine_count
+                  FROM website_periods p
+                  JOIN website_days d ON d.id = p.day_id
+                  WHERE p.website_id = $1
+                `;
+                const params: any[] = [auth.website.id];
+                if (dayId) {
+                    params.push(dayId);
+                    queryText += ` AND p.day_id = $2`;
+                }
+                queryText += ` ORDER BY d.day_order ASC, p.start_time ASC, p.id ASC`;
+                const result = await queryDb(queryText, params);
+                return result.rows;
+            },
+            300
+        );
         return NextResponse.json({
             success: true,
             academicConfig,
             permissions: getAdminModuleActionPermissions(auth, PERIOD_MODULES),
-            periods: result.rows,
-            payload: { periods: result.rows }
+            periods,
+            payload: { periods }
         });
     }
     catch (error: any) {
@@ -51,33 +59,39 @@ export async function POST(request: any, context: any) {
             return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
         const body = await request.json().catch(() => ({}));
         if (body.action === 'sync_to_active_days') {
-            const templatesRes = await queryDb(`SELECT DISTINCT ON (LOWER(name)) name, start_time, end_time, is_break
-         FROM website_periods
-         WHERE website_id = $1
-         ORDER BY LOWER(name), id ASC`, [auth.website.id]);
-            if (templatesRes.rows.length === 0) {
-                return NextResponse.json({
-                    success: false,
-                    error: 'No period time slots have been created yet. Please create at least one period first.'
-                }, { status: 400 });
-            }
-            const daysRes = await queryDb(`SELECT id, name FROM website_days WHERE website_id = $1 AND status = 'on' ORDER BY day_order ASC`, [auth.website.id]);
-            let createdCount = 0;
-            for (const d of daysRes.rows) {
-                for (const tmpl of templatesRes.rows) {
-                    const check = await queryDb(`SELECT id FROM website_periods WHERE website_id = $1 AND day_id = $2 AND LOWER(name) = LOWER($3) LIMIT 1`, [auth.website.id, d.id, tmpl.name]);
-                    if (check.rows.length === 0) {
-                        await queryDb(`INSERT INTO website_periods (website_id, day_id, name, start_time, end_time, is_break)
-               VALUES ($1, $2, $3, $4, $5, $6)`, [auth.website.id, d.id, tmpl.name, tmpl.start_time, tmpl.end_time, Boolean(tmpl.is_break)]);
-                        createdCount++;
-                    }
-                }
-            }
+            const syncRes = await queryDb(
+                `WITH templates AS (
+                    SELECT DISTINCT ON (LOWER(name)) name, start_time, end_time, is_break
+                    FROM website_periods
+                    WHERE website_id = $1
+                    ORDER BY LOWER(name), id ASC
+                 ),
+                 active_days AS (
+                    SELECT id FROM website_days WHERE website_id = $1 AND status = 'on'
+                 )
+                 INSERT INTO website_periods (website_id, day_id, name, start_time, end_time, is_break)
+                 SELECT $1, d.id, t.name, t.start_time, t.end_time, COALESCE(t.is_break, FALSE)
+                 FROM active_days d
+                 CROSS JOIN templates t
+                 WHERE NOT EXISTS (
+                    SELECT 1 FROM website_periods p
+                    WHERE p.website_id = $1 AND p.day_id = d.id AND LOWER(p.name) = LOWER(t.name)
+                 )`,
+                [auth.website.id]
+            );
+            const createdCount = syncRes.rowCount || 0;
+            const daysCountRes = await queryDb(`SELECT COUNT(*)::int AS cnt FROM website_days WHERE website_id = $1 AND status = 'on'`, [auth.website.id]);
+            const daysCount = daysCountRes.rows[0]?.cnt || 0;
+            await Promise.allSettled([
+                invalidateApiRedisNamespace('admin_periods', auth.website.id),
+                invalidateApiRedisNamespace('admin_days', auth.website.id),
+                invalidateApiRedisNamespace('admin_routines', auth.website.id),
+            ]);
             return NextResponse.json({
                 success: true,
                 createdCount,
                 message: createdCount > 0
-                    ? `Successfully synchronized ${createdCount} periods across ${daysRes.rows.length} working days.`
+                    ? `Successfully synchronized ${createdCount} periods across ${daysCount} working days.`
                     : 'All working days already have all configured period slots.'
             });
         }
@@ -90,14 +104,22 @@ export async function POST(request: any, context: any) {
             return NextResponse.json({ success: false, error: 'Selected day does not exist in this portal.' }, { status: 404 });
         }
         if (apply_to_all_active_days) {
-            const activeDays = await queryDb(`SELECT id FROM website_days WHERE website_id = $1 AND status = 'on'`, [auth.website.id]);
-            for (const ad of activeDays.rows) {
-                const exists = await queryDb(`SELECT id FROM website_periods WHERE website_id = $1 AND day_id = $2 AND LOWER(name) = LOWER($3) LIMIT 1`, [auth.website.id, ad.id, String(name).trim()]);
-                if (exists.rows.length === 0) {
-                    await queryDb(`INSERT INTO website_periods (website_id, day_id, name, start_time, end_time, is_break)
-             VALUES ($1, $2, $3, $4, $5, $6)`, [auth.website.id, ad.id, String(name).trim(), String(start_time).trim(), String(end_time).trim(), Boolean(is_break)]);
-                }
-            }
+            await queryDb(
+                `INSERT INTO website_periods (website_id, day_id, name, start_time, end_time, is_break)
+                 SELECT $1, d.id, $2, $3, $4, $5
+                 FROM website_days d
+                 WHERE d.website_id = $1 AND d.status = 'on'
+                   AND NOT EXISTS (
+                       SELECT 1 FROM website_periods p
+                       WHERE p.website_id = $1 AND p.day_id = d.id AND LOWER(p.name) = LOWER($2)
+                   )`,
+                [auth.website.id, String(name).trim(), String(start_time).trim(), String(end_time).trim(), Boolean(is_break)]
+            );
+            await Promise.allSettled([
+                invalidateApiRedisNamespace('admin_periods', auth.website.id),
+                invalidateApiRedisNamespace('admin_days', auth.website.id),
+                invalidateApiRedisNamespace('admin_routines', auth.website.id),
+            ]);
             return NextResponse.json({
                 success: true,
                 message: 'Period created and applied to all working days.'
@@ -112,6 +134,11 @@ export async function POST(request: any, context: any) {
             String(start_time).trim(),
             String(end_time).trim(),
             Boolean(is_break)
+        ]);
+        await Promise.allSettled([
+            invalidateApiRedisNamespace('admin_periods', auth.website.id),
+            invalidateApiRedisNamespace('admin_days', auth.website.id),
+            invalidateApiRedisNamespace('admin_routines', auth.website.id),
         ]);
         return NextResponse.json({
             success: true,
@@ -163,6 +190,10 @@ export async function PUT(request: any, context: any) {
         if (updateRes.rows.length === 0) {
             return NextResponse.json({ success: false, error: 'Period not found.' }, { status: 404 });
         }
+        await Promise.allSettled([
+            invalidateApiRedisNamespace('admin_periods', auth.website.id),
+            invalidateApiRedisNamespace('admin_routines', auth.website.id),
+        ]);
         return NextResponse.json({
             success: true,
             period: updateRes.rows[0],
@@ -191,6 +222,11 @@ export async function DELETE(request: any, context: any) {
         if (delRes.rows.length === 0) {
             return NextResponse.json({ success: false, error: 'Period not found.' }, { status: 404 });
         }
+        await Promise.allSettled([
+            invalidateApiRedisNamespace('admin_periods', auth.website.id),
+            invalidateApiRedisNamespace('admin_days', auth.website.id),
+            invalidateApiRedisNamespace('admin_routines', auth.website.id),
+        ]);
         return NextResponse.json({
             success: true,
             message: 'Period and its assigned routines deleted successfully.'

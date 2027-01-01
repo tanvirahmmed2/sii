@@ -16,10 +16,10 @@ export default function HostelsReportFeesPage() {
   const [payments, setPayments] = useState<any[]>([]);
   const [currency, setCurrency] = useState('BDT');
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
-      const res = await fetch(getApiEndpoint('admin-panel/hostels/fees'), { credentials: 'include' });
+      const res = await fetch(getApiEndpoint('admin-panel/hostels/fees'), { credentials: 'include', signal });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Failed to load fee report.');
       const p = data.payload || data;
@@ -27,14 +27,17 @@ export default function HostelsReportFeesPage() {
       setPayments(p.payments || []);
       setCurrency(data.currency || p.currency || 'BDT');
     } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       toast.error(err.message);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getApiEndpoint]);
 
   useEffect(() => {
-    loadData();
+    const controller = new AbortController();
+    loadData(controller.signal);
+    return () => controller.abort();
   }, [loadData]);
 
   return (
@@ -46,7 +49,7 @@ export default function HostelsReportFeesPage() {
           </h1>
           <p className="text-xs text-fg-muted">{t('Total billed, collected, and outstanding admission and recurring hostel fees.')}</p>
         </div>
-        <button type="button" onClick={loadData} className="magic-btn-secondary text-xs py-1.5 px-3 inline-flex items-center gap-1.5 cursor-pointer">
+        <button type="button" onClick={() => loadData()} className="magic-btn-secondary text-xs py-1.5 px-3 inline-flex items-center gap-1.5 cursor-pointer">
           <FiRefreshCw className="w-3.5 h-3.5" /> {t('Refresh')}
         </button>
       </div>

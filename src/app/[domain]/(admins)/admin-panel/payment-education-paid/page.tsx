@@ -57,9 +57,9 @@ export default function PaymentEducationPaidPage() {
   const cfg = meta.academicConfig || DEFAULT_CFG;
   const labels = cfg.labels || DEFAULT_CFG.labels;
 
-  const loadMeta = async () => {
+  const loadMeta = async (signal?: AbortSignal) => {
     try {
-      const res = await fetch(`/api/${domain}/admin-panel/fees/education/meta`);
+      const res = await fetch(`/api/${domain}/admin-panel/fees/education/meta`, { signal });
       if (res.ok) {
         const json = await res.json();
         if (json.success) {
@@ -73,12 +73,13 @@ export default function PaymentEducationPaidPage() {
           });
         }
       }
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       console.error(err);
     }
   };
 
-  const loadPaidPayments = async (page: number = 1) => {
+  const loadPaidPayments = async (page: number = 1, signal?: AbortSignal) => {
     setLoading(true);
     try {
       const qParams = new URLSearchParams({
@@ -92,7 +93,7 @@ export default function PaymentEducationPaidPage() {
         fee_type: selectedFeeType,
         search,
       });
-      const res = await fetch(`/api/${domain}/admin-panel/fees/education/payments?${qParams.toString()}`);
+      const res = await fetch(`/api/${domain}/admin-panel/fees/education/payments?${qParams.toString()}`, { signal });
       if (res.ok) {
         const json = await res.json();
         if (json.success) {
@@ -101,19 +102,26 @@ export default function PaymentEducationPaidPage() {
           if (json.stats) setStats(json.stats);
         }
       }
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       console.error('Error loading paid payments:', err);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadMeta();
+    if (!domain) return;
+    const controller = new AbortController();
+    loadMeta(controller.signal);
+    return () => controller.abort();
   }, [domain]);
 
   useEffect(() => {
-    loadPaidPayments(1);
+    if (!domain) return;
+    const controller = new AbortController();
+    loadPaidPayments(1, controller.signal);
+    return () => controller.abort();
   }, [domain, selectedDepartment, selectedSession, selectedSemester, selectedClass, selectedFeeType]);
 
   const handleSearch = (e: any) => {

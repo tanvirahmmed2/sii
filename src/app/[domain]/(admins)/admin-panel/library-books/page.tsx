@@ -30,12 +30,12 @@ export default function LibraryBooksPage() {
     const [deleteTarget, setDeleteTarget] = useState<any>(null);
     const [submitting, setSubmitting] = useState<any>(false);
     const [modalLookupsLoaded, setModalLookupsLoaded] = useState(false);
-    const loadLookups = useCallback(async () => {
+    const loadLookups = useCallback(async (signal?: AbortSignal) => {
         if (!domain) return;
         try {
             const [catRes, shelfRes] = await Promise.all([
-                fetch(`/api/${domain}/admin-panel/library/categories?status=active`).then((r: any) => r.json()),
-                fetch(`/api/${domain}/admin-panel/library/shelves?status=active`).then((r: any) => r.json()),
+                fetch(`/api/${domain}/admin-panel/library/categories?status=active`, { signal }).then((r: any) => r.json()),
+                fetch(`/api/${domain}/admin-panel/library/shelves?status=active`, { signal }).then((r: any) => r.json()),
             ]);
             if (catRes.success)
                 setCategories(catRes.categories || []);
@@ -43,6 +43,7 @@ export default function LibraryBooksPage() {
                 setShelves(shelfRes.shelves || []);
         }
         catch (err: any) {
+            if (err?.name === 'AbortError') return;
             console.error('Error fetching lookups:', err);
         }
     }, [domain]);
@@ -88,7 +89,9 @@ export default function LibraryBooksPage() {
         }
     }, [domain, searchTerm, selectedCategory, selectedShelf, selectedAvailability]);
     useEffect(() => {
-        loadLookups();
+        const controller = new AbortController();
+        loadLookups(controller.signal);
+        return () => controller.abort();
     }, [loadLookups]);
     useEffect(() => {
         const controller = new AbortController();

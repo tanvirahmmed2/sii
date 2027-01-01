@@ -64,9 +64,9 @@ export default function AdminClassroomsPage() {
   const [deleteTarget, setDeleteTarget] = useState<any>(null);
   const [deleting, setDeleting] = useState<boolean>(false);
 
-  const fetchMeta = useCallback(async () => {
+  const fetchMeta = useCallback(async (signal?: AbortSignal) => {
     try {
-      const res = await fetch(getApiEndpoint('admin-panel/classrooms/meta'));
+      const res = await fetch(getApiEndpoint('admin-panel/classrooms/meta'), { signal });
       const data = await res.json();
       if (data.success) {
         setMetaDepartments(data.departments || []);
@@ -79,13 +79,14 @@ export default function AdminClassroomsPage() {
         if (data.academicConfig) setAcademicConfig(data.academicConfig);
       }
     } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       console.error('Error fetching classroom meta:', err);
     } finally {
-      setMetaLoaded(true);
+      if (!signal?.aborted) setMetaLoaded(true);
     }
   }, [getApiEndpoint]);
 
-  const fetchClassrooms = useCallback(async () => {
+  const fetchClassrooms = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
       const params = new URLSearchParams();
@@ -97,7 +98,7 @@ export default function AdminClassroomsPage() {
       if (filterSubject) params.append('subject_id', filterSubject);
 
       const url = getApiEndpoint(`admin-panel/classrooms${params.toString() ? `?${params.toString()}` : ''}`);
-      const res = await fetch(url);
+      const res = await fetch(url, { signal });
       const data = await res.json();
       if (data.success) {
         setClassrooms(data.classrooms || []);
@@ -106,18 +107,23 @@ export default function AdminClassroomsPage() {
         if (data.permissions) setPermissions(data.permissions);
       }
     } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       console.error('Error loading classrooms:', err);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getApiEndpoint, search, filterDepartment, filterSession, filterSemester, filterClass, filterSubject]);
 
   useEffect(() => {
-    fetchMeta();
+    const controller = new AbortController();
+    fetchMeta(controller.signal);
+    return () => controller.abort();
   }, [fetchMeta]);
 
   useEffect(() => {
-    fetchClassrooms();
+    const controller = new AbortController();
+    fetchClassrooms(controller.signal);
+    return () => controller.abort();
   }, [fetchClassrooms]);
 
   const labels = academicConfig?.labels || {};

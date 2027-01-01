@@ -47,14 +47,20 @@ export async function GET(request: any, context: any) {
                     { title: 'Assistant Teacher', order: 4, desc: 'Faculty Instructor' },
                     { title: 'Lecturer', order: 5, desc: 'Academic Lecturer' },
                 ];
-                for (const d of defaultTitles) {
-                    await queryDb(
-                        `INSERT INTO website_teacher_designation (website_id, title, description, display_order, is_active)
-                         VALUES ($1, $2, $3, $4, TRUE)
-                         ON CONFLICT (website_id, title) DO NOTHING`,
-                        [website.id, d.title, d.desc, d.order]
-                    );
-                }
+                const vals: any[] = [];
+                const rowsSql = defaultTitles.map((d, i) => {
+                    const o = i * 3;
+                    vals.push(d.title, d.desc, d.order);
+                    return `($${o + 1}::varchar, $${o + 2}::text, $${o + 3}::int)`;
+                }).join(', ');
+                const pBase = vals.length;
+                await queryDb(
+                    `INSERT INTO website_teacher_designation (website_id, title, description, display_order, is_active)
+                     SELECT $${pBase + 1}, v.title, v.description, v.display_order, TRUE
+                     FROM (VALUES ${rowsSql}) AS v(title, description, display_order)
+                     ON CONFLICT (website_id, title) DO NOTHING`,
+                    [...vals, website.id]
+                );
                 res = await queryDb(listQuery, [website.id]);
             }
             return res.rows;

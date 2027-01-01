@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { getAdminModuleActionPermissions, verifyAdminModuleAccess } from 'src/lib/middleware/admin';
 import { getWebsiteAcademicConfig } from 'src/lib/modules/academicConfig';
+import { fetchApiRedisCache, invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 
 const CLASS_TEACHER_MODULES = ['class-teacher', 'routine', 'class-setup'];
 async function verifyAdminAccess(request: any, context: any, action: any = 'view') {
@@ -32,92 +33,103 @@ export async function GET(request: any, context: any) {
     const semesterId = academicConfig.use_semester ? searchParams.get('semester_id') : null;
     const sectionId = academicConfig.use_section ? searchParams.get('section_id') : null;
 
-    let sql = `
-      SELECT wta.*,
-             t.name AS teacher_name,
-             t.email AS teacher_email,
-             COALESCE(t.phone, t.number) AS teacher_phone,
-             t.photo_url AS teacher_photo,
-             des.title AS designation_title,
-             d.name AS department_name,
-             c.name AS class_name,
-             c.code AS class_code,
-             sec.name AS section_name,
-             ses.name AS session_name,
-             sem.name AS semester_name,
-             sem.code AS semester_code
-      FROM website_teacher_academics wta
-      JOIN website_teachers t ON t.id = wta.teacher_id AND t.website_id = wta.website_id
-      LEFT JOIN website_teacher_designation des ON des.id = t.designation_id
-      LEFT JOIN website_departments d ON d.id = wta.department_id AND d.website_id = wta.website_id
-      LEFT JOIN website_classes c ON c.id = wta.class_id AND c.website_id = wta.website_id
-      LEFT JOIN website_sections sec ON sec.id = wta.section_id AND sec.website_id = wta.website_id
-      LEFT JOIN website_sessions ses ON ses.id = wta.session_id AND ses.website_id = wta.website_id
-      LEFT JOIN website_semesters sem ON sem.id = wta.semester_id AND sem.website_id = wta.website_id
-      WHERE wta.website_id = $1 AND wta.subject_id IS NULL
-    `;
-    const params: any[] = [websiteId];
-    if (departmentId && departmentId !== 'all') {
-      params.push(departmentId);
-      sql += ` AND wta.department_id = $${params.length}`;
-    }
-    if (classId && classId !== 'all') {
-      params.push(classId);
-      sql += ` AND wta.class_id = $${params.length}`;
-    }
-    if (teacherId && teacherId !== 'all') {
-      params.push(teacherId);
-      sql += ` AND wta.teacher_id = $${params.length}`;
-    }
-    if (sessionId && sessionId !== 'all') {
-      params.push(sessionId);
-      sql += ` AND wta.session_id = $${params.length}`;
-    }
-    if (semesterId && semesterId !== 'all') {
-      params.push(semesterId);
-      sql += ` AND wta.semester_id = $${params.length}`;
-    }
-    if (sectionId && sectionId !== 'all') {
-      params.push(sectionId);
-      sql += ` AND wta.section_id = $${params.length}`;
-    }
-    sql += ` ORDER BY wta.is_primary DESC, d.name ASC NULLS LAST, c.name ASC NULLS LAST, t.name ASC, wta.id DESC`;
+    const cacheKey = `d=${departmentId || 'all'}:c=${classId || 'all'}:t=${teacherId || 'all'}:s=${sessionId || 'all'}:sem=${semesterId || 'all'}:sec=${sectionId || 'all'}`;
+    const payload = await fetchApiRedisCache(
+      `api:admin_class_teacher:${websiteId}:${cacheKey}`,
+      async () => {
+        let sql = `
+          SELECT wta.*,
+                 t.name AS teacher_name,
+                 t.email AS teacher_email,
+                 COALESCE(t.phone, t.number) AS teacher_phone,
+                 t.photo_url AS teacher_photo,
+                 des.title AS designation_title,
+                 d.name AS department_name,
+                 c.name AS class_name,
+                 c.code AS class_code,
+                 sec.name AS section_name,
+                 ses.name AS session_name,
+                 sem.name AS semester_name,
+                 sem.code AS semester_code
+          FROM website_teacher_academics wta
+          JOIN website_teachers t ON t.id = wta.teacher_id AND t.website_id = wta.website_id
+          LEFT JOIN website_teacher_designation des ON des.id = t.designation_id
+          LEFT JOIN website_departments d ON d.id = wta.department_id AND d.website_id = wta.website_id
+          LEFT JOIN website_classes c ON c.id = wta.class_id AND c.website_id = wta.website_id
+          LEFT JOIN website_sections sec ON sec.id = wta.section_id AND sec.website_id = wta.website_id
+          LEFT JOIN website_sessions ses ON ses.id = wta.session_id AND ses.website_id = wta.website_id
+          LEFT JOIN website_semesters sem ON sem.id = wta.semester_id AND sem.website_id = wta.website_id
+          WHERE wta.website_id = $1 AND wta.subject_id IS NULL
+        `;
+        const params: any[] = [websiteId];
+        if (departmentId && departmentId !== 'all') {
+          params.push(departmentId);
+          sql += ` AND wta.department_id = $${params.length}`;
+        }
+        if (classId && classId !== 'all') {
+          params.push(classId);
+          sql += ` AND wta.class_id = $${params.length}`;
+        }
+        if (teacherId && teacherId !== 'all') {
+          params.push(teacherId);
+          sql += ` AND wta.teacher_id = $${params.length}`;
+        }
+        if (sessionId && sessionId !== 'all') {
+          params.push(sessionId);
+          sql += ` AND wta.session_id = $${params.length}`;
+        }
+        if (semesterId && semesterId !== 'all') {
+          params.push(semesterId);
+          sql += ` AND wta.semester_id = $${params.length}`;
+        }
+        if (sectionId && sectionId !== 'all') {
+          params.push(sectionId);
+          sql += ` AND wta.section_id = $${params.length}`;
+        }
+        sql += ` ORDER BY wta.is_primary DESC, d.name ASC NULLS LAST, c.name ASC NULLS LAST, t.name ASC, wta.id DESC`;
 
-    const [assignRes, teachersRes, departmentsRes, classesRes, sectionsRes, sessionsRes, semestersRes] = await Promise.all([
-      queryDb(sql, params),
-      queryDb(`
-        SELECT t.id, t.name, t.email, COALESCE(t.phone, t.number) AS number, t.is_active, des.title AS designation_title
-        FROM website_teachers t
-        LEFT JOIN website_teacher_designation des ON des.id = t.designation_id
-        WHERE t.website_id = $1 AND t.is_active = TRUE
-        ORDER BY t.name ASC
-      `, [websiteId]),
-      academicConfig.use_department
-        ? queryDb(`SELECT id, name, code FROM website_departments WHERE website_id = $1 ORDER BY name ASC`, [websiteId])
-        : Promise.resolve({ rows: [] }),
-      academicConfig.use_class
-        ? queryDb(`SELECT id, name, code FROM website_classes WHERE website_id = $1 ORDER BY name ASC`, [websiteId])
-        : Promise.resolve({ rows: [] }),
-      academicConfig.use_section
-        ? queryDb(`SELECT id, name, capacity, room_number FROM website_sections WHERE website_id = $1 ORDER BY name ASC`, [websiteId])
-        : Promise.resolve({ rows: [] }),
-      academicConfig.use_session
-        ? queryDb(`SELECT id, name, status FROM website_sessions WHERE website_id = $1 ORDER BY (status = 'active') DESC, name DESC`, [websiteId])
-        : Promise.resolve({ rows: [] }),
-      academicConfig.use_semester
-        ? queryDb(`SELECT id, name, code, order_no, status FROM website_semesters WHERE website_id = $1 ORDER BY order_no ASC, name ASC`, [websiteId])
-        : Promise.resolve({ rows: [] }),
-    ]);
+        const [assignRes, teachersRes, departmentsRes, classesRes, sectionsRes, sessionsRes, semestersRes] = await Promise.all([
+          queryDb(sql, params),
+          queryDb(`
+            SELECT t.id, t.name, t.email, COALESCE(t.phone, t.number) AS number, t.is_active, des.title AS designation_title
+            FROM website_teachers t
+            LEFT JOIN website_teacher_designation des ON des.id = t.designation_id
+            WHERE t.website_id = $1 AND t.is_active = TRUE
+            ORDER BY t.name ASC
+          `, [websiteId]),
+          academicConfig.use_department
+            ? queryDb(`SELECT id, name, code FROM website_departments WHERE website_id = $1 ORDER BY name ASC`, [websiteId])
+            : Promise.resolve({ rows: [] }),
+          academicConfig.use_class
+            ? queryDb(`SELECT id, name, code FROM website_classes WHERE website_id = $1 ORDER BY name ASC`, [websiteId])
+            : Promise.resolve({ rows: [] }),
+          academicConfig.use_section
+            ? queryDb(`SELECT id, name, capacity, room_number FROM website_sections WHERE website_id = $1 ORDER BY name ASC`, [websiteId])
+            : Promise.resolve({ rows: [] }),
+          academicConfig.use_session
+            ? queryDb(`SELECT id, name, status FROM website_sessions WHERE website_id = $1 ORDER BY (status = 'active') DESC, name DESC`, [websiteId])
+            : Promise.resolve({ rows: [] }),
+          academicConfig.use_semester
+            ? queryDb(`SELECT id, name, code, order_no, status FROM website_semesters WHERE website_id = $1 ORDER BY order_no ASC, name ASC`, [websiteId])
+            : Promise.resolve({ rows: [] }),
+        ]);
+
+        return {
+          assignments: assignRes.rows,
+          available_teachers: teachersRes.rows,
+          available_departments: departmentsRes.rows,
+          available_classes: classesRes.rows,
+          available_sections: sectionsRes.rows,
+          available_sessions: sessionsRes.rows,
+          available_semesters: semestersRes.rows,
+        };
+      },
+      120
+    );
 
     return NextResponse.json({
       success: true,
-      assignments: assignRes.rows,
-      available_teachers: teachersRes.rows,
-      available_departments: departmentsRes.rows,
-      available_classes: classesRes.rows,
-      available_sections: sectionsRes.rows,
-      available_sessions: sessionsRes.rows,
-      available_semesters: semestersRes.rows,
+      ...payload,
       academicConfig,
       permissions: getAdminModuleActionPermissions(auth, CLASS_TEACHER_MODULES),
     });
@@ -236,6 +248,7 @@ export async function POST(request: any, context: any) {
       WHERE wta.id = $1 AND wta.website_id = $2
     `, [savedId, websiteId]);
 
+    await invalidateApiRedisNamespace('admin_class_teacher', websiteId);
     return NextResponse.json({
       success: true,
       assignment: enriched.rows[0],
@@ -335,6 +348,7 @@ export async function PUT(request: any, context: any) {
       websiteId,
     ]);
 
+    await invalidateApiRedisNamespace('admin_class_teacher', websiteId);
     return NextResponse.json({
       success: true,
       message: 'Class teacher assignment updated successfully.',
@@ -359,6 +373,7 @@ export async function DELETE(request: any, context: any) {
     if (delRes.rows.length === 0) {
       return NextResponse.json({ success: false, error: 'Assignment not found.' }, { status: 404 });
     }
+    await invalidateApiRedisNamespace('admin_class_teacher', auth.website.id);
     return NextResponse.json({
       success: true,
       message: 'Class teacher assignment removed successfully.',

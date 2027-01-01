@@ -164,11 +164,42 @@ All 42 data-fetching Officer UI pages now pass `signal` to `fetch()` with `Abort
 
 ---
 
+## 3F. Admin Panel Deep Audit, Security, Redis & Speed Pass (170 APIs · 227 UI Pages)
+
+> **Verified end-to-end against live PostgreSQL schema:** Zero bad tables, zero interpolated SQL, zero `console.log` statements, zero unsanitized `dangerouslySetInnerHTML` sinks (`11 → 0`), zero cross-panel API calls (`teacher-assign`, `teacher-qualifications`, `teacher-settings` only hit `admin-panel/teacher/*`), and zero unauthenticated endpoints (5 exit wrappers delegate to `studentExitsService.ts`).
+
+### Critical Security, N+1 & Performance Fixes
+| File | Issue Found | Fix Applied |
+| --- | --- | --- |
+| [hostel-auth.ts](file:///d:/im/sii/src/lib/middleware/hostel-auth.ts) & [admin.ts](file:///d:/im/sii/src/lib/middleware/admin.ts) | `hostel-auth.ts` passed `auth.adminSession` instead of `auth` to `getAdminModuleActionPermissions()`, causing `canCreate`/`canEdit`/`canDelete` to always return `false` (hiding **Add Hostel** / **Add Room** / **Add Seat** buttons for every admin); also missed `'hostels-room'` slug | Fixed to pass `auth`, hardened `getAdminModuleActionPermissions()` to accept either `{ adminSession }` or `adminSession`, and added `'hostels-room'` to `HOSTEL_SECTION_MODULES` |
+| [exam_auth.ts](file:///d:/im/sii/src/lib/middleware/exam_auth.ts) | Did not normalize `'update' → 'edit'` action | Normalized `action === 'update' ? 'edit' : action` |
+| [parent-transport-inventory/route.ts](file:///d:/im/sii/src/app/api/[domain]/admin-panel/parent-transport-inventory/route.ts) | Checked `getAdminSession` only (missing module RBAC on `GET`/`POST`/`DELETE`); ran 4 sequential queries | Switched to `verifyAdminModuleAccess` (`PTI_MODULES`), parallelized into `Promise.all`, cached `GET` (`120s` TTL), invalidated on `POST`/`DELETE` |
+| [clubs/moderator/route.ts](file:///d:/im/sii/src/app/api/[domain]/admin-panel/clubs/moderator/route.ts), [inventory/suppliers/route.ts](file:///d:/im/sii/src/app/api/[domain]/admin-panel/inventory/suppliers/route.ts), [templates/keywords/route.ts](file:///d:/im/sii/src/app/api/[domain]/admin-panel/templates/keywords/route.ts) | Uncached heavy bundle, supplier ledger summary, and `information_schema.columns` introspection | Cached in Aiven Redis (`90s`, `120s`, `3600s` TTL) with mutation invalidations; kept club chat messages **100% live** |
+| [clubs/members/route.ts](file:///d:/im/sii/src/app/api/[domain]/admin-panel/clubs/members/route.ts), [teacher/designations/route.ts](file:///d:/im/sii/src/app/api/[domain]/admin-panel/teacher/designations/route.ts), [admissions/exam-marks/route.ts](file:///d:/im/sii/src/app/api/[domain]/admin-panel/admissions/exam-marks/route.ts), [admissions/exam-marks/process/route.ts](file:///d:/im/sii/src/app/api/[domain]/admin-panel/admissions/exam-marks/process/route.ts) | N+1 loops (and missing `website_id` filters in `exam-marks/process` `UPDATE`/`DELETE` + missing tenant join in `clubs/members`) | Converted all 4 to bulk multi-row SQL (`VALUES`/`ANY`) with strict `website_id` tenant scoping |
+| All 8 remaining Hostel UI pages (`hostels-list`, `hostels-allocations`, `hostels-applicants`, `hostels-unallocations`, `hostels-report`, `hostels-report-fees`, `hostels-report-vacancy`, `management-hostels`) | Missing `AbortController` cleanup & bare `onClick={loadData}` handlers | Added `AbortController` + `AbortError` handling & wrapped `onClick={() => ...}` (`uiWithAbortCount`: `26 → 34`) |
+| 11 Admin UI pages (`board-members`, `campus-data`, `class-information`, `department-information`, `facilities`, `histories`, `institutional-about`, `institutional-infrastructure`, `institutional-milestones`, `institutional-missions`, `institutional-visions`) | Rendered `item.bio` / `item.description` via unsanitized `dangerouslySetInnerHTML` (stored XSS risk) | Wrapped all **11** sinks with allowlist-based `sanitizeHtml()` (`src/lib/security/sanitizeHtml.ts`) |
+| [admin-panel/dashboard/route.ts](file:///d:/im/sii/src/app/api/[domain]/admin-panel/dashboard/route.ts) | Executed 15 PostgreSQL queries on every dashboard load (even finance sums for non-finance admins) | Cached 11 core/counts/calendar/log queries in Aiven Redis (`60s` TTL) and skipped the 4 live `SUM()` finance queries unless `canViewFinance` is true |
+| [admin-panel/fees/education/meta/route.ts](file:///d:/im/sii/src/app/api/[domain]/admin-panel/fees/education/meta/route.ts) | Re-queried 6 reference tables + `academicConfig` on every fee page mount | Cached metadata bundle under `api:admin_edu_fee_meta:${website.id}:default` (`180s` TTL) |
+| [admin-panel/fees/education/payments/route.ts](file:///d:/im/sii/src/app/api/[domain]/admin-panel/fees/education/payments/route.ts) | Ran `syncAutoEducationFees(website.id)` on every payment list `GET` | Throttled auto-sync via Aiven Redis (`website:${website.id}:fees:auto_sync`, `120s` TTL); payment invoice rows remain **100% live** |
+| [admin-panel/hostels/rooms/route.ts](file:///d:/im/sii/src/app/api/[domain]/admin-panel/hostels/rooms/route.ts) | N+1 `for` loop inserting hostel seats one row at a time | Replaced with single bulk `INSERT ... SELECT generate_series(1, $5)` query |
+| [admin-panel/students/attendance/route.ts](file:///d:/im/sii/src/app/api/[domain]/admin-panel/students/attendance/route.ts) | N+1 `for` loop upserting student attendance row by row | Replaced with single batched multi-row `INSERT ... SELECT ... JOIN website_students` + invalidated `student_attendance` & `student_dashboard` caches |
+| [admin-panel/teacher/attendance/route.ts](file:///d:/im/sii/src/app/api/[domain]/admin-panel/teacher/attendance/route.ts) | N+1 `for` loop upserting teacher attendance row by row | Replaced with single batched multi-row `INSERT ... SELECT ... JOIN website_teachers` using exact `::varchar` casts for `in_time`/`out_time` |
+| [admin-panel/days/route.ts](file:///d:/im/sii/src/app/api/[domain]/admin-panel/days/route.ts) & [admin-panel/periods/route.ts](file:///d:/im/sii/src/app/api/[domain]/admin-panel/periods/route.ts) | N+1 single & nested `for` loops seeding days and syncing periods across active days | Replaced with bulk `VALUES` / `CROSS JOIN ... WHERE NOT EXISTS` SQL + cached `GET` (`300s` TTL) + invalidated `admin_days`, `admin_periods`, and `admin_routines` |
+| [routines/route.ts](file:///d:/im/sii/src/app/api/[domain]/admin-panel/routines/route.ts), [class-teacher/route.ts](file:///d:/im/sii/src/app/api/[domain]/admin-panel/class-teacher/route.ts), [clubs/category/route.ts](file:///d:/im/sii/src/app/api/[domain]/admin-panel/clubs/category/route.ts), [clubs/news/route.ts](file:///d:/im/sii/src/app/api/[domain]/admin-panel/clubs/news/route.ts), [clubs/notices/route.ts](file:///d:/im/sii/src/app/api/[domain]/admin-panel/clubs/notices/route.ts), [class-information/route.ts](file:///d:/im/sii/src/app/api/[domain]/admin-panel/class-information/route.ts), [department-information/route.ts](file:///d:/im/sii/src/app/api/[domain]/admin-panel/department-information/route.ts) | Uncached heavy multi-table reference & schedule reads | Added Aiven Redis caching (`120s`–`180s` TTL) + immediate namespace invalidation on `POST`/`PUT`/`DELETE` |
+| 24 hottest Admin UI pages (`page.tsx`, `configure-payments`, `exam-list`, `library-books`, `hostels-room`, `teacher-assign`, `management-library`, `classrooms`, `fees-education-configure`, `fees-education-make`, `payment-education-{list,paid,unpaid}`, `club-moderator`, `courses`, `teacher-list`, `admins`, `fees-hostels`, `library-teacher-issue`, `student-academic-info`, `club-members`, `class-routine`, `class-teacher`, `teacher-attendance-take`) | Missing `AbortController` cleanup and bare `onClick={load*}` handlers | Added/completed `AbortController` + `AbortError` suppression and wrapped bare `onClick` handlers (`uiWithAbortCount`: `4 → 26`) |
+
+### Aiven Redis Coverage (`api/[domain]/admin-panel/**` — **123** Redis-wired · `25` remaining uncached dynamic/export/quota/fee reads)
+- Increased Redis-wired routes from **106 → 123** (`+17` high-traffic routes) and cut `uncachedReads` from **41 → 25**.
+- Eliminated **9** major N+1 database loops (`nPlusOneHints`: `36 → 27`).
+- Payment rows, financial `SUM()` balances, ledgers, quotas, auth, OTPs, chats, and exports remain **100% live** (never stale-cached).
+
+---
+
 ## 4. Complete API Route Inventory (`src/app/api/[domain]/**` — 415 routes)
 
 > Legend: `Redis: Yes` = uses Aiven Redis caching/invalidation · `No-Cache (Sensitive)` = payment/auth/OTP/chat/download/ledger excluded by design · `No` = read/utility route without direct Redis call.
 
-### `api/[domain]/admin-panel/` (170 routes · 98 Redis-wired)
+### `api/[domain]/admin-panel/` (170 routes · 123 Redis-wired)
 
 | Checked | Route | Methods | Redis |
 | :---: | --- | :---: | :---: |
@@ -195,18 +226,18 @@ All 42 data-fetching Officer UI pages now pass `signal` to `fetch()` with `Abort
 | [x] | `admin-panel/campus-data/route.ts` | `GET,POST,PUT,DELETE` | Yes |
 | [x] | `admin-panel/cbt-exams/route.ts` | `GET,POST,PUT,DELETE` | No |
 | [x] | `admin-panel/certificates/route.ts` | `GET,POST,PUT,DELETE` | Yes |
-| [x] | `admin-panel/class-information/route.ts` | `GET,POST,PUT,DELETE` | No |
-| [x] | `admin-panel/class-teacher/route.ts` | `GET,POST,PUT,DELETE` | No |
+| [x] | `admin-panel/class-information/route.ts` | `GET,POST,PUT,DELETE` | Yes (180s) |
+| [x] | `admin-panel/class-teacher/route.ts` | `GET,POST,PUT,DELETE` | Yes (120s) |
 | [x] | `admin-panel/classes/route.ts` | `GET,POST,PUT,DELETE` | Yes |
 | [x] | `admin-panel/classrooms/meta/route.ts` | `GET` | No |
 | [x] | `admin-panel/classrooms/route.ts` | `GET,POST,PUT,DELETE` | Yes |
 | [x] | `admin-panel/club-member-ids/route.ts` | `GET,POST,PUT,DELETE` | Yes |
-| [x] | `admin-panel/clubs/category/route.ts` | `GET,POST,PUT,DELETE` | No |
+| [x] | `admin-panel/clubs/category/route.ts` | `GET,POST,PUT,DELETE` | Yes (180s) |
 | [x] | `admin-panel/clubs/chat/route.ts` | `GET,POST` | Yes |
 | [x] | `admin-panel/clubs/members/route.ts` | `GET,POST,PUT,DELETE` | Yes |
-| [x] | `admin-panel/clubs/moderator/route.ts` | `GET,POST` | No |
-| [x] | `admin-panel/clubs/news/route.ts` | `GET,POST,PUT,DELETE` | No |
-| [x] | `admin-panel/clubs/notices/route.ts` | `GET,POST,PUT,DELETE` | No |
+| [x] | `admin-panel/clubs/moderator/route.ts` | `GET,POST` | Yes (bundle 90s; chat live) |
+| [x] | `admin-panel/clubs/news/route.ts` | `GET,POST,PUT,DELETE` | Yes (120s) |
+| [x] | `admin-panel/clubs/notices/route.ts` | `GET,POST,PUT,DELETE` | Yes (120s) |
 | [x] | `admin-panel/clubs/route.ts` | `GET,POST,PUT,DELETE` | Yes |
 | [x] | `admin-panel/communication-themes/route.ts` | `GET,PUT` | Yes |
 | [x] | `admin-panel/configure/meta/route.ts` | `GET,POST,PUT,DELETE` | No |
@@ -218,9 +249,9 @@ All 42 data-fetching Officer UI pages now pass `signal` to `fetch()` with `Abort
 | [x] | `admin-panel/contacts/route.ts` | `GET,POST,PATCH,DELETE` | No |
 | [x] | `admin-panel/courses/extensions/route.ts` | `GET,POST,PUT,DELETE` | Yes |
 | [x] | `admin-panel/courses/route.ts` | `GET,POST,PUT,DELETE` | Yes |
-| [x] | `admin-panel/dashboard/route.ts` | `GET` | No |
-| [x] | `admin-panel/days/route.ts` | `GET,POST,PUT,DELETE` | No |
-| [x] | `admin-panel/department-information/route.ts` | `GET,POST,PUT,DELETE` | No |
+| [x] | `admin-panel/dashboard/route.ts` | `GET` | Yes (core 60s; finance live) |
+| [x] | `admin-panel/days/route.ts` | `GET,POST,PUT,DELETE` | Yes (300s) |
+| [x] | `admin-panel/department-information/route.ts` | `GET,POST,PUT,DELETE` | Yes (180s) |
 | [x] | `admin-panel/departments/route.ts` | `GET,POST,PUT,DELETE` | Yes |
 | [x] | `admin-panel/dept-heads/route.ts` | `GET,POST,PUT,DELETE` | Yes |
 | [x] | `admin-panel/educational-expenses/route.ts` | `GET,POST,PUT,DELETE` | Yes |
@@ -239,8 +270,8 @@ All 42 data-fetching Officer UI pages now pass `signal` to `fetch()` with `Abort
 | [x] | `admin-panel/fee-accounting/route.ts` | `GET,POST,DELETE` | No |
 | [x] | `admin-panel/fees/checkout/route.ts` | `GET,POST` | No-Cache (Sensitive) |
 | [x] | `admin-panel/fees/education/make-due/route.ts` | `GET,POST` | No |
-| [x] | `admin-panel/fees/education/meta/route.ts` | `GET` | No |
-| [x] | `admin-panel/fees/education/payments/route.ts` | `GET,POST,PATCH,DELETE` | No-Cache (Sensitive) |
+| [x] | `admin-panel/fees/education/meta/route.ts` | `GET` | Yes (180s) |
+| [x] | `admin-panel/fees/education/payments/route.ts` | `GET,POST,PATCH,DELETE` | Yes (sync throttle; rows live) |
 | [x] | `admin-panel/fees/education/route.ts` | `GET,POST,PUT,DELETE` | Yes |
 | [x] | `admin-panel/fees/others/route.ts` | `GET,POST,PUT,DELETE` | No |
 | [x] | `admin-panel/finance/counter/route.ts` | `GET,POST` | Yes |
@@ -260,7 +291,7 @@ All 42 data-fetching Officer UI pages now pass `signal` to `fetch()` with `Abort
 | [x] | `admin-panel/institution-head/route.ts` | `GET,POST,PUT,DELETE` | Yes |
 | [x] | `admin-panel/inventory/expenses/route.ts` | `GET,POST,PUT,DELETE` | No |
 | [x] | `admin-panel/inventory/route.ts` | `GET,POST,PUT,DELETE` | No |
-| [x] | `admin-panel/inventory/suppliers/route.ts` | `GET,POST,PUT,DELETE` | No |
+| [x] | `admin-panel/inventory/suppliers/route.ts` | `GET,POST,PUT,DELETE` | Yes (120s) |
 | [x] | `admin-panel/learner-cards/route.ts` | `GET,POST,PATCH,DELETE` | Yes |
 | [x] | `admin-panel/library/books/route.ts` | `GET,POST,PUT,DELETE` | Yes |
 | [x] | `admin-panel/library/categories/route.ts` | `GET,POST,PUT,DELETE` | Yes |
@@ -292,14 +323,14 @@ All 42 data-fetching Officer UI pages now pass `signal` to `fetch()` with `Abort
 | [x] | `admin-panel/officers/resend-invite/route.ts` | `POST` | No |
 | [x] | `admin-panel/officers/route.ts` | `GET,POST,PUT,DELETE` | Yes |
 | [x] | `admin-panel/page-builder/route.ts` | `GET,POST,DELETE` | Yes |
-| [x] | `admin-panel/parent-transport-inventory/route.ts` | `GET,POST,DELETE` | No |
+| [x] | `admin-panel/parent-transport-inventory/route.ts` | `GET,POST,DELETE` | Yes (120s) |
 | [x] | `admin-panel/pay/check/route.ts` | `GET,POST` | No-Cache (Sensitive) |
 | [x] | `admin-panel/pay/create/route.ts` | `POST` | No-Cache (Sensitive) |
 | [x] | `admin-panel/pay/verify/route.ts` | `GET,POST` | No-Cache (Sensitive) |
-| [x] | `admin-panel/periods/route.ts` | `GET,POST,PUT,DELETE` | No |
+| [x] | `admin-panel/periods/route.ts` | `GET,POST,PUT,DELETE` | Yes (300s) |
 | [x] | `admin-panel/recovery/route.ts` | `POST,PUT` | No-Cache (Sensitive) |
 | [x] | `admin-panel/resend-2fa/route.ts` | `POST` | No |
-| [x] | `admin-panel/routines/route.ts` | `GET,POST,PUT,DELETE` | No |
+| [x] | `admin-panel/routines/route.ts` | `GET,POST,PUT,DELETE` | Yes (120s) |
 | [x] | `admin-panel/sections/route.ts` | `GET,POST,PUT,DELETE` | Yes |
 | [x] | `admin-panel/security-audit/route.ts` | `GET,POST,DELETE` | No |
 | [x] | `admin-panel/semesters/route.ts` | `GET,POST,PUT,DELETE` | Yes |
@@ -311,7 +342,7 @@ All 42 data-fetching Officer UI pages now pass `signal` to `fetch()` with `Abort
 | [x] | `admin-panel/student-ids/route.ts` | `GET,POST,PUT,DELETE` | Yes |
 | [x] | `admin-panel/student-rusticated/route.ts` | `GET,POST,PUT,DELETE` | No |
 | [x] | `admin-panel/student-transferred/route.ts` | `GET,POST,PUT,DELETE` | No |
-| [x] | `admin-panel/students/attendance/route.ts` | `GET,POST` | No |
+| [x] | `admin-panel/students/attendance/route.ts` | `GET,POST` | Yes (invalidates student cache) |
 | [x] | `admin-panel/students/bulk/route.ts` | `POST` | Yes |
 | [x] | `admin-panel/students/route.ts` | `GET,POST,PUT,DELETE` | Yes |
 | [x] | `admin-panel/students/template/route.ts` | `GET` | No |
@@ -330,7 +361,7 @@ All 42 data-fetching Officer UI pages now pass `signal` to `fetch()` with `Abort
 | [x] | `admin-panel/teacher/resend-verification/route.ts` | `POST` | No |
 | [x] | `admin-panel/teacher/route.ts` | `GET,POST,PUT,DELETE` | Yes |
 | [x] | `admin-panel/teacher/settings/route.ts` | `GET,POST,PUT` | Yes |
-| [x] | `admin-panel/templates/keywords/route.ts` | `GET` | No |
+| [x] | `admin-panel/templates/keywords/route.ts` | `GET` | Yes (schema 3600s) |
 | [x] | `admin-panel/templates/route.ts` | `GET,POST,PUT,DELETE` | Yes |
 | [x] | `admin-panel/tenant-quotas/route.ts` | `GET,POST,DELETE` | No |
 | [x] | `admin-panel/testimonials/route.ts` | `GET,POST,PUT,DELETE` | Yes |

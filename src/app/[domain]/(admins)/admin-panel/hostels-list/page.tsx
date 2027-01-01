@@ -45,14 +45,14 @@ export default function HostelsListPage() {
     is_active: true,
   });
 
-  const fetchHostels = useCallback(async () => {
+  const fetchHostels = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
       const params = new URLSearchParams();
       if (searchTerm.trim()) params.set('search', searchTerm.trim());
       if (selectedGender !== 'all') params.set('gender', selectedGender);
       if (selectedStatus !== 'all') params.set('status', selectedStatus);
-      const res = await fetch(getApiEndpoint(`admin-panel/hostels?${params.toString()}`), { credentials: 'include' });
+      const res = await fetch(getApiEndpoint(`admin-panel/hostels?${params.toString()}`), { credentials: 'include', signal });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Failed to load hostels.');
       const p = data.payload || data;
@@ -62,14 +62,17 @@ export default function HostelsListPage() {
       setCurrency(data.currency || p.currency || 'BDT');
       if (data.permissions || p.permissions) setPermissions(data.permissions || p.permissions);
     } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       toast.error(err.message || 'Failed to load hostels.');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getApiEndpoint, searchTerm, selectedGender, selectedStatus]);
 
   useEffect(() => {
-    fetchHostels();
+    const controller = new AbortController();
+    fetchHostels(controller.signal);
+    return () => controller.abort();
   }, [fetchHostels]);
 
   const openCreateForm = () => {
@@ -164,7 +167,7 @@ export default function HostelsListPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={fetchHostels} className="magic-btn-secondary text-xs py-1.5 px-3 inline-flex items-center gap-1.5 cursor-pointer">
+          <button type="button" onClick={() => fetchHostels()} className="magic-btn-secondary text-xs py-1.5 px-3 inline-flex items-center gap-1.5 cursor-pointer">
             <FiRefreshCw className="w-3.5 h-3.5" /> {t('Refresh')}
           </button>
           {permissions.canCreate && (

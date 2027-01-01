@@ -220,18 +220,16 @@ export async function POST(request: any, context: any) {
     const room = insertRoom.rows[0];
 
     let generatedSeats: any[] = [];
-    if (auto_generate_seats) {
-      for (let i = 1; i <= parsedCap; i++) {
-        const seatLabel = `${cleanRoomNo}-S${i}`;
-        const seatIns = await client.query(
-          `INSERT INTO website_hostel_seats (website_id, hostel_id, room_id, seat_number, status, is_active)
-           VALUES ($1, $2, $3, $4, 'vacant', TRUE)
-           ON CONFLICT (room_id, seat_number) DO NOTHING
-           RETURNING *`,
-          [website.id, hostel_id, room.id, seatLabel]
-        );
-        if (seatIns.rows[0]) generatedSeats.push(seatIns.rows[0]);
-      }
+    if (auto_generate_seats && parsedCap > 0) {
+      const seatIns = await client.query(
+        `INSERT INTO website_hostel_seats (website_id, hostel_id, room_id, seat_number, status, is_active)
+         SELECT $1, $2, $3, $4 || '-S' || gs::text, 'vacant', TRUE
+         FROM generate_series(1, $5::int) AS gs
+         ON CONFLICT (room_id, seat_number) DO NOTHING
+         RETURNING *`,
+        [website.id, hostel_id, room.id, cleanRoomNo, parsedCap]
+      );
+      generatedSeats = seatIns.rows;
     }
 
     await client.query('COMMIT');

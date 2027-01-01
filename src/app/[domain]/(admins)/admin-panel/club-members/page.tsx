@@ -47,7 +47,7 @@ export default function ClubMembersPage() {
             setTimeout(() => setToastMessage(null), 4000);
         }
     };
-    const fetchMembers = async () => {
+    const fetchMembers = async (signal?: AbortSignal) => {
         setLoading(true);
         try {
             let url = `/api/${domain}/admin-panel/clubs/members?`;
@@ -61,7 +61,7 @@ export default function ClubMembersPage() {
                 url += `chat_only=true&`;
             if (searchTerm.trim())
                 url += `search=${encodeURIComponent(searchTerm.trim())}&`;
-            const res = await fetch(url);
+            const res = await fetch(url, { signal });
             const data = await res.json();
             if (data.success) {
                 setMembers(data.members || []);
@@ -79,15 +79,19 @@ export default function ClubMembersPage() {
             }
         }
         catch (err: any) {
+            if (err?.name === 'AbortError') return;
             console.error('Fetch members error:', err);
             showToast('Network error while loading club members.', true);
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
     useEffect(() => {
-        fetchMembers();
+        if (!domain) return;
+        const controller = new AbortController();
+        fetchMembers(controller.signal);
+        return () => controller.abort();
     }, [domain, selectedClub, selectedRole, selectedStatus, chatOnly]);
     const handleSearchSubmit = (e: any) => {
         e.preventDefault();

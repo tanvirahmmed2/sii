@@ -15,14 +15,14 @@ export default function ManagementLibraryPage() {
     const [currentPage, setCurrentPage] = useState<any>(1);
     const [pageSize, setPageSize] = useState<any>(10);
     const [searchTerm, setSearchTerm] = useState<any>('');
-    const loadDashboardData = useCallback(async () => {
+    const loadDashboardData = useCallback(async (signal?: AbortSignal) => {
         setLoading(true);
         setError(null);
         try {
             const [statsRes, studentRes, teacherRes] = await Promise.all([
-                fetch(getApiEndpoint('admin-panel/library/stats')),
-                fetch(getApiEndpoint('admin-panel/library/student-circulation?limit=100')),
-                fetch(getApiEndpoint('admin-panel/library/teacher-circulation?limit=100')),
+                fetch(getApiEndpoint('admin-panel/library/stats'), { signal }),
+                fetch(getApiEndpoint('admin-panel/library/student-circulation?limit=100'), { signal }),
+                fetch(getApiEndpoint('admin-panel/library/teacher-circulation?limit=100'), { signal }),
             ]);
             const [statsData, studentData, teacherData] = await Promise.all([
                 statsRes.json(),
@@ -36,15 +36,18 @@ export default function ManagementLibraryPage() {
             if (teacherData.success)
                 setRecentTeacherCirc(teacherData.issues || []);
         }
-        catch {
+        catch (err: any) {
+            if (err?.name === 'AbortError') return;
             setError('Network error while retrieving library management dashboard metrics.');
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     }, [getApiEndpoint]);
     useEffect(() => {
-        loadDashboardData();
+        const controller = new AbortController();
+        loadDashboardData(controller.signal);
+        return () => controller.abort();
     }, [loadDashboardData]);
     useEffect(() => {
         setCurrentPage(1);
@@ -76,7 +79,7 @@ export default function ManagementLibraryPage() {
           <p className="text-xs text-fg-subtle mt-0.5">
             {t("Central operational overview for campus library inventory, shelf rack capacities, circulation metrics, and quick desk access.")}</p>
         </div>
-        <button onClick={loadDashboardData} disabled={loading} className="inline-flex items-center px-3 py-1.5 text-xs font-medium text-fg-muted text-fg bg-surface bg-surface-hover border border-border rounded hover:bg-bg-subtle hover:bg-surface-muted transition-colors self-start sm:self-auto cursor-pointer">
+        <button onClick={() => loadDashboardData()} disabled={loading} className="inline-flex items-center px-3 py-1.5 text-xs font-medium text-fg-muted text-fg bg-surface bg-surface-hover border border-border rounded hover:bg-bg-subtle hover:bg-surface-muted transition-colors self-start sm:self-auto cursor-pointer">
           {loading ? 'Refreshing...' : 'Refresh Statistics'}
         </button>
       </div>

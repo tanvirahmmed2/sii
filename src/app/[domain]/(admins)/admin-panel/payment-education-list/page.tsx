@@ -86,9 +86,9 @@ export default function PaymentEducationListPage() {
     setTimeout(() => setFeedback(null), 4000);
   };
 
-  const loadMeta = async () => {
+  const loadMeta = async (signal?: AbortSignal) => {
     try {
-      const res = await fetch(`/api/${domain}/admin-panel/fees/education/meta`);
+      const res = await fetch(`/api/${domain}/admin-panel/fees/education/meta`, { signal });
       if (res.ok) {
         const json = await res.json();
         if (json.success) {
@@ -102,12 +102,13 @@ export default function PaymentEducationListPage() {
           });
         }
       }
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       console.error('Error loading meta:', err);
     }
   };
 
-  const loadPayments = async (page: number = 1) => {
+  const loadPayments = async (page: number = 1, signal?: AbortSignal) => {
     setLoading(true);
     try {
       const qParams = new URLSearchParams({
@@ -121,7 +122,7 @@ export default function PaymentEducationListPage() {
         fee_type: selectedFeeType,
         search,
       });
-      const res = await fetch(`/api/${domain}/admin-panel/fees/education/payments?${qParams.toString()}`);
+      const res = await fetch(`/api/${domain}/admin-panel/fees/education/payments?${qParams.toString()}`, { signal });
       if (res.ok) {
         const json = await res.json();
         if (json.success) {
@@ -130,20 +131,27 @@ export default function PaymentEducationListPage() {
           if (json.stats) setStats(json.stats);
         }
       }
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       console.error('Error loading payments:', err);
       showFeedback('error', 'Network error loading payment records.');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadMeta();
+    if (!domain) return;
+    const controller = new AbortController();
+    loadMeta(controller.signal);
+    return () => controller.abort();
   }, [domain]);
 
   useEffect(() => {
-    loadPayments(1);
+    if (!domain) return;
+    const controller = new AbortController();
+    loadPayments(1, controller.signal);
+    return () => controller.abort();
   }, [domain, selectedStatus, selectedDepartment, selectedSession, selectedSemester, selectedClass, selectedFeeType]);
 
   const handleSearchSubmit = (e: any) => {

@@ -232,22 +232,23 @@ export async function POST(request: any, context: any) {
       return NextResponse.json({ success: false, error: 'Please select at least one student to enroll.' }, { status: 400 });
     }
 
-    let enrolledCount = 0;
-    for (const sid of studentIds) {
-      await queryDb(
-        `INSERT INTO website_student_club_members (
-           website_id, club_id, student_id, role, status, can_access_chat, joined_date
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7)
-         ON CONFLICT (website_id, club_id, student_id) DO UPDATE
-         SET role = EXCLUDED.role,
-             status = EXCLUDED.status,
-             can_access_chat = EXCLUDED.can_access_chat,
-             joined_date = EXCLUDED.joined_date,
-             updated_at = CURRENT_TIMESTAMP`,
-        [website.id, clubId, sid, role, status, canAccessChat, joinedDate]
-      );
-      enrolledCount++;
-    }
+    const uniqueStudentIds = Array.from(new Set(studentIds));
+    const bulkRes = await queryDb(
+      `INSERT INTO website_student_club_members (
+         website_id, club_id, student_id, role, status, can_access_chat, joined_date
+       )
+       SELECT $1, $2, s.id, $3, $4, $5, $6
+       FROM website_students s
+       WHERE s.website_id = $1 AND s.id = ANY($7::bigint[])
+       ON CONFLICT (website_id, club_id, student_id) DO UPDATE
+       SET role = EXCLUDED.role,
+           status = EXCLUDED.status,
+           can_access_chat = EXCLUDED.can_access_chat,
+           joined_date = EXCLUDED.joined_date,
+           updated_at = CURRENT_TIMESTAMP`,
+      [website.id, clubId, role, status, canAccessChat, joinedDate, uniqueStudentIds]
+    );
+    const enrolledCount = bulkRes.rowCount || 0;
 
     await invalidateClubsCache(website.id);
     return NextResponse.json({

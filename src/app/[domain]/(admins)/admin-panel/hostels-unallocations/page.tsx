@@ -17,22 +17,25 @@ export default function HostelsUnallocationsPage() {
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
-      const res = await fetch(getApiEndpoint('admin-panel/hostels/allocations?status=active'), { credentials: 'include' });
+      const res = await fetch(getApiEndpoint('admin-panel/hostels/allocations?status=active'), { credentials: 'include', signal });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Failed to load active seat holders.');
       setAllocations((data.payload || data).allocations || []);
     } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       toast.error(err.message);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getApiEndpoint]);
 
   useEffect(() => {
-    loadData();
+    const controller = new AbortController();
+    loadData(controller.signal);
+    return () => controller.abort();
   }, [loadData]);
 
   const handleUnallocate = async (e: React.FormEvent) => {
@@ -68,7 +71,7 @@ export default function HostelsUnallocationsPage() {
           </h1>
           <p className="text-xs text-fg-muted">{t('Vacate pending or allocated hostel seats and stop future recurring seat fees.')}</p>
         </div>
-        <button type="button" onClick={loadData} className="magic-btn-secondary text-xs py-1.5 px-3 inline-flex items-center gap-1.5 cursor-pointer">
+        <button type="button" onClick={() => loadData()} className="magic-btn-secondary text-xs py-1.5 px-3 inline-flex items-center gap-1.5 cursor-pointer">
           <FiRefreshCw className="w-3.5 h-3.5" /> {t('Refresh')}
         </button>
       </div>

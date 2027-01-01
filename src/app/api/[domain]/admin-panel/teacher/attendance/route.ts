@@ -89,16 +89,24 @@ export async function POST(request: any, context: any) {
         if (records.length === 0 || !records[0]?.teacher_id) {
             return NextResponse.json({ success: false, error: 'No valid attendance records provided.' }, { status: 400 });
         }
-        const saved: any[] = [];
-        for (const rec of records) {
-            const { teacher_id, date = new Date().toISOString().split('T')[0], status = 'present', in_time = null, out_time = null, remark = null } = rec;
-            if (!teacher_id) continue;
-            const validStatus = ['present', 'absent', 'late', 'half_day', 'leave'].includes(status) ? status : 'present';
+        const validRecords = records.filter((rec: any) => rec?.teacher_id);
+        let saved: any[] = [];
+        if (validRecords.length > 0) {
+            const values: any[] = [];
+            const defaultDate = new Date().toISOString().split('T')[0];
+            const rowsSql = validRecords.map((rec: any, i: number) => {
+                const { teacher_id, date = defaultDate, status = 'present', in_time = null, out_time = null, remark = null } = rec;
+                const validStatus = ['present', 'absent', 'late', 'half_day', 'leave'].includes(status) ? status : 'present';
+                const o = i * 6;
+                values.push(teacher_id, date, validStatus, in_time || null, out_time || null, remark?.trim() || null);
+                return `($${o + 1}::bigint, $${o + 2}::date, $${o + 3}::text, $${o + 4}::varchar, $${o + 5}::varchar, $${o + 6}::text)`;
+            }).join(', ');
+            const pBase = values.length;
             const res = await queryDb(
                 `INSERT INTO website_teacher_attendance (website_id, teacher_id, date, status, in_time, out_time, remark)
-                 SELECT $1, wt.id, $3::date, $4, $5, $6, $7
-                 FROM website_teachers wt
-                 WHERE wt.id = $2 AND wt.website_id = $1
+                 SELECT $${pBase + 1}, wt.id, v.date, v.status, v.in_time, v.out_time, v.remark
+                 FROM (VALUES ${rowsSql}) AS v(teacher_id, date, status, in_time, out_time, remark)
+                 JOIN website_teachers wt ON wt.id = v.teacher_id AND wt.website_id = $${pBase + 1}
                  ON CONFLICT (website_id, teacher_id, date)
                  DO UPDATE SET
                    status = EXCLUDED.status,
@@ -107,9 +115,9 @@ export async function POST(request: any, context: any) {
                    remark = COALESCE(EXCLUDED.remark, website_teacher_attendance.remark),
                    updated_at = CURRENT_TIMESTAMP
                  RETURNING *`,
-                [website.id, teacher_id, date, validStatus, in_time || null, out_time || null, remark?.trim() || null]
+                [...values, website.id]
             );
-            if (res.rows[0]) saved.push(res.rows[0]);
+            saved = res.rows;
         }
         return NextResponse.json({
             success: true,

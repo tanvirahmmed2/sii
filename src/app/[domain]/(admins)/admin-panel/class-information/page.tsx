@@ -1,5 +1,6 @@
 'use client';
 import React, { useState, useEffect, useContext, useMemo, useCallback, useRef } from 'react';
+import { sanitizeHtml } from 'src/lib/security/sanitizeHtml';
 import dynamic from 'next/dynamic';
 import axios from 'axios';
 import Link from 'next/link';
@@ -521,7 +522,7 @@ export default function ClassInformationPage() {
                         Curriculum Syllabus (Tiptap Content)
                       </span>
                       <div className="line-clamp-3 text-[11px] leading-relaxed text-fg-subtle prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{
-                        __html: item.description
+                        __html: sanitizeHtml(item.description)
                     }}/>
                     </div> : <div className="pt-2 border-t border-border text-[11px] text-fg-subtle italic flex items-center gap-1.5">
 

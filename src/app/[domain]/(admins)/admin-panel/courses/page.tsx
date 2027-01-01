@@ -70,10 +70,10 @@ export default function AdminCoursesPage() {
   const [courseForm, setCourseForm] = useState(emptyCourseForm);
   const [discountForm, setDiscountForm] = useState(emptyDiscountForm);
 
-  const loadAll = async () => {
+  const loadAll = async (signal?: AbortSignal) => {
     try {
       setLoading(true);
-      const res = await fetch(getApiEndpoint('admin-panel/courses'));
+      const res = await fetch(getApiEndpoint('admin-panel/courses'), { signal });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to load courses');
       setOptions(
@@ -91,14 +91,17 @@ export default function AdminCoursesPage() {
       setEnrollments(data.enrollments || []);
       setTransactions(data.transactions || []);
     } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       toast.error(err.message);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadAll();
+    const controller = new AbortController();
+    loadAll(controller.signal);
+    return () => controller.abort();
   }, [getApiEndpoint]);
 
   const openCreateEditor = () => {

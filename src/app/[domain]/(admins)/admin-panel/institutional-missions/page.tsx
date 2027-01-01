@@ -1,5 +1,6 @@
 'use client';
 import React, { useState, useEffect, useContext, useMemo, useCallback } from 'react';
+import { sanitizeHtml } from 'src/lib/security/sanitizeHtml';
 import dynamic from 'next/dynamic';
 import axios from 'axios';
 import { toast } from 'react-hot-toast';
@@ -293,7 +294,7 @@ export default function InstitutionalMissionsPage() {
                         <div className="font-semibold text-fg text-xs">
                           {item.title}
                         </div>
-                        {item.description && (<div className="text-[11px] text-fg-subtle line-clamp-2 leading-relaxed prose prose-xs dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: item.description }}/>)}
+                        {item.description && (<div className="text-[11px] text-fg-subtle line-clamp-2 leading-relaxed prose prose-xs dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeHtml(item.description) }}/>)}
                       </td>
 
                       <td className="px-4 py-3.5 text-center font-mono text-xs text-fg-subtle">

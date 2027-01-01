@@ -183,32 +183,39 @@ export async function POST(request: any, context: any) {
         if (checkRes.rows.length === 0) {
             return NextResponse.json({ success: false, error: 'Admission circular not found.' }, { status: 404 });
         }
+        const validMarks = marks_records
+            .filter((r: any) => r?.applicant_id && r?.subject_id)
+            .map((r: any) => ({
+                applicant_id: parseInt(r.applicant_id, 10),
+                subject_id: parseInt(r.subject_id, 10),
+                marks_obtained: Math.max(0, parseFloat(r.marks_obtained) || 0),
+                remarks: r.remarks || null,
+            }))
+            .filter((r: any) => Number.isFinite(r.applicant_id) && Number.isFinite(r.subject_id));
         let updatedCount = 0;
-        for (const record of marks_records) {
-            const { applicant_id, subject_id, marks_obtained, remarks } = record;
-            if (!applicant_id || !subject_id)
-                continue;
-            const marksVal = Math.max(0, parseFloat(marks_obtained) || 0);
-            await queryDb(`
-        INSERT INTO website_admission_exam_marks (
-          website_id, admission_id, subject_id, applicant_id, marks_obtained, remarks
-        ) VALUES (
-          $1, $2, $3, $4, $5, $6
-        )
-        ON CONFLICT (admission_id, subject_id, applicant_id)
-        DO UPDATE SET
-          marks_obtained = EXCLUDED.marks_obtained,
-          remarks = EXCLUDED.remarks,
-          updated_at = CURRENT_TIMESTAMP
-      `, [
-                auth.website.id,
-                admId,
-                parseInt(subject_id, 10),
-                parseInt(applicant_id, 10),
-                marksVal,
-                remarks || null
-            ]);
-            updatedCount++;
+        if (validMarks.length > 0) {
+            const vals: any[] = [];
+            const rowsSql = validMarks.map((r: any, i: number) => {
+                const o = i * 4;
+                vals.push(r.subject_id, r.applicant_id, r.marks_obtained, r.remarks);
+                return `($${o + 1}::bigint, $${o + 2}::bigint, $${o + 3}::numeric, $${o + 4}::text)`;
+            }).join(', ');
+            const pBase = vals.length;
+            const bulkRes = await queryDb(
+                `INSERT INTO website_admission_exam_marks (
+                   website_id, admission_id, subject_id, applicant_id, marks_obtained, remarks
+                 )
+                 SELECT $${pBase + 1}, $${pBase + 2}, v.subject_id, a.id, v.marks_obtained, v.remarks
+                 FROM (VALUES ${rowsSql}) AS v(subject_id, applicant_id, marks_obtained, remarks)
+                 JOIN website_admission_applicants a ON a.id = v.applicant_id AND a.website_id = $${pBase + 1} AND a.admission_id = $${pBase + 2}
+                 ON CONFLICT (admission_id, subject_id, applicant_id)
+                 DO UPDATE SET
+                   marks_obtained = EXCLUDED.marks_obtained,
+                   remarks = EXCLUDED.remarks,
+                   updated_at = CURRENT_TIMESTAMP`,
+                [...vals, auth.website.id, admId]
+            );
+            updatedCount = bulkRes.rowCount || 0;
         }
         await queryDb(`
       UPDATE website_admission_applicants a

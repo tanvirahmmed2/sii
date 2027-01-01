@@ -68,10 +68,10 @@ export default function ClassRoutinePage() {
     const [deleteId, setDeleteId] = useState<number | null>(null);
     const [deleting, setDeleting] = useState(false);
 
-    const fetchData = useCallback(async (silent = false) => {
+    const fetchData = useCallback(async (silent = false, signal?: AbortSignal) => {
         try {
             if (!silent) setLoading(true);
-            const res = await fetch(`/api/${domain}/admin-panel/routines`);
+            const res = await fetch(`/api/${domain}/admin-panel/routines`, { signal });
             const data = await res.json();
             if (data.success) {
                 setAcademicConfig(data.academicConfig || null);
@@ -90,16 +90,22 @@ export default function ClassRoutinePage() {
             } else {
                 setErrorMsg(data.error || 'Failed to load routine data.');
             }
-        } catch {
+        } catch (err: any) {
+            if (err?.name === 'AbortError') return;
             setErrorMsg('Network error loading routine data.');
         } finally {
-            setHasFetched(true);
-            setLoading(false);
+            if (!signal?.aborted) {
+                setHasFetched(true);
+                setLoading(false);
+            }
         }
     }, [domain]);
 
     useEffect(() => {
-        if (domain) fetchData();
+        if (!domain) return;
+        const controller = new AbortController();
+        fetchData(false, controller.signal);
+        return () => controller.abort();
     }, [domain, fetchData]);
 
     const labels = academicConfig?.labels || {

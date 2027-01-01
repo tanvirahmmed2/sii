@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { getAdminModuleActionPermissions, verifyAdminModuleAccess } from 'src/lib/middleware/admin';
 import { getWebsiteAcademicConfig, getEnabledAcademicDimensions } from 'src/lib/modules/academicConfig';
+import { fetchApiRedisCache, invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 
 const ROUTINE_MODULES = ['class-routine', 'routine', 'class-setup', 'subjects', 'academic-subject'];
 async function verifyAdminAccess(request: any, context: any, action: any = 'view') {
@@ -124,177 +125,188 @@ export async function GET(request: any, context: any) {
         const dayId = parseNullableId(searchParams.get('day_id'));
         const teacherId = parseNullableId(searchParams.get('teacher_id'));
 
-        let routineSql = `${ENRICHED_ROUTINE_SELECT} WHERE wr.website_id = $1`;
-        const params: any[] = [websiteId];
+        const cacheKey = `d=${departmentId || 0}:s=${sessionId || 0}:sem=${semesterId || 0}:c=${classId || 0}:sec=${sectionId || 0}:dy=${dayId || 0}:t=${teacherId || 0}`;
+        const cached = await fetchApiRedisCache(
+            `api:admin_routines:${websiteId}:${cacheKey}`,
+            async () => {
+                let routineSql = `${ENRICHED_ROUTINE_SELECT} WHERE wr.website_id = $1`;
+                const params: any[] = [websiteId];
 
-        if (departmentId) {
-            params.push(departmentId);
-            routineSql += ` AND was.department_id = $${params.length}`;
-        }
-        if (sessionId) {
-            params.push(sessionId);
-            routineSql += ` AND was.session_id = $${params.length}`;
-        }
-        if (semesterId) {
-            params.push(semesterId);
-            routineSql += ` AND was.semester_id = $${params.length}`;
-        }
-        if (classId) {
-            params.push(classId);
-            routineSql += ` AND was.class_id = $${params.length}`;
-        }
-        if (sectionId) {
-            params.push(sectionId);
-            routineSql += ` AND was.section_id = $${params.length}`;
-        }
-        if (dayId) {
-            params.push(dayId);
-            routineSql += ` AND wr.day_id = $${params.length}`;
-        }
-        if (teacherId) {
-            params.push(teacherId);
-            routineSql += ` AND COALESCE(
-                wr.teacher_id,
-                (
-                    SELECT wta.teacher_id
-                    FROM website_teacher_academics wta
-                    WHERE wta.website_id = wr.website_id
-                      AND (
-                        wta.academic_subject_id = was.id
-                        OR (
-                          wta.subject_id = was.subject_id
-                          AND (wta.department_id IS NULL OR was.department_id IS NULL OR wta.department_id = was.department_id)
-                          AND (wta.session_id IS NULL OR was.session_id IS NULL OR wta.session_id = was.session_id)
-                          AND (wta.class_id IS NULL OR was.class_id IS NULL OR wta.class_id = was.class_id)
-                          AND (wta.section_id IS NULL OR was.section_id IS NULL OR wta.section_id = was.section_id)
+                if (departmentId) {
+                    params.push(departmentId);
+                    routineSql += ` AND was.department_id = $${params.length}`;
+                }
+                if (sessionId) {
+                    params.push(sessionId);
+                    routineSql += ` AND was.session_id = $${params.length}`;
+                }
+                if (semesterId) {
+                    params.push(semesterId);
+                    routineSql += ` AND was.semester_id = $${params.length}`;
+                }
+                if (classId) {
+                    params.push(classId);
+                    routineSql += ` AND was.class_id = $${params.length}`;
+                }
+                if (sectionId) {
+                    params.push(sectionId);
+                    routineSql += ` AND was.section_id = $${params.length}`;
+                }
+                if (dayId) {
+                    params.push(dayId);
+                    routineSql += ` AND wr.day_id = $${params.length}`;
+                }
+                if (teacherId) {
+                    params.push(teacherId);
+                    routineSql += ` AND COALESCE(
+                        wr.teacher_id,
+                        (
+                            SELECT wta.teacher_id
+                            FROM website_teacher_academics wta
+                            WHERE wta.website_id = wr.website_id
+                              AND (
+                                wta.academic_subject_id = was.id
+                                OR (
+                                  wta.subject_id = was.subject_id
+                                  AND (wta.department_id IS NULL OR was.department_id IS NULL OR wta.department_id = was.department_id)
+                                  AND (wta.session_id IS NULL OR was.session_id IS NULL OR wta.session_id = was.session_id)
+                                  AND (wta.class_id IS NULL OR was.class_id IS NULL OR wta.class_id = was.class_id)
+                                  AND (wta.section_id IS NULL OR was.section_id IS NULL OR wta.section_id = was.section_id)
+                                )
+                              )
+                            ORDER BY (wta.academic_subject_id = was.id) DESC, wta.is_primary DESC, wta.id ASC
+                            LIMIT 1
                         )
-                      )
-                    ORDER BY (wta.academic_subject_id = was.id) DESC, wta.is_primary DESC, wta.id ASC
-                    LIMIT 1
-                )
-            ) = $${params.length}`;
-        }
+                    ) = $${params.length}`;
+                }
 
-        routineSql += ` ORDER BY wd.day_order ASC, wp.start_time ASC, wc.name ASC NULLS FIRST, wsec.name ASC NULLS FIRST`;
+                routineSql += ` ORDER BY wd.day_order ASC, wp.start_time ASC, wc.name ASC NULLS FIRST, wsec.name ASC NULLS FIRST`;
 
-        const [
-            routinesRes,
-            academicSubjectsRes,
-            daysRes,
-            periodsRes,
-            teachersRes,
-            departmentsRes,
-            sessionsRes,
-            semestersRes,
-            classesRes,
-            sectionsRes
-        ] = await Promise.all([
-            queryDb(routineSql, params),
-            queryDb(
-                `SELECT
-                    was.id,
-                    was.subject_id,
-                    was.department_id,
-                    was.session_id,
-                    was.semester_id,
-                    was.class_id,
-                    was.section_id,
-                    ws.name AS subject_name,
-                    ws.code AS subject_code,
-                    wd.name AS department_name,
-                    wses.name AS session_name,
-                    wsem.name AS semester_name,
-                    wc.name AS class_name,
-                    wsec.name AS section_name,
-                    (
-                        SELECT wta.teacher_id
-                        FROM website_teacher_academics wta
-                        WHERE wta.website_id = was.website_id
-                          AND (
-                            wta.academic_subject_id = was.id
-                            OR (
-                              wta.subject_id = was.subject_id
-                              AND (wta.department_id IS NULL OR was.department_id IS NULL OR wta.department_id = was.department_id)
-                              AND (wta.session_id IS NULL OR was.session_id IS NULL OR wta.session_id = was.session_id)
-                              AND (wta.semester_id IS NULL OR was.semester_id IS NULL OR wta.semester_id = was.semester_id)
-                              AND (wta.class_id IS NULL OR was.class_id IS NULL OR wta.class_id = was.class_id)
-                              AND (wta.section_id IS NULL OR was.section_id IS NULL OR wta.section_id = was.section_id)
-                            )
-                          )
-                        ORDER BY (wta.academic_subject_id = was.id) DESC, wta.is_primary DESC, wta.id ASC
-                        LIMIT 1
-                    ) AS default_teacher_id,
-                    (
-                        SELECT wt.name
-                        FROM website_teacher_academics wta
-                        JOIN website_teachers wt ON wt.id = wta.teacher_id
-                        WHERE wta.website_id = was.website_id
-                          AND (
-                            wta.academic_subject_id = was.id
-                            OR (
-                              wta.subject_id = was.subject_id
-                              AND (wta.department_id IS NULL OR was.department_id IS NULL OR wta.department_id = was.department_id)
-                              AND (wta.session_id IS NULL OR was.session_id IS NULL OR wta.session_id = was.session_id)
-                              AND (wta.semester_id IS NULL OR was.semester_id IS NULL OR wta.semester_id = was.semester_id)
-                              AND (wta.class_id IS NULL OR was.class_id IS NULL OR wta.class_id = was.class_id)
-                              AND (wta.section_id IS NULL OR was.section_id IS NULL OR wta.section_id = was.section_id)
-                            )
-                          )
-                        ORDER BY (wta.academic_subject_id = was.id) DESC, wta.is_primary DESC, wta.id ASC
-                        LIMIT 1
-                    ) AS default_teacher_name
-                FROM website_academic_subject was
-                JOIN website_subjects ws ON ws.id = was.subject_id
-                LEFT JOIN website_departments wd ON wd.id = was.department_id
-                LEFT JOIN website_sessions wses ON wses.id = was.session_id
-                LEFT JOIN website_semesters wsem ON wsem.id = was.semester_id
-                LEFT JOIN website_classes wc ON wc.id = was.class_id
-                LEFT JOIN website_sections wsec ON wsec.id = was.section_id
-                WHERE was.website_id = $1
-                ORDER BY wc.name ASC NULLS FIRST, wses.name DESC NULLS FIRST, wd.name ASC NULLS FIRST, ws.name ASC`,
-                [websiteId]
-            ),
-            queryDb(`SELECT id, name, day_order, status FROM website_days WHERE website_id = $1 ORDER BY day_order ASC`, [websiteId]),
-            queryDb(
-                `SELECT p.*, d.name AS day_name, d.day_order
-                 FROM website_periods p
-                 JOIN website_days d ON d.id = p.day_id
-                 WHERE p.website_id = $1
-                 ORDER BY d.day_order ASC, p.start_time ASC`,
-                [websiteId]
-            ),
-            queryDb(`SELECT id, name, email FROM website_teachers WHERE website_id = $1 ORDER BY name ASC`, [websiteId]),
-            config.use_department
-                ? queryDb(`SELECT id, name, code FROM website_departments WHERE website_id = $1 ORDER BY name ASC`, [websiteId])
-                : Promise.resolve({ rows: [] }),
-            config.use_session
-                ? queryDb(`SELECT id, name, status FROM website_sessions WHERE website_id = $1 ORDER BY (status = 'active') DESC, name DESC`, [websiteId])
-                : Promise.resolve({ rows: [] }),
-            config.use_semester
-                ? queryDb(`SELECT id, name, code, order_no, status FROM website_semesters WHERE website_id = $1 ORDER BY order_no ASC, name ASC`, [websiteId])
-                : Promise.resolve({ rows: [] }),
-            config.use_class
-                ? queryDb(`SELECT id, name, code FROM website_classes WHERE website_id = $1 ORDER BY name ASC`, [websiteId])
-                : Promise.resolve({ rows: [] }),
-            config.use_section
-                ? queryDb(`SELECT id, name FROM website_sections WHERE website_id = $1 ORDER BY name ASC`, [websiteId])
-                : Promise.resolve({ rows: [] }),
-        ]);
+                const [
+                    routinesRes,
+                    academicSubjectsRes,
+                    daysRes,
+                    periodsRes,
+                    teachersRes,
+                    departmentsRes,
+                    sessionsRes,
+                    semestersRes,
+                    classesRes,
+                    sectionsRes
+                ] = await Promise.all([
+                    queryDb(routineSql, params),
+                    queryDb(
+                        `SELECT
+                            was.id,
+                            was.subject_id,
+                            was.department_id,
+                            was.session_id,
+                            was.semester_id,
+                            was.class_id,
+                            was.section_id,
+                            ws.name AS subject_name,
+                            ws.code AS subject_code,
+                            wd.name AS department_name,
+                            wses.name AS session_name,
+                            wsem.name AS semester_name,
+                            wc.name AS class_name,
+                            wsec.name AS section_name,
+                            (
+                                SELECT wta.teacher_id
+                                FROM website_teacher_academics wta
+                                WHERE wta.website_id = was.website_id
+                                  AND (
+                                    wta.academic_subject_id = was.id
+                                    OR (
+                                      wta.subject_id = was.subject_id
+                                      AND (wta.department_id IS NULL OR was.department_id IS NULL OR wta.department_id = was.department_id)
+                                      AND (wta.session_id IS NULL OR was.session_id IS NULL OR wta.session_id = was.session_id)
+                                      AND (wta.semester_id IS NULL OR was.semester_id IS NULL OR wta.semester_id = was.semester_id)
+                                      AND (wta.class_id IS NULL OR was.class_id IS NULL OR wta.class_id = was.class_id)
+                                      AND (wta.section_id IS NULL OR was.section_id IS NULL OR wta.section_id = was.section_id)
+                                    )
+                                  )
+                                ORDER BY (wta.academic_subject_id = was.id) DESC, wta.is_primary DESC, wta.id ASC
+                                LIMIT 1
+                            ) AS default_teacher_id,
+                            (
+                                SELECT wt.name
+                                FROM website_teacher_academics wta
+                                JOIN website_teachers wt ON wt.id = wta.teacher_id
+                                WHERE wta.website_id = was.website_id
+                                  AND (
+                                    wta.academic_subject_id = was.id
+                                    OR (
+                                      wta.subject_id = was.subject_id
+                                      AND (wta.department_id IS NULL OR was.department_id IS NULL OR wta.department_id = was.department_id)
+                                      AND (wta.session_id IS NULL OR was.session_id IS NULL OR wta.session_id = was.session_id)
+                                      AND (wta.semester_id IS NULL OR was.semester_id IS NULL OR wta.semester_id = was.semester_id)
+                                      AND (wta.class_id IS NULL OR was.class_id IS NULL OR wta.class_id = was.class_id)
+                                      AND (wta.section_id IS NULL OR was.section_id IS NULL OR wta.section_id = was.section_id)
+                                    )
+                                  )
+                                ORDER BY (wta.academic_subject_id = was.id) DESC, wta.is_primary DESC, wta.id ASC
+                                LIMIT 1
+                            ) AS default_teacher_name
+                        FROM website_academic_subject was
+                        JOIN website_subjects ws ON ws.id = was.subject_id
+                        LEFT JOIN website_departments wd ON wd.id = was.department_id
+                        LEFT JOIN website_sessions wses ON wses.id = was.session_id
+                        LEFT JOIN website_semesters wsem ON wsem.id = was.semester_id
+                        LEFT JOIN website_classes wc ON wc.id = was.class_id
+                        LEFT JOIN website_sections wsec ON wsec.id = was.section_id
+                        WHERE was.website_id = $1
+                        ORDER BY wc.name ASC NULLS FIRST, wses.name DESC NULLS FIRST, wd.name ASC NULLS FIRST, ws.name ASC`,
+                        [websiteId]
+                    ),
+                    queryDb(`SELECT id, name, day_order, status FROM website_days WHERE website_id = $1 ORDER BY day_order ASC`, [websiteId]),
+                    queryDb(
+                        `SELECT p.*, d.name AS day_name, d.day_order
+                         FROM website_periods p
+                         JOIN website_days d ON d.id = p.day_id
+                         WHERE p.website_id = $1
+                         ORDER BY d.day_order ASC, p.start_time ASC`,
+                        [websiteId]
+                    ),
+                    queryDb(`SELECT id, name, email FROM website_teachers WHERE website_id = $1 ORDER BY name ASC`, [websiteId]),
+                    config.use_department
+                        ? queryDb(`SELECT id, name, code FROM website_departments WHERE website_id = $1 ORDER BY name ASC`, [websiteId])
+                        : Promise.resolve({ rows: [] }),
+                    config.use_session
+                        ? queryDb(`SELECT id, name, status FROM website_sessions WHERE website_id = $1 ORDER BY (status = 'active') DESC, name DESC`, [websiteId])
+                        : Promise.resolve({ rows: [] }),
+                    config.use_semester
+                        ? queryDb(`SELECT id, name, code, order_no, status FROM website_semesters WHERE website_id = $1 ORDER BY order_no ASC, name ASC`, [websiteId])
+                        : Promise.resolve({ rows: [] }),
+                    config.use_class
+                        ? queryDb(`SELECT id, name, code FROM website_classes WHERE website_id = $1 ORDER BY name ASC`, [websiteId])
+                        : Promise.resolve({ rows: [] }),
+                    config.use_section
+                        ? queryDb(`SELECT id, name FROM website_sections WHERE website_id = $1 ORDER BY name ASC`, [websiteId])
+                        : Promise.resolve({ rows: [] }),
+                ]);
+
+                return {
+                    routines: routinesRes.rows,
+                    academicSubjects: academicSubjectsRes.rows,
+                    days: daysRes.rows,
+                    periods: periodsRes.rows,
+                    teachers: teachersRes.rows,
+                    departments: departmentsRes.rows,
+                    sessions: sessionsRes.rows,
+                    semesters: semestersRes.rows,
+                    classes: classesRes.rows,
+                    sections: sectionsRes.rows,
+                };
+            },
+            120
+        );
 
         const payload = {
             academicConfig: config,
             enabledDimensions,
             permissions: getAdminModuleActionPermissions(auth, ROUTINE_MODULES),
-            routines: routinesRes.rows,
-            academicSubjects: academicSubjectsRes.rows,
-            days: daysRes.rows,
-            periods: periodsRes.rows,
-            teachers: teachersRes.rows,
-            departments: departmentsRes.rows,
-            sessions: sessionsRes.rows,
-            semesters: semestersRes.rows,
-            classes: classesRes.rows,
-            sections: sectionsRes.rows,
+            ...cached,
         };
 
         return NextResponse.json({
@@ -410,6 +422,7 @@ export async function POST(request: any, context: any) {
         );
 
         const enriched = await queryDb(`${ENRICHED_ROUTINE_SELECT} WHERE wr.id = $1`, [insertRes.rows[0].id]);
+        await invalidateApiRedisNamespace('admin_routines', websiteId);
 
         return NextResponse.json({
             success: true,
@@ -507,6 +520,7 @@ export async function PUT(request: any, context: any) {
         );
 
         const enriched = await queryDb(`${ENRICHED_ROUTINE_SELECT} WHERE wr.id = $1`, [id]);
+        await invalidateApiRedisNamespace('admin_routines', websiteId);
 
         return NextResponse.json({
             success: true,
@@ -538,6 +552,7 @@ export async function DELETE(request: any, context: any) {
         if (delRes.rowCount === 0) {
             return NextResponse.json({ success: false, error: 'Routine entry not found.' }, { status: 404 });
         }
+        await invalidateApiRedisNamespace('admin_routines', auth.website.id);
 
         return NextResponse.json({
             success: true,

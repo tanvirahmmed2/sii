@@ -1,5 +1,6 @@
 'use client';
 import React, { useState, useEffect, useContext, useMemo, useCallback, useRef } from 'react';
+import { sanitizeHtml } from 'src/lib/security/sanitizeHtml';
 import dynamic from 'next/dynamic';
 import axios from 'axios';
 import { toast } from 'react-hot-toast';
@@ -472,7 +473,7 @@ export default function BoardMembersPage() {
                     </td>
 
                     <td className="px-3 py-2.5 max-w-md">
-                      {item.bio ? (<div className="text-[11px] text-fg-subtle line-clamp-2 leading-relaxed" dangerouslySetInnerHTML={{ __html: item.bio }}/>) : (<span className="text-[10px] text-fg-subtle italic">{t("No bio provided")}</span>)}
+                      {item.bio ? (<div className="text-[11px] text-fg-subtle line-clamp-2 leading-relaxed" dangerouslySetInnerHTML={{ __html: sanitizeHtml(item.bio) }}/>) : (<span className="text-[10px] text-fg-subtle italic">{t("No bio provided")}</span>)}
                     </td>
 
                     <td className="px-3 py-2.5 text-center">

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { verifyClubAdminAccess } from 'src/lib/middleware/clubAuth';
+import { fetchApiRedisCache, invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 export async function GET(request: any, context: any) {
     try {
         const auth = await verifyClubAdminAccess(request, context);
@@ -10,41 +11,50 @@ export async function GET(request: any, context: any) {
         const { website } = auth;
         const { searchParams } = new URL(request.url);
         const clubId = searchParams.get('club_id');
-        const clubsRes = await queryDb(`SELECT c.id, c.website_id, c.name, c.category, c.logo_url, c.is_active,
-              c.moderator_teacher_id,
-              c.has_chat_box, c.chat_box_title, c.chat_box_status,
-              t.name AS moderator_name,
-              t.email AS moderator_email,
-              t.number AS moderator_phone,
-              t.photo_url AS moderator_photo,
-              des.title AS moderator_designation,
-              ch.id AS chat_id,
-              ch.title AS chat_title,
-              ch.is_active AS chat_is_active,
-              ch.created_at AS chat_created_at,
-              COALESCE((SELECT COUNT(*) FROM website_student_club_members scm WHERE scm.club_id = c.id AND scm.status = 'active'), 0)::int AS total_members,
-              COALESCE((SELECT COUNT(*) FROM website_student_club_members scm WHERE scm.club_id = c.id AND scm.can_access_chat = true AND scm.status = 'active'), 0)::int AS chat_access_count
-       FROM website_clubs c
-       LEFT JOIN website_teachers t ON t.id = c.moderator_teacher_id
-       LEFT JOIN website_teacher_designation des ON des.id = t.designation_id
-       LEFT JOIN website_club_chats ch ON ch.club_id = c.id
-       WHERE c.website_id = $1
-       ORDER BY c.name ASC`, [website.id]);
-        const teachersRes = await queryDb(`SELECT t.id, t.name, t.email, t.number, t.photo_url, des.title AS designation
-       FROM website_teachers t
-       LEFT JOIN website_teacher_designation des ON des.id = t.designation_id
-       WHERE t.website_id = $1 AND t.is_active = true
-       ORDER BY t.name ASC`, [website.id]);
-        const studentsRes = await queryDb(`SELECT s.id, s.registration_no, s.roll_no,
-              COALESCE(i.name, i.data->>'name') AS name,
-              COALESCE(i.number, i.phone, i.data->>'number') AS number,
-              c.name AS class_name
-       FROM website_students s
-       LEFT JOIN website_student_info i ON i.student_id = s.id
-       LEFT JOIN website_classes c ON c.id = s.class_id
-       WHERE s.website_id = $1 AND COALESCE(i.is_active, FALSE) = true
-       ORDER BY COALESCE(i.name, i.data->>'name') ASC, s.registration_no ASC
-       LIMIT 200`, [website.id]);
+        const bundle = await fetchApiRedisCache(
+            `api:admin_club_moderator:${website.id}:bundle`,
+            async () => {
+                const [clubsRes, teachersRes, studentsRes] = await Promise.all([
+                    queryDb(`SELECT c.id, c.website_id, c.name, c.category, c.logo_url, c.is_active,
+                          c.moderator_teacher_id,
+                          c.has_chat_box, c.chat_box_title, c.chat_box_status,
+                          t.name AS moderator_name,
+                          t.email AS moderator_email,
+                          t.number AS moderator_phone,
+                          t.photo_url AS moderator_photo,
+                          des.title AS moderator_designation,
+                          ch.id AS chat_id,
+                          ch.title AS chat_title,
+                          ch.is_active AS chat_is_active,
+                          ch.created_at AS chat_created_at,
+                          COALESCE((SELECT COUNT(*) FROM website_student_club_members scm WHERE scm.club_id = c.id AND scm.status = 'active'), 0)::int AS total_members,
+                          COALESCE((SELECT COUNT(*) FROM website_student_club_members scm WHERE scm.club_id = c.id AND scm.can_access_chat = true AND scm.status = 'active'), 0)::int AS chat_access_count
+                   FROM website_clubs c
+                   LEFT JOIN website_teachers t ON t.id = c.moderator_teacher_id
+                   LEFT JOIN website_teacher_designation des ON des.id = t.designation_id
+                   LEFT JOIN website_club_chats ch ON ch.club_id = c.id
+                   WHERE c.website_id = $1
+                   ORDER BY c.name ASC`, [website.id]),
+                    queryDb(`SELECT t.id, t.name, t.email, t.number, t.photo_url, des.title AS designation
+                   FROM website_teachers t
+                   LEFT JOIN website_teacher_designation des ON des.id = t.designation_id
+                   WHERE t.website_id = $1 AND t.is_active = true
+                   ORDER BY t.name ASC`, [website.id]),
+                    queryDb(`SELECT s.id, s.registration_no, s.roll_no,
+                          COALESCE(i.name, i.data->>'name') AS name,
+                          COALESCE(i.number, i.phone, i.data->>'number') AS number,
+                          c.name AS class_name
+                   FROM website_students s
+                   LEFT JOIN website_student_info i ON i.student_id = s.id
+                   LEFT JOIN website_classes c ON c.id = s.class_id
+                   WHERE s.website_id = $1 AND COALESCE(i.is_active, FALSE) = true
+                   ORDER BY COALESCE(i.name, i.data->>'name') ASC, s.registration_no ASC
+                   LIMIT 200`, [website.id]),
+                ]);
+                return { clubs: clubsRes.rows, teachers: teachersRes.rows, students: studentsRes.rows };
+            },
+            90
+        );
         let selectedClubMembers: any[] = [];
         let selectedClubChatMessages: any[] = [];
         if (clubId) {
@@ -74,9 +84,9 @@ export async function GET(request: any, context: any) {
         }
         return NextResponse.json({
             success: true,
-            clubs: clubsRes.rows,
-            teachers: teachersRes.rows,
-            students: studentsRes.rows,
+            clubs: bundle.clubs,
+            teachers: bundle.teachers,
+            students: bundle.students,
             selectedClubMembers,
             selectedClubChatMessages,
         });
@@ -95,6 +105,7 @@ export async function POST(request: any, context: any) {
         const { website } = auth;
         const body = await request.json().catch(() => ({}));
         const action = body.action || 'assign_moderator';
+        await invalidateApiRedisNamespace('admin_club_moderator', website.id);
         if (action === 'assign_moderator') {
             const clubId = parseInt(body.club_id, 10);
             const teacherId = body.teacher_id ? parseInt(body.teacher_id, 10) : null;

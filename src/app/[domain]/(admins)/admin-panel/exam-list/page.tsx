@@ -92,9 +92,11 @@ export default function ExamListPage() {
         description: ''
     });
     useEffect(() => {
+        if (!domain) return;
+        const controller = new AbortController();
         async function loadMeta() {
             try {
-                const res = await fetch(`/api/${domain}/admin-panel/exams/meta`);
+                const res = await fetch(`/api/${domain}/admin-panel/exams/meta`, { signal: controller.signal });
                 if (res.ok) {
                     const data = await res.json();
                     if (data.academic_config) {
@@ -120,10 +122,12 @@ export default function ExamListPage() {
                 }
             }
             catch (err: any) {
+                if (err?.name === 'AbortError') return;
                 console.error('Failed to load metadata:', err);
             }
         }
         loadMeta();
+        return () => controller.abort();
     }, [domain]);
     const fetchExams = useCallback(async (page: any = 1, signal?: AbortSignal) => {
         setLoading(true);

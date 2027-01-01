@@ -58,38 +58,44 @@ export default function TeacherListPage() {
     }, []);
 
     useEffect(() => {
-        let active = true;
         if (!domain) return;
-        fetch(`${apiBase}/admin-panel/teacher/designations`)
+        const controller = new AbortController();
+        fetch(`${apiBase}/admin-panel/teacher/designations`, { signal: controller.signal })
             .then((res) => res.json())
             .then((desData) => {
-                if (active && desData.success) {
+                if (desData.success) {
                     setDesignations(desData.designations || []);
                 }
             })
-            .catch((err) => console.error('Failed to load designations:', err));
+            .catch((err) => {
+                if (err?.name === 'AbortError') return;
+                console.error('Failed to load designations:', err);
+            });
         return () => {
-            active = false;
+            controller.abort();
         };
     }, [domain, apiBase]);
 
     useEffect(() => {
-        let active = true;
         if (!domain || !academicConfig?.use_department) return;
-        fetch(`${apiBase}/admin-panel/departments`)
+        const controller = new AbortController();
+        fetch(`${apiBase}/admin-panel/departments`, { signal: controller.signal })
             .then((res) => res.json())
             .then((deptData) => {
-                if (active && deptData.success) {
+                if (deptData.success) {
                     setDepartments(deptData.departments || []);
                 }
             })
-            .catch((err) => console.error('Failed to load departments:', err));
+            .catch((err) => {
+                if (err?.name === 'AbortError') return;
+                console.error('Failed to load departments:', err);
+            });
         return () => {
-            active = false;
+            controller.abort();
         };
     }, [domain, apiBase, academicConfig?.use_department]);
 
-    const fetchTeachers = useCallback(async () => {
+    const fetchTeachers = useCallback(async (signal?: AbortSignal) => {
         if (!domain) return;
         try {
             setLoading(true);
@@ -102,7 +108,7 @@ export default function TeacherListPage() {
             if (selectedDepartment !== 'all') queryParams.set('department_id', selectedDepartment);
             if (selectedStatus !== 'all') queryParams.set('status', selectedStatus);
 
-            const res = await fetch(`${apiBase}/admin-panel/teacher?${queryParams.toString()}`);
+            const res = await fetch(`${apiBase}/admin-panel/teacher?${queryParams.toString()}`, { signal });
             const data = await res.json();
             if (data.success) {
                 setTeachers(data.teachers || []);
@@ -113,17 +119,20 @@ export default function TeacherListPage() {
             } else {
                 showToast(data.error || 'Failed to load teachers roster.', true);
             }
-        } catch (err) {
+        } catch (err: any) {
+            if (err?.name === 'AbortError') return;
             console.error(err);
             showToast('Error connecting to server.', true);
         } finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
             setHasFetched(true);
         }
     }, [domain, page, searchTerm, selectedDesignation, selectedDepartment, selectedStatus, showToast, apiBase]);
 
     useEffect(() => {
-        fetchTeachers();
+        const controller = new AbortController();
+        fetchTeachers(controller.signal);
+        return () => controller.abort();
     }, [fetchTeachers]);
 
     const handleOpenView = async (teacher: any) => {
@@ -231,7 +240,7 @@ export default function TeacherListPage() {
                 <div className="flex items-center gap-2">
                     <button
                         type="button"
-                        onClick={fetchTeachers}
+                        onClick={() => fetchTeachers()}
                         className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-border bg-surface text-xs font-medium text-fg-muted text-fg hover:bg-bg-subtle hover:bg-surface-hover transition cursor-pointer"
                         title={t("Refresh roster")}
                     >

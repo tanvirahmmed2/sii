@@ -41,11 +41,11 @@ export default function TeacherAttendanceTakePage() {
         }
     }, []);
 
-    const fetchAttendance = useCallback(async () => {
+    const fetchAttendance = useCallback(async (signal?: AbortSignal) => {
         if (!domain || !date) return;
         try {
             setLoading(true);
-            const res = await fetch(`${apiBase}/admin-panel/teacher/attendance?date=${date}`);
+            const res = await fetch(`${apiBase}/admin-panel/teacher/attendance?date=${date}`, { signal });
             const data = await res.json();
             if (data.success) {
                 setTeachers(data.teachers || []);
@@ -54,17 +54,22 @@ export default function TeacherAttendanceTakePage() {
             } else {
                 showToast(data.error || 'Failed to load attendance roster.', true);
             }
-        } catch (err) {
+        } catch (err: any) {
+            if (err?.name === 'AbortError') return;
             console.error(err);
             showToast('Error connecting to server.', true);
         } finally {
-            setLoading(false);
-            setHasFetched(true);
+            if (!signal?.aborted) {
+                setLoading(false);
+                setHasFetched(true);
+            }
         }
     }, [domain, apiBase, date, showToast]);
 
     useEffect(() => {
-        fetchAttendance();
+        const controller = new AbortController();
+        fetchAttendance(controller.signal);
+        return () => controller.abort();
     }, [fetchAttendance]);
 
     const handleStatusChange = (teacherId: any, newStatus: string) => {
@@ -199,7 +204,7 @@ export default function TeacherAttendanceTakePage() {
 
                     <button
                         type="button"
-                        onClick={fetchAttendance}
+                        onClick={() => fetchAttendance()}
                         className="p-1.5 text-fg-muted hover:bg-surface-muted hover:bg-surface-hover rounded border border-border transition cursor-pointer"
                         title={__t("Refresh")}
                     >

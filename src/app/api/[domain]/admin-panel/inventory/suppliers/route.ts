@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { verifyAdminPaymentAccess } from 'src/lib/database/paymentGateways';
+import { fetchApiRedisCache, invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,46 +16,58 @@ export async function GET(request: any, context: any) {
     const search = (searchParams.get('search') || '').trim();
     const status = (searchParams.get('status') || 'all').trim();
 
-    const conds: string[] = ['s.website_id = $1'];
-    const params: any[] = [websiteId];
-    let idx = 2;
+    const cacheKey = `st=${status}:q=${search.toLowerCase()}`;
+    const cached = await fetchApiRedisCache(
+      `api:admin_inv_suppliers:${websiteId}:${cacheKey}`,
+      async () => {
+        const conds: string[] = ['s.website_id = $1'];
+        const params: any[] = [websiteId];
+        let idx = 2;
 
-    if (status === 'active') conds.push('s.is_active = TRUE');
-    else if (status === 'inactive') conds.push('s.is_active = FALSE');
+        if (status === 'active') conds.push('s.is_active = TRUE');
+        else if (status === 'inactive') conds.push('s.is_active = FALSE');
 
-    if (search) {
-      conds.push(`(s.name ILIKE $${idx} OR COALESCE(s.company_name, '') ILIKE $${idx} OR COALESCE(s.phone, '') ILIKE $${idx} OR COALESCE(s.email, '') ILIKE $${idx})`);
-      params.push(`%${search}%`);
-      idx++;
-    }
+        if (search) {
+          conds.push(`(s.name ILIKE $${idx} OR COALESCE(s.company_name, '') ILIKE $${idx} OR COALESCE(s.phone, '') ILIKE $${idx} OR COALESCE(s.email, '') ILIKE $${idx})`);
+          params.push(`%${search}%`);
+          idx++;
+        }
 
-    const res = await queryDb(
-      `SELECT s.*,
-              COUNT(e.id)::int AS expense_count,
-              COALESCE(SUM(e.total_amount), 0)::numeric(14,2) AS total_billed,
-              COALESCE(SUM(e.paid_amount), 0)::numeric(14,2) AS total_paid,
-              COALESCE(SUM(GREATEST(0, e.total_amount - e.paid_amount)), 0)::numeric(14,2) AS total_due
-       FROM website_inventory_suppliers s
-       LEFT JOIN website_purchase_expenses e ON e.supplier_id = s.id AND e.website_id = s.website_id
-       WHERE ${conds.join(' AND ')}
-       GROUP BY s.id
-       ORDER BY s.name ASC, s.id DESC`,
-      params
+        const res = await queryDb(
+          `SELECT s.*,
+                  COUNT(e.id)::int AS expense_count,
+                  COALESCE(SUM(e.total_amount), 0)::numeric(14,2) AS total_billed,
+                  COALESCE(SUM(e.paid_amount), 0)::numeric(14,2) AS total_paid,
+                  COALESCE(SUM(GREATEST(0, e.total_amount - e.paid_amount)), 0)::numeric(14,2) AS total_due
+           FROM website_inventory_suppliers s
+           LEFT JOIN website_purchase_expenses e ON e.supplier_id = s.id AND e.website_id = s.website_id
+           WHERE ${conds.join(' AND ')}
+           GROUP BY s.id
+           ORDER BY s.name ASC, s.id DESC`,
+          params
+        );
+
+        const suppliers = res.rows;
+        const totalBilled = suppliers.reduce((sum: number, s: any) => sum + Number(s.total_billed || 0), 0);
+        const totalDue = suppliers.reduce((sum: number, s: any) => sum + Number(s.total_due || 0), 0);
+
+        return {
+          suppliers,
+          summary: {
+            totalSuppliers: suppliers.length,
+            activeSuppliers: suppliers.filter((s: any) => s.is_active).length,
+            totalBilled: Number(totalBilled.toFixed(2)),
+            totalDue: Number(totalDue.toFixed(2)),
+          },
+        };
+      },
+      120
     );
-
-    const suppliers = res.rows;
-    const totalBilled = suppliers.reduce((sum: number, s: any) => sum + Number(s.total_billed || 0), 0);
-    const totalDue = suppliers.reduce((sum: number, s: any) => sum + Number(s.total_due || 0), 0);
 
     return NextResponse.json({
       success: true,
-      suppliers,
-      summary: {
-        totalSuppliers: suppliers.length,
-        activeSuppliers: suppliers.filter((s: any) => s.is_active).length,
-        totalBilled: Number(totalBilled.toFixed(2)),
-        totalDue: Number(totalDue.toFixed(2)),
-      },
+      suppliers: cached.suppliers,
+      summary: cached.summary,
       websiteCurrency: auth.website.currency || 'BDT',
     });
   } catch (error: any) {
@@ -95,6 +108,7 @@ export async function POST(request: any, context: any) {
         adminId,
       ]
     );
+    await invalidateApiRedisNamespace('admin_inv_suppliers', auth.website.id);
     return NextResponse.json({ success: true, message: 'Supplier created.', supplier: ins.rows[0] }, { status: 201 });
   } catch (error: any) {
     console.error('POST /api/admin-panel/inventory/suppliers error:', error);
@@ -145,6 +159,7 @@ export async function PUT(request: any, context: any) {
     if (upd.rows.length === 0) {
       return NextResponse.json({ success: false, error: 'Supplier not found.' }, { status: 404 });
     }
+    await invalidateApiRedisNamespace('admin_inv_suppliers', auth.website.id);
     return NextResponse.json({ success: true, message: 'Supplier updated.', supplier: upd.rows[0] });
   } catch (error: any) {
     console.error('PUT /api/admin-panel/inventory/suppliers error:', error);
@@ -170,6 +185,7 @@ export async function DELETE(request: any, context: any) {
     if (del.rows.length === 0) {
       return NextResponse.json({ success: false, error: 'Supplier not found.' }, { status: 404 });
     }
+    await invalidateApiRedisNamespace('admin_inv_suppliers', auth.website.id);
     return NextResponse.json({ success: true, message: 'Supplier removed.' });
   } catch (error: any) {
     console.error('DELETE /api/admin-panel/inventory/suppliers error:', error);

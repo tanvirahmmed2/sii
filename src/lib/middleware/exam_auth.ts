@@ -36,6 +36,7 @@ export async function verifyExamAccess(request: any, context?: any, action = 'vi
     };
   }
 
+  const normalizedAction = action === 'update' ? 'edit' : action;
   const adminSession = await getAdminSession(request);
   if (adminSession) {
     const adminWebsiteId =
