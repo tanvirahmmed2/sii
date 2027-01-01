@@ -52,10 +52,11 @@ const MarksEntryPage = () => {
         document.head.appendChild(script);
     }, []);
     useEffect(() => {
+        const controller = new AbortController();
         const fetchResources = async () => {
             try {
-                const res = await fetch(getApiEndpoint('teacher/marks'));
-                if (res.ok) {
+                const res = await fetch(getApiEndpoint('teacher/marks'), { signal: controller.signal });
+                if (res.ok && !controller.signal.aborted) {
                     const data = await res.json();
                     const payload = data.payload || data.paylod || data;
                     if (payload.academic_config) setAcademicConfig(payload.academic_config);
@@ -69,13 +70,14 @@ const MarksEntryPage = () => {
                 }
             }
             catch (err: any) {
-                console.error('Failed to load form dropdowns:', err);
+                if (err?.name !== 'AbortError') console.error('Failed to load form dropdowns:', err);
             }
             finally {
-                setLoadingDropdowns(false);
+                if (!controller.signal.aborted) setLoadingDropdowns(false);
             }
         };
         fetchResources();
+        return () => controller.abort();
     }, [getApiEndpoint]);
     const availableSubjects = React.useMemo(() => {
         if (!examId) return subjects;

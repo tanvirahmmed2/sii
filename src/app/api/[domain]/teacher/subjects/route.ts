@@ -15,6 +15,9 @@ export async function GET(request: any, context: any) {
         if (!session || !session.id) {
             return NextResponse.json({ success: false, error: 'Teacher authentication required.' }, { status: 401 });
         }
+        if (session.website_id && String(session.website_id) !== String(website.id)) {
+            return NextResponse.json({ success: false, error: 'Forbidden: Cross-tenant access denied.' }, { status: 403 });
+        }
 
         const cached = await fetchApiRedisCache(
             `api:teacher_subjects:${website.id}:${session.id}:default`,

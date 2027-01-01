@@ -18,7 +18,7 @@ export default function AcademicHeadRoutinesPage() {
   const [selectedScopeId, setSelectedScopeId] = useState('');
   const [search, setSearch] = useState('');
 
-  const loadData = async () => {
+  const loadData = async (signal?: AbortSignal) => {
     try {
       setLoading(true);
       setError('');
@@ -26,8 +26,9 @@ export default function AcademicHeadRoutinesPage() {
       if (selectedDay) params.set('day_id', selectedDay);
       if (selectedScopeId) params.set('scope_id', selectedScopeId);
       if (search.trim()) params.set('search', search.trim());
-      const res = await teacherFetch(getApiEndpoint, `teacher/academic-head/routines?${params.toString()}`);
+      const res = await teacherFetch(getApiEndpoint, `teacher/academic-head/routines?${params.toString()}`, signal ? { signal } : undefined);
       const data = await res.json();
+      if (signal?.aborted) return;
       if (data?.success) {
         setScope(data.scope);
         setRoutines(data.routines || []);
@@ -35,15 +36,17 @@ export default function AcademicHeadRoutinesPage() {
       } else {
         setError(data?.error || 'Unable to load class routines.');
       }
-    } catch {
-      setError('Network error loading routines.');
+    } catch (err: any) {
+      if (err?.name !== 'AbortError') setError('Network error loading routines.');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadData();
+    const controller = new AbortController();
+    loadData(controller.signal);
+    return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedDay, selectedScopeId]);
 
@@ -90,7 +93,7 @@ export default function AcademicHeadRoutinesPage() {
               ))}
             </select>
           )}
-          <button type="button" onClick={loadData} className="magic-btn-primary text-xs px-3 shrink-0 cursor-pointer">
+          <button type="button" onClick={() => loadData()} className="magic-btn-primary text-xs px-3 shrink-0 cursor-pointer">
             {t('Search')}
           </button>
         </div>

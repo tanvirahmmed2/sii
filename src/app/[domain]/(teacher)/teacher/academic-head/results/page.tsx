@@ -18,13 +18,14 @@ export default function AcademicHeadResultsPage() {
   const [selectedExamId, setSelectedExamId] = useState('');
   const [tab, setTab] = useState<'results' | 'marksheets'>('results');
 
-  const loadData = async () => {
+  const loadData = async (signal?: AbortSignal) => {
     try {
       setLoading(true);
       setError('');
       const q = selectedExamId ? `?exam_id=${selectedExamId}` : '';
-      const res = await teacherFetch(getApiEndpoint, `teacher/academic-head/results${q}`);
+      const res = await teacherFetch(getApiEndpoint, `teacher/academic-head/results${q}`, signal ? { signal } : undefined);
       const data = await res.json();
+      if (signal?.aborted) return;
       if (data?.success) {
         setScope(data.scope);
         setExams(data.exams || []);
@@ -33,15 +34,17 @@ export default function AcademicHeadResultsPage() {
       } else {
         setError(data?.error || 'Failed to load results.');
       }
-    } catch {
-      setError('Network error loading results.');
+    } catch (err: any) {
+      if (err?.name !== 'AbortError') setError('Network error loading results.');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadData();
+    const controller = new AbortController();
+    loadData(controller.signal);
+    return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedExamId]);
 

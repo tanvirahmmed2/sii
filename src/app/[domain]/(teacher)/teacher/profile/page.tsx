@@ -90,10 +90,10 @@ const ProfilePage = () => {
     const [showExpForm, setShowExpForm] = useState<any>(false);
     const [editingExp, setEditingExp] = useState<any>(null);
     const [expFormLoading, setExpFormLoading] = useState<any>(false);
-    const fetchProfile = async () => {
+    const fetchProfile = async (signal?: AbortSignal) => {
         try {
-            const res = await fetch(getApiEndpoint('teacher/me'));
-            if (res.ok) {
+            const res = await fetch(getApiEndpoint('teacher/me'), signal ? { signal } : undefined);
+            if (res.ok && !signal?.aborted) {
                 const data = await res.json();
                 const teacher = (data.payload || data.paylod || data)?.teacher;
                 if (teacher) {
@@ -111,18 +111,22 @@ const ProfilePage = () => {
                     });
                     setIsTwoFactorEnabled(Boolean(teacher.is_two_factor_enabled));
                     setExperiences(teacher.experiences || []);
-                    fetchQualifications(teacher.id);
+                    setQualifications(teacher.qualifications || []);
                 }
             }
         }
         catch (error: any) {
-            console.error('Error fetching profile:', error);
+            if (error?.name !== 'AbortError') console.error('Error fetching profile:', error);
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
-    useEffect(() => { fetchProfile(); }, []);
+    useEffect(() => {
+        const controller = new AbortController();
+        fetchProfile(controller.signal);
+        return () => controller.abort();
+    }, [getApiEndpoint]);
     const fetchQualifications = async (teacherId: any) => {
         try {
             const res = await fetch(getApiEndpoint(`teacher/qualifications?teacher_id=${teacherId}`));

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { resolveWebsiteFromRequest } from 'src/lib/middleware/creator';
 import { getTeacherSession } from 'src/lib/middleware/teacher';
+import { fetchApiRedisCache, invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 
 async function resolveClassroomForAcademicSubject(websiteId: number, teacherId: number, academicSubjectId: number) {
   const existing = await queryDb(
@@ -49,6 +50,9 @@ export async function GET(request: any, context: any) {
     if (!session || !session.id) {
       return NextResponse.json({ success: false, error: 'Teacher authentication required.' }, { status: 401 });
     }
+    if (session.website_id && String(session.website_id) !== String(website.id)) {
+      return NextResponse.json({ success: false, error: 'Forbidden: Cross-tenant access denied.' }, { status: 403 });
+    }
 
     const { searchParams } = new URL(request.url);
     const classSubjectId = Number(searchParams.get('class_subject_id') || 0);
@@ -70,17 +74,22 @@ export async function GET(request: any, context: any) {
       return NextResponse.json({ success: false, error: 'Forbidden: Subject is not assigned to you.' }, { status: 403 });
     }
 
-    const res = await queryDb(
-      `SELECT t.id, t.title, t.content AS description, t.created_at::date AS date,
-              CASE WHEN COALESCE(t.is_published, TRUE) THEN 'Published' ELSE 'Draft' END AS status
-       FROM website_classroom_topics t
-       JOIN website_classrooms c ON c.id = t.classroom_id AND c.website_id = t.website_id
-       WHERE t.website_id = $1 AND c.academic_subject_id = $2
-       ORDER BY t.topic_order ASC, t.id DESC`,
-      [website.id, classSubjectId]
+    const lessonPlans = await fetchApiRedisCache(
+      `api:teacher_lesson_plans:${website.id}:${classSubjectId}:default`,
+      async () => {
+        const res = await queryDb(
+          `SELECT t.id, t.title, t.content AS description, t.created_at::date AS date,
+                  CASE WHEN COALESCE(t.is_published, TRUE) THEN 'Published' ELSE 'Draft' END AS status
+           FROM website_classroom_topics t
+           JOIN website_classrooms c ON c.id = t.classroom_id AND c.website_id = t.website_id
+           WHERE t.website_id = $1 AND c.academic_subject_id = $2
+           ORDER BY t.topic_order ASC, t.id DESC`,
+          [website.id, classSubjectId]
+        );
+        return res.rows || [];
+      },
+      90
     );
-
-    const lessonPlans = res.rows || [];
     return NextResponse.json({
       success: true,
       lesson_plans: lessonPlans,
@@ -101,6 +110,9 @@ export async function POST(request: any, context: any) {
     const session = await getTeacherSession(request);
     if (!session || !session.id) {
       return NextResponse.json({ success: false, error: 'Teacher authentication required.' }, { status: 401 });
+    }
+    if (session.website_id && String(session.website_id) !== String(website.id)) {
+      return NextResponse.json({ success: false, error: 'Forbidden: Cross-tenant access denied.' }, { status: 403 });
     }
 
     const body = await request.json().catch(() => ({}));
@@ -135,6 +147,7 @@ export async function POST(request: any, context: any) {
       [website.id, classroomId, session.id, title, description, isPublished]
     );
 
+    await invalidateApiRedisNamespace('teacher_lesson_plans', `${website.id}:${classSubjectId}`);
     return NextResponse.json({ success: true, lesson_plan: ins.rows[0], message: 'Lesson plan created!' }, { status: 201 });
   } catch (error: any) {
     console.error('Error in POST /api/[domain]/teacher/lesson-plans:', error);

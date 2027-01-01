@@ -19,12 +19,14 @@ const AttendanceViewPage = () => {
     const [subjectOptions, setSubjectOptions] = useState<any>([]);
     const [periodOptions, setPeriodOptions] = useState<any>([]);
     useEffect(() => {
+        const controller = new AbortController();
         const fetchMetadata = async () => {
             try {
-                const res = await fetch(getApiEndpoint('teacher/attendance-dropdowns'));
+                const res = await fetch(getApiEndpoint('teacher/attendance-dropdowns'), { signal: controller.signal });
                 const data = await res.json();
+                if (controller.signal.aborted) return;
                 if (res.ok && data.success) {
-                    const { assignments, periods } = data.paylod;
+                    const { assignments, periods } = data.paylod || data.payload || data;
                     const classesMap = new Map();
                     for (const a of assignments || []) {
                         const label = `Class ${a.class_name}${a.section_name ? ` · Sec ${a.section_name}` : ''}`;
@@ -43,11 +45,12 @@ const AttendanceViewPage = () => {
                 }
             }
             catch (err: any) {
-                console.error('Failed to load metadata:', err);
+                if (err?.name !== 'AbortError') console.error('Failed to load metadata:', err);
             }
         };
         fetchMetadata();
-    }, []);
+        return () => controller.abort();
+    }, [getApiEndpoint]);
     const fetchRecords = useCallback(async () => {
         setLoading(true);
         try {

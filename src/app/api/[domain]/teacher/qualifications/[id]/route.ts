@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { resolveWebsiteFromRequest } from 'src/lib/middleware/creator';
 import { getTeacherSession } from 'src/lib/middleware/teacher';
+import { invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 
 export async function PUT(request: any, context: any) {
   try {
@@ -12,6 +13,9 @@ export async function PUT(request: any, context: any) {
     const session = await getTeacherSession(request);
     if (!session || !session.id) {
       return NextResponse.json({ success: false, error: 'Teacher authentication required.' }, { status: 401 });
+    }
+    if (session.website_id && String(session.website_id) !== String(website.id)) {
+      return NextResponse.json({ success: false, error: 'Forbidden: Cross-tenant access denied.' }, { status: 403 });
     }
 
     const params = await context.params;
@@ -42,6 +46,7 @@ export async function PUT(request: any, context: any) {
       return NextResponse.json({ success: false, error: 'Qualification not found.' }, { status: 404 });
     }
 
+    await invalidateApiRedisNamespace('actor_teacher', `${website.id}:${session.id}`);
     return NextResponse.json({ success: true, qualification: upd.rows[0] });
   } catch (error: any) {
     console.error('Error in PUT /api/[domain]/teacher/qualifications/[id]:', error);
@@ -58,6 +63,9 @@ export async function DELETE(request: any, context: any) {
     const session = await getTeacherSession(request);
     if (!session || !session.id) {
       return NextResponse.json({ success: false, error: 'Teacher authentication required.' }, { status: 401 });
+    }
+    if (session.website_id && String(session.website_id) !== String(website.id)) {
+      return NextResponse.json({ success: false, error: 'Forbidden: Cross-tenant access denied.' }, { status: 403 });
     }
 
     const params = await context.params;
@@ -77,6 +85,7 @@ export async function DELETE(request: any, context: any) {
       return NextResponse.json({ success: false, error: 'Qualification not found.' }, { status: 404 });
     }
 
+    await invalidateApiRedisNamespace('actor_teacher', `${website.id}:${session.id}`);
     return NextResponse.json({ success: true, message: 'Qualification removed.' });
   } catch (error: any) {
     console.error('Error in DELETE /api/[domain]/teacher/qualifications/[id]:', error);

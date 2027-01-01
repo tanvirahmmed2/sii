@@ -40,11 +40,12 @@ export default function TeacherLiveClassesPage() {
     also_post_to_classroom: true,
   });
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (signal?: AbortSignal) => {
     try {
       setLoading(true);
-      const res = await fetch(getApiEndpoint('teacher/live-classes'));
+      const res = await fetch(getApiEndpoint('teacher/live-classes'), signal ? { signal } : undefined);
       const data = await res.json();
+      if (signal?.aborted) return;
       if (!res.ok) throw new Error(data.error || 'Failed to load live classes');
       setLiveClasses(data.live_classes || []);
       setClassrooms(data.classrooms || []);
@@ -56,14 +57,17 @@ export default function TeacherLiveClassesPage() {
         course_id: prev.course_id || String(data.courses?.[0]?.id || ''),
       }));
     } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       setFeedback({ type: 'error', text: err.message });
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getApiEndpoint]);
 
   useEffect(() => {
-    loadData();
+    const controller = new AbortController();
+    loadData(controller.signal);
+    return () => controller.abort();
   }, [loadData]);
 
   const handleCreate = async (e: React.FormEvent) => {

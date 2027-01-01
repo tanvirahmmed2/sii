@@ -98,6 +98,33 @@
 
 ---
 
+## 3C. Teacher Panel Deep Audit, Security, Redis & Speed Pass (53 APIs · 39 UI Pages)
+
+> **Verified against live PostgreSQL schema (`live_schema.json`):** `missingCrossTenant: []`, `uiCrossPanel: []`, `uiConsoleLogs: []`, zero runtime bad-table queries (`experiences` & `leaves` safely gate on `to_regclass`; removed guaranteed-failing `website_teacher_experiences` query from `teacher/me`).
+
+### Critical Security, Performance & Bug Fixes
+| File | Issue Found | Fix Applied |
+| --- | --- | --- |
+| [teacher/attendance/route.ts](file:///d:/im/sii/src/app/api/[domain]/teacher/attendance/route.ts) | N+1 sequential `INSERT` loop (60 round-trips for a 60-student class) + missing Redis invalidation | Replaced with **single batched multi-row `INSERT ... ON CONFLICT`** + invalidates `student_attendance` & `student_dashboard` namespaces |
+| [teacher/hostels/rooms/route.ts](file:///d:/im/sii/src/app/api/[domain]/teacher/hostels/rooms/route.ts) | N+1 `for` loop generating seats one query at a time | Replaced with single `generate_series(1, $5)` bulk `INSERT` |
+| [teacher/me/route.ts](file:///d:/im/sii/src/app/api/[domain]/teacher/me/route.ts) | Queried nonexistent `website_teacher_experiences` table (guaranteed errored SQL on cache miss) + missing cross-tenant guard + incomplete `PUT` invalidation | Removed failing query (returns `[]`), added `session.website_id` checks on `GET`/`PUT`, invalidated `teacher_dashboard` & `invalidateDocumentsCache(website.id)` on `PUT` |
+| [teacher/study-materials/route.ts](file:///d:/im/sii/src/app/api/[domain]/teacher/study-materials/route.ts) & [lesson-plans/route.ts](file:///d:/im/sii/src/app/api/[domain]/teacher/lesson-plans/route.ts) | Missing cross-tenant guards & missing `student_materials` Redis invalidation | Added cross-tenant guards, `90s` Redis caches, and cross-panel invalidation (`teacher_study_materials` + `student_materials`) on mutations |
+| [teacher/qualifications/route.ts](file:///d:/im/sii/src/app/api/[domain]/teacher/qualifications/route.ts) & [[id]/route.ts](file:///d:/im/sii/src/app/api/[domain]/teacher/qualifications/[id]/route.ts) | Missing cross-tenant guards & `POST`/`PUT`/`DELETE` did not invalidate `actor_teacher` cache | Added `session.website_id` checks + `invalidateApiRedisNamespace('actor_teacher', ...)` |
+| [teacher/marks/route.ts](file:///d:/im/sii/src/app/api/[domain]/teacher/marks/route.ts) | Missing cross-tenant guard & did not invalidate `student_results` cache on marks save | Added `session.website_id` guard + `invalidateApiRedisNamespace('student_results', websiteId)` |
+| Cross-Tenant Guards Added | Missing `session.website_id !== website.id` check | Added across **all** flagged teacher routes (`dashboard`, `schedule`, `subjects`, `me`, `lesson-plans`, `study-materials`, `qualifications`, `qualifications/[id]`, `experiences`, `leaves`, `marks`, `exams`) |
+| XSS Sanitization (`dangerouslySetInnerHTML`) | 4 unsanitized HTML sinks in [classrooms/[id]/page.tsx](file:///d:/im/sii/src/app/[domain]/(teacher)/teacher/classrooms/[id]/page.tsx), [clubs/news/page.tsx](file:///d:/im/sii/src/app/[domain]/(teacher)/teacher/clubs/news/page.tsx), [clubs/notice/page.tsx](file:///d:/im/sii/src/app/[domain]/(teacher)/teacher/clubs/notice/page.tsx) | Wrapped all 4 sinks in `sanitizeHtml()` |
+| Duplicate Mount API Calls Fixed | [clubs/news/page.tsx](file:///d:/im/sii/src/app/[domain]/(teacher)/teacher/clubs/news/page.tsx), [clubs/notice/page.tsx](file:///d:/im/sii/src/app/[domain]/(teacher)/teacher/clubs/notice/page.tsx), [clubs/members/page.tsx](file:///d:/im/sii/src/app/[domain]/(teacher)/teacher/clubs/members/page.tsx), [academic-head/announcements/page.tsx](file:///d:/im/sii/src/app/[domain]/(teacher)/teacher/academic-head/announcements/page.tsx) re-fetched on mount due to selected ID in `useCallback` deps; [profile/page.tsx](file:///d:/im/sii/src/app/[domain]/(teacher)/teacher/profile/page.tsx) redundantly fetched `qualifications` after `teacher/me` | Removed selected IDs from `useCallback` deps; hydrated qualifications directly from `teacher/me` |
+| Infinite Spinner Fix | [lessons/page.tsx](file:///d:/im/sii/src/app/[domain]/(teacher)/teacher/lessons/page.tsx) never called `setLoading(false)` when `class_subject_id` was missing | Added `setLoading(false)` fallback + safeguarded `data.paylod?.` accesses in `attendance`, `attendance/record`, `leaves`, `salary` |
+
+### Aiven Redis Coverage (`api/[domain]/teacher/**` — **31** Redis-backed · **10** sensitive uncached · **4** re-exports · **8** uncached/dynamic)
+- **Newly Cached / Invalidated Routes:** `dashboard` (`60s`, `salaryReceived` kept **live**), `schedule` (`180s`), `attendance-dropdowns` (`120s`), `attendance` (`POST` invalidates student caches), `exams` (`60s`), `lesson-plans` (`90s` + invalidation), `study-materials` (`90s` + invalidates `student_materials`), `qualifications` & `[id]` (invalidates `actor_teacher`), `marks` (invalidates `student_results`), `academic-head/overview` (`60s`, fee totals kept **live**), `academic-head/routines` (`120s`), `academic-head/results` (`60s`).
+- **Strictly Uncached (Sensitive):** `login`, `logout`, `recovery`, `resend-2fa`, `verify-2fa`, `verify`, `salary`, `courses/chat`, `academic-head/payments`, `salaryReceived` in `dashboard`, fee totals in `academic-head/overview`.
+
+### Teacher UI `AbortController` Coverage (**31 / 31** active pages)
+- Added `AbortController` cleanup & `AbortError` handling across all **31** data-fetching pages (`page.tsx`, all 10 `academic-head/*`, `attendance`, `attendance/record`, `classrooms`, `classrooms/[id]`, `clubs`, `clubs/members`, `clubs/news`, `clubs/notice`, `courses`, `hostels`, `id-card`, `leaves`, `lessons`, `live-classes`, `marks`, `materials`, `profile`, `salary`, `schedule`, `subjects`). (Remaining 8 pages are thin wrappers delegating to shared components.)
+
+---
+
 ## 4. Complete API Route Inventory (`src/app/api/[domain]/**` — 415 routes)
 
 > Legend: `Redis: Yes` = uses Aiven Redis caching/invalidation · `No-Cache (Sensitive)` = payment/auth/OTP/chat/download/ledger excluded by design · `No` = read/utility route without direct Redis call.
@@ -494,7 +521,7 @@
 | [x] | `student/testimonial/route.ts` | `GET,POST` | Yes (`60s` + invalidation) |
 | [x] | `student/verify-2fa/route.ts` | `POST` | No-Cache (Sensitive) |
 
-### `api/[domain]/teacher/` (53 routes · 16 Redis-wired)
+### `api/[domain]/teacher/` (53 routes · 31 Redis-backed, 10 sensitive uncached, 4 re-exports)
 
 | Checked | Route | Methods | Redis |
 | :---: | --- | :---: | :---: |
@@ -503,52 +530,52 @@
 | [x] | `teacher/academic-head/classrooms/route.ts` | `GET` | No |
 | [x] | `teacher/academic-head/enrollment/route.ts` | `GET,POST` | Yes |
 | [x] | `teacher/academic-head/exams/route.ts` | `GET,POST,PUT,DELETE` | Yes |
-| [x] | `teacher/academic-head/overview/route.ts` | `GET` | No |
+| [x] | `teacher/academic-head/overview/route.ts` | `GET` | Yes (`60s`, fee totals live) |
 | [x] | `teacher/academic-head/payments/route.ts` | `GET` | No-Cache (Sensitive) |
-| [x] | `teacher/academic-head/results/route.ts` | `GET` | No |
-| [x] | `teacher/academic-head/routines/route.ts` | `GET` | No |
+| [x] | `teacher/academic-head/results/route.ts` | `GET` | Yes (`60s`) |
+| [x] | `teacher/academic-head/routines/route.ts` | `GET` | Yes (`120s`) |
 | [x] | `teacher/academic-head/students/route.ts` | `GET` | No |
-| [x] | `teacher/attendance-dropdowns/route.ts` | `GET` | No |
-| [x] | `teacher/attendance/route.ts` | `GET,POST` | No |
-| [x] | `teacher/classrooms/[id]/assignments/route.ts` | `-` | No |
-| [x] | `teacher/classrooms/[id]/lectures/route.ts` | `-` | No |
-| [x] | `teacher/classrooms/[id]/notes/route.ts` | `-` | No |
+| [x] | `teacher/attendance-dropdowns/route.ts` | `GET` | Yes (`120s`) |
+| [x] | `teacher/attendance/route.ts` | `GET,POST` | Yes (batched write + invalidation) |
+| [x] | `teacher/classrooms/[id]/assignments/route.ts` | `re-export` | Delegate |
+| [x] | `teacher/classrooms/[id]/lectures/route.ts` | `re-export` | Delegate |
+| [x] | `teacher/classrooms/[id]/notes/route.ts` | `re-export` | Delegate |
 | [x] | `teacher/classrooms/[id]/route.ts` | `GET` | No |
-| [x] | `teacher/classrooms/[id]/syllabus/route.ts` | `-` | No |
+| [x] | `teacher/classrooms/[id]/syllabus/route.ts` | `re-export` | Delegate |
 | [x] | `teacher/classrooms/[id]/topics/route.ts` | `GET,POST,PUT,DELETE` | Yes |
 | [x] | `teacher/classrooms/route.ts` | `GET,POST` | Yes |
 | [x] | `teacher/clubs/route.ts` | `GET,POST` | Yes |
 | [x] | `teacher/courses/chat/route.ts` | `GET,POST,PUT,DELETE` | No-Cache (Sensitive) |
 | [x] | `teacher/courses/extensions/route.ts` | `GET,POST,PUT,DELETE` | No |
 | [x] | `teacher/courses/route.ts` | `GET,POST,PUT,DELETE` | Yes |
-| [x] | `teacher/dashboard/route.ts` | `GET` | No |
-| [x] | `teacher/exams/route.ts` | `GET,POST,PUT,DELETE` | No |
-| [x] | `teacher/experiences/route.ts` | `POST,PUT,DELETE` | No |
+| [x] | `teacher/dashboard/route.ts` | `GET` | Yes (`60s`, salary live) |
+| [x] | `teacher/exams/route.ts` | `GET,POST,PUT,DELETE` | Yes (`60s`) |
+| [x] | `teacher/experiences/route.ts` | `POST,PUT,DELETE` | No (`to_regclass` gated) |
 | [x] | `teacher/hostels/allocations/route.ts` | `POST,PUT` | Yes |
 | [x] | `teacher/hostels/applications/route.ts` | `PUT` | Yes |
 | [x] | `teacher/hostels/fees/route.ts` | `POST,DELETE` | Yes |
-| [x] | `teacher/hostels/rooms/route.ts` | `POST,PUT,DELETE` | Yes |
-| [x] | `teacher/hostels/route.ts` | `GET` | No |
+| [x] | `teacher/hostels/rooms/route.ts` | `POST,PUT,DELETE` | Yes (bulk `generate_series`) |
+| [x] | `teacher/hostels/route.ts` | `GET` | No (live provost ops) |
 | [x] | `teacher/hostels/seats/route.ts` | `POST,PUT,DELETE` | Yes |
-| [x] | `teacher/id-card/route.ts` | `GET` | No |
-| [x] | `teacher/leaves/route.ts` | `GET,POST` | No |
-| [x] | `teacher/lesson-plans/route.ts` | `GET,POST` | No |
-| [x] | `teacher/library/route.ts` | `GET` | No |
+| [x] | `teacher/id-card/route.ts` | `GET` | Yes (`fetchDocumentsCache`) |
+| [x] | `teacher/leaves/route.ts` | `GET,POST` | No (`to_regclass` gated) |
+| [x] | `teacher/lesson-plans/route.ts` | `GET,POST` | Yes (`90s` + invalidation) |
+| [x] | `teacher/library/route.ts` | `GET` | Yes (`fetchLibraryCache`) |
 | [x] | `teacher/live-classes/route.ts` | `GET,POST,PUT,DELETE` | Yes |
 | [x] | `teacher/login/route.ts` | `POST` | No-Cache (Sensitive) |
 | [x] | `teacher/logout/route.ts` | `POST` | No-Cache (Sensitive) |
-| [x] | `teacher/marks/route.ts` | `GET,POST` | Yes |
-| [x] | `teacher/me/route.ts` | `GET,PUT` | Yes |
-| [x] | `teacher/notices/route.ts` | `GET` | No |
-| [x] | `teacher/qualifications/[id]/route.ts` | `PUT,DELETE` | No |
-| [x] | `teacher/qualifications/route.ts` | `GET,POST` | No |
+| [x] | `teacher/marks/route.ts` | `GET,POST` | Yes (invalidates `student_results`) |
+| [x] | `teacher/me/route.ts` | `GET,PUT` | Yes (`180s` + invalidation) |
+| [x] | `teacher/notices/route.ts` | `GET` | Yes (`fetchNoticesCache`) |
+| [x] | `teacher/qualifications/[id]/route.ts` | `PUT,DELETE` | Yes (invalidates `actor_teacher`) |
+| [x] | `teacher/qualifications/route.ts` | `GET,POST` | Yes (invalidates `actor_teacher`) |
 | [x] | `teacher/recovery/route.ts` | `POST,PUT` | No-Cache (Sensitive) |
-| [x] | `teacher/resend-2fa/route.ts` | `POST` | No |
-| [x] | `teacher/salary/route.ts` | `GET` | No |
-| [x] | `teacher/schedule/route.ts` | `GET` | No |
-| [x] | `teacher/students-list/route.ts` | `GET` | No |
-| [x] | `teacher/study-materials/route.ts` | `GET,POST,PUT,DELETE` | No |
-| [x] | `teacher/subjects/route.ts` | `GET` | Yes |
+| [x] | `teacher/resend-2fa/route.ts` | `POST` | No-Cache (Sensitive) |
+| [x] | `teacher/salary/route.ts` | `GET` | No-Cache (Sensitive) |
+| [x] | `teacher/schedule/route.ts` | `GET` | Yes (`180s`) |
+| [x] | `teacher/students-list/route.ts` | `GET` | No (live attendance roster) |
+| [x] | `teacher/study-materials/route.ts` | `GET,POST,PUT,DELETE` | Yes (`90s` + invalidates students) |
+| [x] | `teacher/subjects/route.ts` | `GET` | Yes (`120s`) |
 | [x] | `teacher/verify-2fa/route.ts` | `POST` | No-Cache (Sensitive) |
 | [x] | `teacher/verify/route.ts` | `POST,PUT` | No-Cache (Sensitive) |
 

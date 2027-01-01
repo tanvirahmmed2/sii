@@ -13,20 +13,24 @@ export default function TeacherCoursesPage() {
   const [courses, setCourses] = useState<any[]>([]);
 
   useEffect(() => {
+    const controller = new AbortController();
     const load = async () => {
       try {
         setLoading(true);
-        const res = await fetch(getApiEndpoint('teacher/courses'));
+        const res = await fetch(getApiEndpoint('teacher/courses'), { signal: controller.signal });
         const data = await res.json();
+        if (controller.signal.aborted) return;
         if (!res.ok) throw new Error(data.error || 'Failed to load assigned courses');
         setCourses(data.courses || []);
       } catch (err: any) {
+        if (err?.name === 'AbortError') return;
         toast.error(err.message);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
     load();
+    return () => controller.abort();
   }, [getApiEndpoint]);
 
   return (

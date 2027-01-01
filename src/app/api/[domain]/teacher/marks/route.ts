@@ -9,6 +9,7 @@ import {
   verifyTeacherAcademicPermission,
 } from 'src/lib/exams/examHelpers';
 import { invalidateExamsCache } from 'src/lib/redis/redisClient';
+import { invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 
 function parseNullableId(val: any): number | null {
   if (val === undefined || val === null || val === '' || val === 'none' || val === 'null' || val === 'all') {
@@ -25,6 +26,9 @@ export async function GET(request: any, context: any) {
     const session = await getTeacherSession(request);
     if (!session || !session.id) {
       return NextResponse.json({ success: false, error: 'Teacher authentication required.' }, { status: 401 });
+    }
+    if (session.website_id && String(session.website_id) !== String(website.id)) {
+      return NextResponse.json({ success: false, error: 'Forbidden: Cross-tenant access denied.' }, { status: 403 });
     }
     const websiteId = website.id;
     const academicConfig = await getWebsiteAcademicConfig(website);
@@ -316,6 +320,9 @@ export async function POST(request: any, context: any) {
     if (!session || !session.id) {
       return NextResponse.json({ success: false, error: 'Teacher authentication required.' }, { status: 401 });
     }
+    if (session.website_id && String(session.website_id) !== String(website.id)) {
+      return NextResponse.json({ success: false, error: 'Forbidden: Cross-tenant access denied.' }, { status: 403 });
+    }
     const websiteId = website.id;
     const body = await request.json();
     const grades = await loadWebsiteGrades(websiteId);
@@ -545,7 +552,12 @@ export async function POST(request: any, context: any) {
       saved++;
     }
 
-    if (saved > 0) await invalidateExamsCache(websiteId);
+    if (saved > 0) {
+      await Promise.all([
+        invalidateExamsCache(websiteId),
+        invalidateApiRedisNamespace('student_results', `${websiteId}`),
+      ]);
+    }
     return NextResponse.json({ success: true, message: `Saved marks for ${saved} students.`, saved_count: saved });
   } catch (error: any) {
     console.error('Error in POST /teacher/marks:', error);

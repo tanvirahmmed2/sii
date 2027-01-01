@@ -22,26 +22,29 @@ const LessonsPageContent = () => {
         date: new Date().toISOString().split('T')[0],
         status: 'Draft'
     });
-    const fetchLessons = async () => {
+    const fetchLessons = async (signal?: AbortSignal) => {
         try {
-            const res = await fetch(getApiEndpoint(`teacher/lesson-plans?class_subject_id=${classSubjectId}`));
-            if (res.ok) {
+            const res = await fetch(getApiEndpoint(`teacher/lesson-plans?class_subject_id=${classSubjectId}`), signal ? { signal } : undefined);
+            if (res.ok && !signal?.aborted) {
                 const data = await res.json();
-                setLessons(data.paylod.lesson_plans || []);
+                setLessons(data.paylod?.lesson_plans || data.lesson_plans || []);
             }
         }
         catch (error: any) {
-            console.error('Error fetching lesson plans:', error);
+            if (error?.name !== 'AbortError') console.error('Error fetching lesson plans:', error);
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
     useEffect(() => {
         if (classSubjectId) {
-            fetchLessons();
+            const controller = new AbortController();
+            fetchLessons(controller.signal);
+            return () => controller.abort();
         }
-    }, [classSubjectId]);
+        setLoading(false);
+    }, [classSubjectId, getApiEndpoint]);
     const handleSubmit = async (e: any) => {
         e.preventDefault();
         if (!formData.title || !formData.description || !formData.date) {

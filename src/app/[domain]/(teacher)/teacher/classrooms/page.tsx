@@ -34,24 +34,27 @@ export default function TeacherClassroomsPage() {
     description: '',
   });
 
-  const fetchClassrooms = useCallback(async () => {
+  const fetchClassrooms = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
-      const res = await fetch(getApiEndpoint('teacher/classrooms'));
+      const res = await fetch(getApiEndpoint('teacher/classrooms'), signal ? { signal } : undefined);
       const data = await res.json();
+      if (signal?.aborted) return;
       if (data.success) {
         setClassrooms(data.classrooms || []);
         setAssignedSubjects(data.assignedSubjects || []);
       }
     } catch (err: any) {
-      console.error('Error loading teacher classrooms:', err);
+      if (err?.name !== 'AbortError') console.error('Error loading teacher classrooms:', err);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getApiEndpoint]);
 
   useEffect(() => {
-    fetchClassrooms();
+    const controller = new AbortController();
+    fetchClassrooms(controller.signal);
+    return () => controller.abort();
   }, [fetchClassrooms]);
 
   const creatableSubjects = assignedSubjects.filter((s: any) => !s.has_classroom);

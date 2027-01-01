@@ -5,6 +5,7 @@ import { getTeacherSession, requireTeacher, comparePassword, hashPassword } from
 import { getAcademicHeadScope } from 'src/lib/academic/academicHeadScope';
 import { uploadProfilePhoto300x300, cleanupReplacedCloudinaryAsset, CLOUDINARY_FOLDERS } from 'src/lib/database/cloudinary';
 import { fetchApiRedisCache, invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
+import { invalidateDocumentsCache } from 'src/lib/redis/redisClient';
 export async function GET(request: any, context: any) {
     try {
         const website = await resolveWebsiteFromRequest(request, context);
@@ -14,6 +15,9 @@ export async function GET(request: any, context: any) {
         const session = await getTeacherSession(request);
         if (!session || !session.id) {
             return NextResponse.json({ success: false, error: 'Teacher authentication required.' }, { status: 401 });
+        }
+        if (session.website_id && String(session.website_id) !== String(website.id)) {
+            return NextResponse.json({ success: false, error: 'Forbidden: Cross-tenant access denied.' }, { status: 403 });
         }
         const cachedProfile = await fetchApiRedisCache(
             `api:actor_teacher:${website.id}:${session.id}:profile`,
@@ -37,7 +41,7 @@ export async function GET(request: any, context: any) {
        LIMIT 1`, [session.id, website.id]);
                 if (teacherRes.rows.length === 0) return null;
                 const teacher = teacherRes.rows[0];
-                const [statsRes, qualRes, expRes, acadRes, headScope] = await Promise.all([
+                const [statsRes, qualRes, acadRes, headScope] = await Promise.all([
                     queryDb(`SELECT 
            (SELECT COUNT(*)::int FROM website_teacher_academics WHERE website_id = $1 AND teacher_id = $2 AND subject_id IS NOT NULL) AS subjects_count,
            (SELECT COUNT(*)::int FROM website_routines wr
@@ -66,10 +70,6 @@ export async function GET(request: any, context: any) {
          FROM website_teacher_qualifications
          WHERE website_id = $1 AND teacher_id = $2
          ORDER BY passing_year DESC NULLS LAST`, [website.id, teacher.id]),
-                    queryDb(`SELECT id, title, organization, start_date, end_date, is_current, description
-         FROM website_teacher_experiences
-         WHERE website_id = $1 AND teacher_id = $2
-         ORDER BY is_current DESC, start_date DESC NULLS LAST, id DESC`, [website.id, teacher.id]).catch(() => ({ rows: [] })),
                     queryDb(`SELECT wta.*, wd.name AS department_name, wses.name AS session_name, wc.name AS class_name, wsec.name AS section_name, ws.name AS subject_name, ws.code AS subject_code
          FROM website_teacher_academics wta
          LEFT JOIN website_departments wd ON wd.id = wta.department_id
@@ -83,7 +83,7 @@ export async function GET(request: any, context: any) {
                 ]);
                 const stats = statsRes.rows[0] || {};
                 teacher.qualifications = qualRes.rows || [];
-                teacher.experiences = expRes.rows || [];
+                teacher.experiences = [];
                 teacher.academics = acadRes.rows || [];
                 teacher.stats = stats;
                 teacher.designation = teacher.designation_title || 'Faculty Member';
@@ -122,6 +122,9 @@ export async function PUT(request: any, context: any) {
         const auth = await requireTeacher(request);
         if (auth.error) {
             return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+        }
+        if (auth.teacher?.website_id && String(auth.teacher.website_id) !== String(website.id)) {
+            return NextResponse.json({ success: false, error: 'Forbidden: Cross-tenant access denied.' }, { status: 403 });
         }
         const teacherId = auth.teacher.id;
         const body = await request.json().catch(() => ({}));
@@ -215,7 +218,11 @@ export async function PUT(request: any, context: any) {
             await cleanupReplacedCloudinaryAsset(previousPhotoId, uploadedPhotoId);
         }
         const updated = updateRes.rows[0];
-        await invalidateApiRedisNamespace('actor_teacher', `${website.id}:${teacherId}`);
+        await Promise.all([
+            invalidateApiRedisNamespace('actor_teacher', `${website.id}:${teacherId}`),
+            invalidateApiRedisNamespace('teacher_dashboard', `${website.id}:${teacherId}`),
+            invalidateDocumentsCache(website.id),
+        ]);
         return NextResponse.json({
             success: true,
             teacher: updated,

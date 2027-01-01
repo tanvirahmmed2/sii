@@ -3,6 +3,7 @@ import { queryDb } from 'src/lib/database/db';
 import { resolveWebsiteFromRequest } from 'src/lib/middleware/creator';
 import { getTeacherSession } from 'src/lib/middleware/teacher';
 import { dispatchCommunicationByPurpose } from 'src/lib/communications/purposeDispatcher';
+import { invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 
 const VALID_STATUS = new Set(['present', 'absent', 'late', 'leave', 'holiday']);
 
@@ -210,17 +211,43 @@ export async function POST(request: any, context: any) {
       byReg.set(String(row.registration_no), row);
     }
 
+    const valuePlaceholders: string[] = [];
+    const batchParams: any[] = [];
+    let pIdx = 1;
     let successCount = 0;
     for (const r of records) {
       const st = byReg.get(String(r.registration_number || '').trim());
       if (!st) continue;
       const status = normalizeStatus(r.status);
       const remark = r.remark || r.remarks || null;
+      valuePlaceholders.push(
+        `($${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}::date, $${pIdx++}, $${pIdx++})`
+      );
+      batchParams.push(
+        website.id,
+        st.id,
+        session.id,
+        periodId,
+        resolvedRoutineId,
+        resolvedAcademicSubjectId,
+        st.department_id || null,
+        classId || st.class_id || null,
+        sectionId || st.section_id || null,
+        st.session_id || null,
+        st.semester_id || null,
+        date,
+        status,
+        remark
+      );
+      successCount++;
+    }
+
+    if (valuePlaceholders.length > 0) {
       await queryDb(
         `INSERT INTO website_student_attendances
            (website_id, student_id, teacher_id, period_id, routine_id, academic_subject_id,
             department_id, class_id, section_id, session_id, semester_id, date, status, remark)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::date, $13, $14)
+         VALUES ${valuePlaceholders.join(', ')}
          ON CONFLICT (website_id, student_id, date, COALESCE(period_id, 0)) DO UPDATE SET
            status = EXCLUDED.status,
            teacher_id = EXCLUDED.teacher_id,
@@ -230,24 +257,12 @@ export async function POST(request: any, context: any) {
            class_id = COALESCE(EXCLUDED.class_id, website_student_attendances.class_id),
            section_id = COALESCE(EXCLUDED.section_id, website_student_attendances.section_id),
            updated_at = CURRENT_TIMESTAMP`,
-        [
-          website.id,
-          st.id,
-          session.id,
-          periodId,
-          resolvedRoutineId,
-          resolvedAcademicSubjectId,
-          st.department_id || null,
-          classId || st.class_id || null,
-          sectionId || st.section_id || null,
-          st.session_id || null,
-          st.semester_id || null,
-          date,
-          status,
-          remark,
-        ]
+        batchParams
       );
-      successCount++;
+      await Promise.all([
+        invalidateApiRedisNamespace('student_attendance', `${website.id}`),
+        invalidateApiRedisNamespace('student_dashboard', `${website.id}`),
+      ]);
     }
 
     const attendedIds = Array.from(

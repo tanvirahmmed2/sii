@@ -24,35 +24,36 @@ export default function TeacherHomePage() {
   const cardRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    let mounted = true;
+    const controller = new AbortController();
     const load = async () => {
       try {
         const [dashRes, idRes] = await Promise.all([
-          fetch(getApiEndpoint('teacher/dashboard')).catch(() => null),
-          fetch(getApiEndpoint('teacher/id-card')).catch(() => null),
+          fetch(getApiEndpoint('teacher/dashboard'), { signal: controller.signal }).catch(() => null),
+          fetch(getApiEndpoint('teacher/id-card'), { signal: controller.signal }).catch(() => null),
         ]);
-        if (mounted && dashRes && dashRes.ok) {
+        if (controller.signal.aborted) return;
+        if (dashRes && dashRes.ok) {
           const data = await dashRes.json();
           setNextClass(data.nextClass || data.payload?.nextClass || null);
           setNextExam(data.nextExam || data.payload?.nextExam || null);
           setCalendarEvents(data.calendarEvents || data.payload?.calendarEvents || []);
         }
-        if (mounted && idRes && idRes.ok) {
+        if (idRes && idRes.ok) {
           const idData = await idRes.json();
           const p = idData.payload || idData;
           setProfile(p.teacher || null);
           setCard(p.card || null);
           setTemplate(p.template || null);
         }
-      } catch (err) {
-        console.error('Error loading teacher home:', err);
+      } catch (err: any) {
+        if (err?.name !== 'AbortError') console.error('Error loading teacher home:', err);
       } finally {
-        if (mounted) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
     load();
     return () => {
-      mounted = false;
+      controller.abort();
     };
   }, [getApiEndpoint]);
 

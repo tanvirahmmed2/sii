@@ -12,20 +12,22 @@ const SubjectsPage = () => {
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
+        const controller = new AbortController();
         const fetchSubjects = async () => {
             try {
-                const res = await fetch(getApiEndpoint('teacher/subjects'));
-                if (res.ok) {
+                const res = await fetch(getApiEndpoint('teacher/subjects'), { signal: controller.signal });
+                if (res.ok && !controller.signal.aborted) {
                     const data = await res.json();
                     setSubjects(data.subjects || data.payload?.subjects || data.paylod?.subjects || []);
                 }
-            } catch (error) {
-                console.error('Error fetching subjects:', error);
+            } catch (error: any) {
+                if (error?.name !== 'AbortError') console.error('Error fetching subjects:', error);
             } finally {
-                setLoading(false);
+                if (!controller.signal.aborted) setLoading(false);
             }
         };
         fetchSubjects();
+        return () => controller.abort();
     }, [getApiEndpoint]);
 
     return (

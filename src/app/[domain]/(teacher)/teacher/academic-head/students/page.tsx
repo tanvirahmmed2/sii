@@ -16,24 +16,25 @@ export default function AcademicHeadStudentsPage() {
   const [selectedStudent, setSelectedStudent] = useState<any>(null);
   const [search, setSearch] = useState('');
 
-  const loadStudents = async () => {
+  const loadStudents = async (signal?: AbortSignal) => {
     try {
       setLoading(true);
       setError('');
       const params = new URLSearchParams();
       if (search.trim()) params.set('search', search.trim());
-      const res = await teacherFetch(getApiEndpoint, `teacher/academic-head/students?${params.toString()}`);
+      const res = await teacherFetch(getApiEndpoint, `teacher/academic-head/students?${params.toString()}`, signal ? { signal } : undefined);
       const data = await res.json();
+      if (signal?.aborted) return;
       if (data?.success) {
         setScope(data.scope);
         setStudents(data.students || []);
       } else {
         setError(data?.error || 'Failed to load students.');
       }
-    } catch {
-      setError('Network error loading students.');
+    } catch (err: any) {
+      if (err?.name !== 'AbortError') setError('Network error loading students.');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   };
 
@@ -52,7 +53,9 @@ export default function AcademicHeadStudentsPage() {
   };
 
   useEffect(() => {
-    loadStudents();
+    const controller = new AbortController();
+    loadStudents(controller.signal);
+    return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -75,7 +78,7 @@ export default function AcademicHeadStudentsPage() {
             placeholder={t('Search name, registration no, roll, email...')}
             className="input-style text-xs w-56"
           />
-          <button type="button" onClick={loadStudents} className="magic-btn-primary text-xs px-3 cursor-pointer">
+          <button type="button" onClick={() => loadStudents()} className="magic-btn-primary text-xs px-3 cursor-pointer">
             {t('Search')}
           </button>
         </div>

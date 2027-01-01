@@ -30,30 +30,32 @@ export default function TeacherClubMembersPage() {
   const [submitting, setSubmitting] = useState<boolean>(false);
 
   const loadMembers = useCallback(
-    async (clubIdParam?: string) => {
+    async (clubIdParam?: string, signal?: AbortSignal) => {
       setLoading(true);
       try {
-        const cid = clubIdParam || selectedClubId;
-        const url = getApiEndpoint(`teacher/clubs${cid ? `?club_id=${cid}` : ''}`);
-        const res = await fetch(url);
+        const url = getApiEndpoint(`teacher/clubs${clubIdParam ? `?club_id=${clubIdParam}` : ''}`);
+        const res = await fetch(url, signal ? { signal } : undefined);
         const data = await res.json();
+        if (signal?.aborted) return;
         if (data.success && data.isClubAdmin) {
           setClubs(data.clubs || []);
-          setSelectedClubId(String(data.selectedClub?.id || cid || ''));
+          setSelectedClubId(String(data.selectedClub?.id || clubIdParam || ''));
           setMembers(data.members || []);
           setStudents(data.students || []);
         }
-      } catch (err) {
-        console.error('Error loading club members:', err);
+      } catch (err: any) {
+        if (err?.name !== 'AbortError') console.error('Error loading club members:', err);
       } finally {
-        setLoading(false);
+        if (!signal?.aborted) setLoading(false);
       }
     },
-    [getApiEndpoint, selectedClubId]
+    [getApiEndpoint]
   );
 
   useEffect(() => {
-    loadMembers();
+    const controller = new AbortController();
+    loadMembers(undefined, controller.signal);
+    return () => controller.abort();
   }, [loadMembers]);
 
   const handleAddMember = async (e: React.FormEvent) => {

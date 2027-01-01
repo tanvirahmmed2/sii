@@ -13,6 +13,9 @@ export async function POST(request: any, context: any) {
     if (!session?.id) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
+    if (session.website_id && String(session.website_id) !== String(website.id)) {
+      return NextResponse.json({ success: false, error: 'Forbidden: Cross-tenant access denied.' }, { status: 403 });
+    }
     const tbl = await queryDb(`SELECT to_regclass('website_teacher_experiences') AS tbl`);
     if (!tbl.rows[0]?.tbl) {
       return NextResponse.json({ success: false, error: 'Experience records are not configured in schema.' }, { status: 400 });
@@ -36,6 +39,9 @@ export async function PUT(request: any, context: any) {
     if (!website) return NextResponse.json({ success: false, error: 'Portal not found.' }, { status: 404 });
     const session = await getTeacherSession(request);
     if (!session?.id) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    if (session.website_id && String(session.website_id) !== String(website.id)) {
+      return NextResponse.json({ success: false, error: 'Forbidden: Cross-tenant access denied.' }, { status: 403 });
+    }
     const tbl = await queryDb(`SELECT to_regclass('website_teacher_experiences') AS tbl`);
     if (!tbl.rows[0]?.tbl) {
       return NextResponse.json({ success: false, error: 'Experience records are not configured in schema.' }, { status: 400 });
@@ -61,6 +67,9 @@ export async function DELETE(request: any, context: any) {
     if (!website) return NextResponse.json({ success: false, error: 'Portal not found.' }, { status: 404 });
     const session = await getTeacherSession(request);
     if (!session?.id) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    if (session.website_id && String(session.website_id) !== String(website.id)) {
+      return NextResponse.json({ success: false, error: 'Forbidden: Cross-tenant access denied.' }, { status: 403 });
+    }
     const tbl = await queryDb(`SELECT to_regclass('website_teacher_experiences') AS tbl`);
     if (!tbl.rows[0]?.tbl) {
       return NextResponse.json({ success: false, error: 'Experience records are not configured in schema.' }, { status: 400 });

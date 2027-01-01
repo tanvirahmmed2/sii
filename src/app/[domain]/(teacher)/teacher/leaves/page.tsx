@@ -19,23 +19,25 @@ const LeavesPage = () => {
     const [submitting, setSubmitting] = useState<any>(false);
     const [showModal, setShowModal] = useState<any>(false);
     useEffect(() => {
+        const controller = new AbortController();
         const fetchLeaves = async () => {
             try {
-                const res = await fetch(getApiEndpoint('teacher/leaves'));
-                if (res.ok) {
+                const res = await fetch(getApiEndpoint('teacher/leaves'), { signal: controller.signal });
+                if (res.ok && !controller.signal.aborted) {
                     const data = await res.json();
-                    setApplications(data.paylod.applications || []);
+                    setApplications(data.paylod?.applications || data.applications || []);
                 }
             }
             catch (err: any) {
-                console.error('Failed to load leave history:', err);
+                if (err?.name !== 'AbortError') console.error('Failed to load leave history:', err);
             }
             finally {
-                setLoading(false);
+                if (!controller.signal.aborted) setLoading(false);
             }
         };
         fetchLeaves();
-    }, [reloadTrigger]);
+        return () => controller.abort();
+    }, [reloadTrigger, getApiEndpoint]);
     const handleSubmit = async (e: any) => {
         e.preventDefault();
         const cleanReason = reason.replace(/<[^>]*>/g, '').trim();

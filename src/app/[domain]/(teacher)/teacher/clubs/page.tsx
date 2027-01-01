@@ -15,11 +15,12 @@ export default function TeacherClubDashboardPage() {
   const [notices, setNotices] = useState<any[]>([]);
   const [news, setNews] = useState<any[]>([]);
 
-  const fetchClubWorkspace = useCallback(async () => {
+  const fetchClubWorkspace = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
-      const res = await fetch(getApiEndpoint('teacher/clubs'));
+      const res = await fetch(getApiEndpoint('teacher/clubs'), signal ? { signal } : undefined);
       const data = await res.json();
+      if (signal?.aborted) return;
       if (data.success && data.isClubAdmin) {
         setClubs(data.clubs || []);
         setSelectedClub(data.selectedClub || null);
@@ -27,15 +28,17 @@ export default function TeacherClubDashboardPage() {
         setNotices(data.notices || []);
         setNews(data.news || []);
       }
-    } catch (err) {
-      console.error('Error fetching teacher club workspace:', err);
+    } catch (err: any) {
+      if (err?.name !== 'AbortError') console.error('Error fetching teacher club workspace:', err);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getApiEndpoint]);
 
   useEffect(() => {
-    fetchClubWorkspace();
+    const controller = new AbortController();
+    fetchClubWorkspace(controller.signal);
+    return () => controller.abort();
   }, [fetchClubWorkspace]);
 
   if (loading) {

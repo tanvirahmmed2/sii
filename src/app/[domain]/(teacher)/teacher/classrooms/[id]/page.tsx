@@ -24,6 +24,7 @@ import {
   FiLink,
 } from 'react-icons/fi';
 import { TenantWebsiteContext } from 'src/component/helper/WebsiteContext';
+import { sanitizeHtml } from 'src/lib/security/sanitizeHtml';
 import useTranslation from 'next-translate/useTranslation';
 
 const TiptapEditor = dynamic(() => import('src/component/website/ui/TiptapEditor'), {
@@ -79,24 +80,26 @@ export default function TeacherClassroomWorkstationPage() {
   const [deleteTarget, setDeleteTarget] = useState<any>(null);
   const [deleting, setDeleting] = useState<boolean>(false);
 
-  const fetchClassroomDetails = useCallback(async () => {
+  const fetchClassroomDetails = useCallback(async (signal?: AbortSignal) => {
     try {
-      const res = await fetch(getApiEndpoint(`teacher/classrooms/${id}`));
+      const res = await fetch(getApiEndpoint(`teacher/classrooms/${id}`), signal ? { signal } : undefined);
       const data = await res.json();
+      if (signal?.aborted) return;
       if (data.success) {
         setClassroom(data.classroom);
         setSubjects(data.subjects || []);
       }
     } catch (err: any) {
-      console.error('Error fetching classroom details:', err);
+      if (err?.name !== 'AbortError') console.error('Error fetching classroom details:', err);
     }
   }, [getApiEndpoint, id]);
 
-  const fetchTabItems = useCallback(async () => {
+  const fetchTabItems = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
-      const res = await fetch(getApiEndpoint(`teacher/classrooms/${id}/${activeTab}`));
+      const res = await fetch(getApiEndpoint(`teacher/classrooms/${id}/${activeTab}`), signal ? { signal } : undefined);
       const data = await res.json();
+      if (signal?.aborted) return;
       if (data.success) {
         if (activeTab === 'topics') setTopicsList(data.topics || []);
         else if (activeTab === 'syllabus') setSyllabusList(data.syllabus || []);
@@ -105,18 +108,22 @@ export default function TeacherClassroomWorkstationPage() {
         else if (activeTab === 'notes') setNotesList(data.notes || []);
       }
     } catch (err: any) {
-      console.error(`Error fetching ${activeTab}:`, err);
+      if (err?.name !== 'AbortError') console.error(`Error fetching ${activeTab}:`, err);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getApiEndpoint, id, activeTab]);
 
   useEffect(() => {
-    fetchClassroomDetails();
+    const controller = new AbortController();
+    fetchClassroomDetails(controller.signal);
+    return () => controller.abort();
   }, [fetchClassroomDetails]);
 
   useEffect(() => {
-    fetchTabItems();
+    const controller = new AbortController();
+    fetchTabItems(controller.signal);
+    return () => controller.abort();
   }, [fetchTabItems]);
 
   const openCreateModal = () => {
@@ -328,7 +335,7 @@ export default function TeacherClassroomWorkstationPage() {
             {classroom?.description && (
               <div
                 className="text-fg-muted text-xs sm:text-sm mt-2 max-w-2xl prose dark:prose-invert"
-                dangerouslySetInnerHTML={{ __html: classroom.description }}
+                dangerouslySetInnerHTML={{ __html: sanitizeHtml(classroom.description) }}
               />
             )}
           </div>
@@ -498,7 +505,7 @@ export default function TeacherClassroomWorkstationPage() {
                     {bodyHtml && (
                       <div
                         className="mt-2 text-xs sm:text-sm text-fg-muted prose dark:prose-invert max-w-none leading-relaxed bg-surface-muted p-3.5 rounded-xl border border-border"
-                        dangerouslySetInnerHTML={{ __html: bodyHtml }}
+                        dangerouslySetInnerHTML={{ __html: sanitizeHtml(bodyHtml) }}
                       />
                     )}
 

@@ -13,6 +13,9 @@ export async function GET(request: any, context: any) {
     if (!session || !session.id) {
       return NextResponse.json({ success: false, error: 'Teacher authentication required.' }, { status: 401 });
     }
+    if (session.website_id && String(session.website_id) !== String(website.id)) {
+      return NextResponse.json({ success: false, error: 'Forbidden: Cross-tenant access denied.' }, { status: 403 });
+    }
 
     const tbl = await queryDb(`SELECT to_regclass('website_teacher_leaves') AS tbl`);
     if (!tbl.rows[0]?.tbl) {
@@ -40,6 +43,9 @@ export async function POST(request: any, context: any) {
     const session = await getTeacherSession(request);
     if (!session || !session.id) {
       return NextResponse.json({ success: false, error: 'Teacher authentication required.' }, { status: 401 });
+    }
+    if (session.website_id && String(session.website_id) !== String(website.id)) {
+      return NextResponse.json({ success: false, error: 'Forbidden: Cross-tenant access denied.' }, { status: 403 });
     }
 
     const tbl = await queryDb(`SELECT to_regclass('website_teacher_leaves') AS tbl`);

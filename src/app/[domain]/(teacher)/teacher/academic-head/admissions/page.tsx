@@ -16,11 +16,11 @@ export default function AcademicHeadAdmissionsPage() {
   const [detail, setDetail] = useState<any>(null);
 
   useEffect(() => {
-    let active = true;
-    teacherFetch(getApiEndpoint, 'teacher/academic-head/admissions')
+    const controller = new AbortController();
+    teacherFetch(getApiEndpoint, 'teacher/academic-head/admissions', { signal: controller.signal })
       .then((res) => res.json())
       .then((data) => {
-        if (!active) return;
+        if (controller.signal.aborted) return;
         if (data?.success) {
           setScope(data.scope);
           setCirculars(data.circulars || []);
@@ -28,14 +28,14 @@ export default function AcademicHeadAdmissionsPage() {
           setError(data?.error || 'Failed to load admission modules.');
         }
       })
-      .catch(() => {
-        if (active) setError('Network error loading admissions.');
+      .catch((err) => {
+        if (err?.name !== 'AbortError') setError('Network error loading admissions.');
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       });
     return () => {
-      active = false;
+      controller.abort();
     };
   }, [getApiEndpoint]);
 

@@ -4,6 +4,7 @@ import {
   requireAcademicHeadScope,
   resolveAuthorizedScopeIds,
 } from 'src/lib/academic/academicHeadScope';
+import { fetchApiRedisCache } from 'src/lib/redis/apiCache';
 
 export async function GET(request: any, context: any) {
   try {
@@ -23,52 +24,61 @@ export async function GET(request: any, context: any) {
     const scopeCol = scope.scopeColumn;
     const scopeIds = resolved.scopeIds;
 
-    const [
-      routinesRes,
-      classroomsRes,
-      studentsRes,
-      admissionsRes,
-      examsRes,
-      resultsRes,
-      paymentsRes,
-    ] = await Promise.all([
-      queryDb(
-        `SELECT COUNT(*)::int AS cnt
-         FROM website_routines wr
-         JOIN website_academic_subject was ON was.id = wr.academic_subject_id AND was.website_id = wr.website_id
-         WHERE wr.website_id = $1 AND was.${scopeCol} = ANY($2::bigint[])`,
-        [website.id, scopeIds]
-      ).catch(() => ({ rows: [{ cnt: 0 }] })),
-      queryDb(
-        `SELECT COUNT(*)::int AS cnt
-         FROM website_classrooms
-         WHERE website_id = $1 AND ${scopeCol} = ANY($2::bigint[])`,
-        [website.id, scopeIds]
-      ).catch(() => ({ rows: [{ cnt: 0 }] })),
-      queryDb(
-        `SELECT COUNT(*)::int AS cnt
-         FROM website_students
-         WHERE website_id = $1 AND ${scopeCol} = ANY($2::bigint[])`,
-        [website.id, scopeIds]
-      ).catch(() => ({ rows: [{ cnt: 0 }] })),
-      queryDb(
-        `SELECT COUNT(*)::int AS cnt
-         FROM website_admissions
-         WHERE website_id = $1 AND ${scopeCol} = ANY($2::bigint[])`,
-        [website.id, scopeIds]
-      ).catch(() => ({ rows: [{ cnt: 0 }] })),
-      queryDb(
-        `SELECT COUNT(*)::int AS cnt
-         FROM website_exams
-         WHERE website_id = $1 AND ${scopeCol} = ANY($2::bigint[])`,
-        [website.id, scopeIds]
-      ).catch(() => ({ rows: [{ cnt: 0 }] })),
-      queryDb(
-        `SELECT COUNT(*)::int AS cnt
-         FROM website_exam_mark_sheet
-         WHERE website_id = $1 AND ${scopeCol} = ANY($2::bigint[])`,
-        [website.id, scopeIds]
-      ).catch(() => ({ rows: [{ cnt: 0 }] })),
+    const [cachedCounts, paymentsRes] = await Promise.all([
+      fetchApiRedisCache(
+        `api:teacher_ah_overview:${website.id}:${scopeCol}:${scopeIds.join(',')}`,
+        async () => {
+          const [routinesRes, classroomsRes, studentsRes, admissionsRes, examsRes, resultsRes] = await Promise.all([
+            queryDb(
+              `SELECT COUNT(*)::int AS cnt
+               FROM website_routines wr
+               JOIN website_academic_subject was ON was.id = wr.academic_subject_id AND was.website_id = wr.website_id
+               WHERE wr.website_id = $1 AND was.${scopeCol} = ANY($2::bigint[])`,
+              [website.id, scopeIds]
+            ).catch(() => ({ rows: [{ cnt: 0 }] })),
+            queryDb(
+              `SELECT COUNT(*)::int AS cnt
+               FROM website_classrooms
+               WHERE website_id = $1 AND ${scopeCol} = ANY($2::bigint[])`,
+              [website.id, scopeIds]
+            ).catch(() => ({ rows: [{ cnt: 0 }] })),
+            queryDb(
+              `SELECT COUNT(*)::int AS cnt
+               FROM website_students
+               WHERE website_id = $1 AND ${scopeCol} = ANY($2::bigint[])`,
+              [website.id, scopeIds]
+            ).catch(() => ({ rows: [{ cnt: 0 }] })),
+            queryDb(
+              `SELECT COUNT(*)::int AS cnt
+               FROM website_admissions
+               WHERE website_id = $1 AND ${scopeCol} = ANY($2::bigint[])`,
+              [website.id, scopeIds]
+            ).catch(() => ({ rows: [{ cnt: 0 }] })),
+            queryDb(
+              `SELECT COUNT(*)::int AS cnt
+               FROM website_exams
+               WHERE website_id = $1 AND ${scopeCol} = ANY($2::bigint[])`,
+              [website.id, scopeIds]
+            ).catch(() => ({ rows: [{ cnt: 0 }] })),
+            queryDb(
+              `SELECT COUNT(*)::int AS cnt
+               FROM website_exam_mark_sheet
+               WHERE website_id = $1 AND ${scopeCol} = ANY($2::bigint[])`,
+              [website.id, scopeIds]
+            ).catch(() => ({ rows: [{ cnt: 0 }] })),
+          ]);
+          return {
+            routines: routinesRes.rows[0]?.cnt || 0,
+            classrooms: classroomsRes.rows[0]?.cnt || 0,
+            students: studentsRes.rows[0]?.cnt || 0,
+            admissions: admissionsRes.rows[0]?.cnt || 0,
+            exams: examsRes.rows[0]?.cnt || 0,
+            results: resultsRes.rows[0]?.cnt || 0,
+          };
+        },
+        60
+      ),
+      // Financial fee payment totals stay ALWAYS live from PostgreSQL
       queryDb(
         `SELECT COALESCE(SUM(efp.paid_amount), 0)::numeric AS paid_total,
                 COUNT(*)::int AS cnt
@@ -84,12 +94,7 @@ export async function GET(request: any, context: any) {
       success: true,
       scope,
       counts: {
-        routines: routinesRes.rows[0]?.cnt || 0,
-        classrooms: classroomsRes.rows[0]?.cnt || 0,
-        students: studentsRes.rows[0]?.cnt || 0,
-        admissions: admissionsRes.rows[0]?.cnt || 0,
-        exams: examsRes.rows[0]?.cnt || 0,
-        results: resultsRes.rows[0]?.cnt || 0,
+        ...cachedCounts,
         feePayments: paymentsRes.rows[0]?.cnt || 0,
         paidEducationTotal: Number(paymentsRes.rows[0]?.paid_total || 0),
       },

@@ -62,7 +62,9 @@ const AttendanceRecordPage = () => {
         const [y, m, d] = date.split('-').map(Number);
         setDayName(DAY_NAMES[new Date(y, m - 1, d).getDay()]);
         resetSelections();
-        fetchDropdowns(date);
+        const controller = new AbortController();
+        fetchDropdowns(date, controller.signal);
+        return () => controller.abort();
     }, [date]);
     useEffect(() => {
         const seen = new Set();
@@ -86,29 +88,31 @@ const AttendanceRecordPage = () => {
         setParsedRecords([]);
         setDropdownError('');
     };
-    const fetchDropdowns = async (dateStr: any) => {
+    const fetchDropdowns = async (dateStr: any, signal?: AbortSignal) => {
         setLoadingDropdowns(true);
         setDropdownError('');
         try {
-            const res = await fetch(getApiEndpoint(`teacher/attendance-dropdowns?date=${dateStr}`));
+            const res = await fetch(getApiEndpoint(`teacher/attendance-dropdowns?date=${dateStr}`), signal ? { signal } : undefined);
             const data = await res.json();
+            if (signal?.aborted) return;
             if (res.ok && data.success) {
-                setAssignments(data.paylod.assignments || []);
-                setPeriods(data.paylod.periods || []);
-                if ((data.paylod.assignments || []).length === 0)
+                const payload = data.paylod || data.payload || data;
+                setAssignments(payload.assignments || []);
+                setPeriods(payload.periods || []);
+                if ((payload.assignments || []).length === 0)
                     setDropdownError(`No classes scheduled for you on ${dayName || 'this day'}.`);
-                else if ((data.paylod.periods || []).length === 0)
+                else if ((payload.periods || []).length === 0)
                     setDropdownError('No academic periods found. Ask admin to create periods.');
             }
             else {
                 setDropdownError(data.message || 'Failed to load class/period data.');
             }
         }
-        catch {
-            setDropdownError('Network error loading class/period data.');
+        catch (err: any) {
+            if (err?.name !== 'AbortError') setDropdownError('Network error loading class/period data.');
         }
         finally {
-            setLoadingDropdowns(false);
+            if (!signal?.aborted) setLoadingDropdowns(false);
         }
     };
     useEffect(() => {
@@ -116,9 +120,11 @@ const AttendanceRecordPage = () => {
             setStudentRows([]);
             return;
         }
-        loadStudents();
+        const controller = new AbortController();
+        loadStudents(controller.signal);
+        return () => controller.abort();
     }, [selectedClassKey, selectedPeriodId, date]);
-    const loadStudents = async () => {
+    const loadStudents = async (signal?: AbortSignal) => {
         if (!selectedClassObj)
             return;
         setLoadingStudents(true);
@@ -130,8 +136,9 @@ const AttendanceRecordPage = () => {
                 params.append('date', String(date));
             if (selectedPeriodId)
                 params.append('period_id', String(selectedPeriodId));
-            const res = await fetch(getApiEndpoint(`teacher/students-list?${params.toString()}`));
+            const res = await fetch(getApiEndpoint(`teacher/students-list?${params.toString()}`), signal ? { signal } : undefined);
             const data = await res.json();
+            if (signal?.aborted) return;
             if (res.ok && data.success) {
                 const students = data.paylod.students || [];
                 const statusMap: Record<string, string> = {

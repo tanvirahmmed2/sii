@@ -69,10 +69,11 @@ export default function AcademicHeadExamsPage() {
 
   const [addSubjectId, setAddSubjectId] = useState('');
 
-  const loadExams = useCallback(async () => {
+  const loadExams = useCallback(async (signal?: AbortSignal) => {
     try {
-      const res = await teacherFetch(getApiEndpoint, 'teacher/academic-head/exams');
+      const res = await teacherFetch(getApiEndpoint, 'teacher/academic-head/exams', signal ? { signal } : undefined);
       const data = await res.json();
+      if (signal?.aborted) return;
       if (data?.success) {
         setScope(data.scope);
         setExams(data.exams || []);
@@ -80,15 +81,17 @@ export default function AcademicHeadExamsPage() {
       } else {
         setError(data?.error || 'Failed to load exams.');
       }
-    } catch {
-      setError('Network error loading exams.');
+    } catch (err: any) {
+      if (err?.name !== 'AbortError') setError('Network error loading exams.');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getApiEndpoint]);
 
   useEffect(() => {
-    loadExams();
+    const controller = new AbortController();
+    loadExams(controller.signal);
+    return () => controller.abort();
   }, [loadExams]);
 
   const inspectExam = async (id: number) => {

@@ -3,6 +3,7 @@ import { queryDb } from 'src/lib/database/db';
 import { resolveWebsiteFromRequest } from 'src/lib/middleware/creator';
 import { getTeacherSession } from 'src/lib/middleware/teacher';
 import { getWebsiteAcademicConfig } from 'src/lib/modules/academicConfig';
+import { fetchApiRedisCache } from 'src/lib/redis/apiCache';
 
 export async function GET(request: any, context: any) {
     try {
@@ -14,7 +15,13 @@ export async function GET(request: any, context: any) {
         if (!session || !session.id) {
             return NextResponse.json({ success: false, error: 'Teacher authentication required.' }, { status: 401 });
         }
+        if (session.website_id && String(session.website_id) !== String(website.id)) {
+            return NextResponse.json({ success: false, error: 'Forbidden: Cross-tenant access denied.' }, { status: 403 });
+        }
 
+        const cached = await fetchApiRedisCache(
+            `api:teacher_schedule:${website.id}:${session.id}:default`,
+            async () => {
         const academicConfig = await getWebsiteAcademicConfig(website);
         const res = await queryDb(
             `SELECT wr.id,
@@ -69,13 +76,17 @@ export async function GET(request: any, context: any) {
              ORDER BY wd.day_order ASC, wp.start_time ASC`,
             [website.id, session.id]
         );
+        return { academicConfig, routine: res.rows };
+            },
+            180
+        );
 
         return NextResponse.json({
             success: true,
-            academicConfig,
-            routine: res.rows,
-            payload: { routine: res.rows, academicConfig },
-            paylod: { routine: res.rows, academicConfig },
+            academicConfig: cached.academicConfig,
+            routine: cached.routine,
+            payload: { routine: cached.routine, academicConfig: cached.academicConfig },
+            paylod: { routine: cached.routine, academicConfig: cached.academicConfig },
         });
     } catch (error: any) {
         return NextResponse.json({ success: false, error: error.message || 'Failed to fetch teacher routine.' }, { status: 500 });

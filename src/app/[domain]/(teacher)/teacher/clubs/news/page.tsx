@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { toast } from 'react-hot-toast';
 import { FiArrowLeft, FiFileText, FiPlus, FiEdit, FiTrash2, FiX } from 'react-icons/fi';
 import { TenantWebsiteContext } from 'src/component/helper/WebsiteContext';
+import { sanitizeHtml } from 'src/lib/security/sanitizeHtml';
 import useTranslation from 'next-translate/useTranslation';
 
 export default function TeacherClubNewsPage() {
@@ -23,28 +24,33 @@ export default function TeacherClubNewsPage() {
   const [saving, setSaving] = useState<boolean>(false);
 
   const loadNews = useCallback(
-    async (cid?: string) => {
+    async (cid?: string, signal?: AbortSignal) => {
       setLoading(true);
       try {
-        const clubIdParam = cid || selectedClubId;
-        const res = await fetch(getApiEndpoint(`teacher/clubs${clubIdParam ? `?club_id=${clubIdParam}` : ''}`));
+        const res = await fetch(
+          getApiEndpoint(`teacher/clubs${cid ? `?club_id=${cid}` : ''}`),
+          signal ? { signal } : undefined
+        );
         const data = await res.json();
+        if (signal?.aborted) return;
         if (data.success && data.isClubAdmin) {
           setClubs(data.clubs || []);
-          setSelectedClubId(String(data.selectedClub?.id || clubIdParam || ''));
+          setSelectedClubId(String(data.selectedClub?.id || cid || ''));
           setNewsList(data.news || []);
         }
-      } catch (err) {
-        console.error('Error loading club news:', err);
+      } catch (err: any) {
+        if (err?.name !== 'AbortError') console.error('Error loading club news:', err);
       } finally {
-        setLoading(false);
+        if (!signal?.aborted) setLoading(false);
       }
     },
-    [getApiEndpoint, selectedClubId]
+    [getApiEndpoint]
   );
 
   useEffect(() => {
-    loadNews();
+    const controller = new AbortController();
+    loadNews(undefined, controller.signal);
+    return () => controller.abort();
   }, [loadNews]);
 
   const openModal = (item?: any) => {
@@ -177,7 +183,7 @@ export default function TeacherClubNewsPage() {
                 {item.summary && <p className="text-xs text-fg-muted">{item.summary}</p>}
                 <div
                   className="text-xs text-fg-muted line-clamp-3 prose dark:prose-invert max-w-none"
-                  dangerouslySetInnerHTML={{ __html: item.content || '' }}
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(item.content || '') }}
                 />
               </div>
             </div>

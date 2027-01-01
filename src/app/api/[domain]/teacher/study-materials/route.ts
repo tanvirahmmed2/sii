@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { resolveWebsiteFromRequest } from 'src/lib/middleware/creator';
 import { getTeacherSession } from 'src/lib/middleware/teacher';
+import { fetchApiRedisCache, invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 
 export async function GET(request: any, context: any) {
   try {
@@ -12,6 +13,9 @@ export async function GET(request: any, context: any) {
     const session = await getTeacherSession(request);
     if (!session || !session.id) {
       return NextResponse.json({ success: false, error: 'Teacher authentication required.' }, { status: 401 });
+    }
+    if (session.website_id && String(session.website_id) !== String(website.id)) {
+      return NextResponse.json({ success: false, error: 'Forbidden: Cross-tenant access denied.' }, { status: 403 });
     }
 
     const { searchParams } = new URL(request.url);
@@ -34,16 +38,21 @@ export async function GET(request: any, context: any) {
       return NextResponse.json({ success: false, error: 'Forbidden: Subject is not assigned to you.' }, { status: 403 });
     }
 
-    const res = await queryDb(
-      `SELECT n.id, n.title, n.description, n.pdf_url AS file_url, n.created_at
-       FROM website_classroom_notes n
-       JOIN website_classrooms c ON c.id = n.classroom_id AND c.website_id = n.website_id
-       WHERE n.website_id = $1 AND c.academic_subject_id = $2
-       ORDER BY n.id DESC`,
-      [website.id, classSubjectId]
+    const studyMaterials = await fetchApiRedisCache(
+      `api:teacher_study_materials:${website.id}:${classSubjectId}:default`,
+      async () => {
+        const res = await queryDb(
+          `SELECT n.id, n.title, n.description, n.pdf_url AS file_url, n.created_at
+           FROM website_classroom_notes n
+           JOIN website_classrooms c ON c.id = n.classroom_id AND c.website_id = n.website_id
+           WHERE n.website_id = $1 AND c.academic_subject_id = $2
+           ORDER BY n.id DESC`,
+          [website.id, classSubjectId]
+        );
+        return res.rows || [];
+      },
+      90
     );
-
-    const studyMaterials = res.rows || [];
     return NextResponse.json({
       success: true,
       study_materials: studyMaterials,
@@ -64,6 +73,9 @@ export async function POST(request: any, context: any) {
     const session = await getTeacherSession(request);
     if (!session || !session.id) {
       return NextResponse.json({ success: false, error: 'Teacher authentication required.' }, { status: 401 });
+    }
+    if (session.website_id && String(session.website_id) !== String(website.id)) {
+      return NextResponse.json({ success: false, error: 'Forbidden: Cross-tenant access denied.' }, { status: 403 });
     }
 
     const body = await request.json().catch(() => ({}));
@@ -143,6 +155,10 @@ export async function POST(request: any, context: any) {
       ]
     );
 
+    await Promise.all([
+      invalidateApiRedisNamespace('teacher_study_materials', `${website.id}`),
+      invalidateApiRedisNamespace('student_materials', `${website.id}`),
+    ]);
     return NextResponse.json({ success: true, study_material: ins.rows[0], message: 'Study material uploaded successfully!' }, { status: 201 });
   } catch (error: any) {
     console.error('Error in POST /api/[domain]/teacher/study-materials:', error);
@@ -159,6 +175,9 @@ export async function PUT(request: any, context: any) {
     const session = await getTeacherSession(request);
     if (!session || !session.id) {
       return NextResponse.json({ success: false, error: 'Teacher authentication required.' }, { status: 401 });
+    }
+    if (session.website_id && String(session.website_id) !== String(website.id)) {
+      return NextResponse.json({ success: false, error: 'Forbidden: Cross-tenant access denied.' }, { status: 403 });
     }
 
     const body = await request.json().catch(() => ({}));
@@ -181,6 +200,10 @@ export async function PUT(request: any, context: any) {
       return NextResponse.json({ success: false, error: 'Study material not found.' }, { status: 404 });
     }
 
+    await Promise.all([
+      invalidateApiRedisNamespace('teacher_study_materials', `${website.id}`),
+      invalidateApiRedisNamespace('student_materials', `${website.id}`),
+    ]);
     return NextResponse.json({ success: true, study_material: upd.rows[0] });
   } catch (error: any) {
     console.error('Error in PUT /api/[domain]/teacher/study-materials:', error);
@@ -198,6 +221,9 @@ export async function DELETE(request: any, context: any) {
     if (!session || !session.id) {
       return NextResponse.json({ success: false, error: 'Teacher authentication required.' }, { status: 401 });
     }
+    if (session.website_id && String(session.website_id) !== String(website.id)) {
+      return NextResponse.json({ success: false, error: 'Forbidden: Cross-tenant access denied.' }, { status: 403 });
+    }
 
     const { searchParams } = new URL(request.url);
     const id = Number(searchParams.get('id') || 0);
@@ -209,6 +235,10 @@ export async function DELETE(request: any, context: any) {
       `DELETE FROM website_classroom_notes WHERE id = $1 AND website_id = $2 AND created_by_teacher_id = $3`,
       [id, website.id, session.id]
     );
+    await Promise.all([
+      invalidateApiRedisNamespace('teacher_study_materials', `${website.id}`),
+      invalidateApiRedisNamespace('student_materials', `${website.id}`),
+    ]);
     return NextResponse.json({ success: true, message: 'Material deleted.' });
   } catch (error: any) {
     console.error('Error in DELETE /api/[domain]/teacher/study-materials:', error);

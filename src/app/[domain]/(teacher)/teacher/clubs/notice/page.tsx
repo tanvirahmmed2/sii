@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { toast } from 'react-hot-toast';
 import { FiArrowLeft, FiBell, FiPlus, FiEdit, FiTrash2, FiX } from 'react-icons/fi';
 import { TenantWebsiteContext } from 'src/component/helper/WebsiteContext';
+import { sanitizeHtml } from 'src/lib/security/sanitizeHtml';
 import useTranslation from 'next-translate/useTranslation';
 
 export default function TeacherClubNoticePage() {
@@ -22,28 +23,33 @@ export default function TeacherClubNoticePage() {
   const [saving, setSaving] = useState<boolean>(false);
 
   const loadNotices = useCallback(
-    async (cid?: string) => {
+    async (cid?: string, signal?: AbortSignal) => {
       setLoading(true);
       try {
-        const clubIdParam = cid || selectedClubId;
-        const res = await fetch(getApiEndpoint(`teacher/clubs${clubIdParam ? `?club_id=${clubIdParam}` : ''}`));
+        const res = await fetch(
+          getApiEndpoint(`teacher/clubs${cid ? `?club_id=${cid}` : ''}`),
+          signal ? { signal } : undefined
+        );
         const data = await res.json();
+        if (signal?.aborted) return;
         if (data.success && data.isClubAdmin) {
           setClubs(data.clubs || []);
-          setSelectedClubId(String(data.selectedClub?.id || clubIdParam || ''));
+          setSelectedClubId(String(data.selectedClub?.id || cid || ''));
           setNotices(data.notices || []);
         }
-      } catch (err) {
-        console.error('Error loading club notices:', err);
+      } catch (err: any) {
+        if (err?.name !== 'AbortError') console.error('Error loading club notices:', err);
       } finally {
-        setLoading(false);
+        if (!signal?.aborted) setLoading(false);
       }
     },
-    [getApiEndpoint, selectedClubId]
+    [getApiEndpoint]
   );
 
   useEffect(() => {
-    loadNotices();
+    const controller = new AbortController();
+    loadNotices(undefined, controller.signal);
+    return () => controller.abort();
   }, [loadNotices]);
 
   const openModal = (item?: any) => {
@@ -161,7 +167,7 @@ export default function TeacherClubNoticePage() {
                 {n.description && (
                   <div
                     className="text-xs text-fg-muted prose dark:prose-invert max-w-none"
-                    dangerouslySetInnerHTML={{ __html: n.description }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(n.description) }}
                   />
                 )}
               </div>

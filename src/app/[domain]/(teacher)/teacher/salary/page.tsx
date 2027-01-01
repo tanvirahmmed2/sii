@@ -9,22 +9,24 @@ const SalaryHistoryPage = () => {
     const [salaries, setSalaries] = useState<any>([]);
     const [loading, setLoading] = useState<any>(true);
     useEffect(() => {
+        const controller = new AbortController();
         const fetchSalary = async () => {
             try {
-                const res = await fetch(getApiEndpoint('teacher/salary'));
-                if (res.ok) {
+                const res = await fetch(getApiEndpoint('teacher/salary'), { signal: controller.signal });
+                if (res.ok && !controller.signal.aborted) {
                     const data = await res.json();
-                    setSalaries(data.paylod.salaries || []);
+                    setSalaries(data.paylod?.salaries || data.salaries || []);
                 }
             }
             catch (err: any) {
-                console.error('Failed to load salary ledger:', err);
+                if (err?.name !== 'AbortError') console.error('Failed to load salary ledger:', err);
             }
             finally {
-                setLoading(false);
+                if (!controller.signal.aborted) setLoading(false);
             }
         };
         fetchSalary();
+        return () => controller.abort();
     }, [getApiEndpoint]);
     const paidSalaries = salaries.filter((s: any) => s.status === 'Paid');
     const totalEarned = paidSalaries.reduce((sum: any, s: any) => sum + parseFloat(s.basic) + parseFloat(s.allowance) - parseFloat(s.deductions), 0);

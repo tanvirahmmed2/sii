@@ -4,6 +4,7 @@ import {
   requireAcademicHeadScope,
   resolveAuthorizedScopeIds,
 } from 'src/lib/academic/academicHeadScope';
+import { fetchApiRedisCache } from 'src/lib/redis/apiCache';
 
 export async function GET(request: any, context: any) {
   try {
@@ -84,6 +85,9 @@ export async function GET(request: any, context: any) {
 
     sql += ` ORDER BY wd.day_order ASC NULLS LAST, wp.start_time ASC NULLS LAST, wr.id ASC`;
 
+    const payload = await fetchApiRedisCache(
+      `api:teacher_ah_routines:${website.id}:${scopeCol}:${resolved.scopeIds.join(',')}:${dayId || 0}:${search.toLowerCase()}`,
+      async () => {
     const [routinesRes, daysRes] = await Promise.all([
       queryDb(sql, params),
       queryDb(
@@ -92,11 +96,18 @@ export async function GET(request: any, context: any) {
       ).catch(() => ({ rows: [] })),
     ]);
 
+    return {
+      routines: routinesRes.rows || [],
+      days: daysRes.rows || [],
+    };
+      },
+      120
+    );
+
     return NextResponse.json({
       success: true,
       scope,
-      routines: routinesRes.rows || [],
-      days: daysRes.rows || [],
+      ...payload,
     });
   } catch (error: any) {
     return NextResponse.json(

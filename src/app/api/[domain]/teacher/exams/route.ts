@@ -4,6 +4,7 @@ import { resolveWebsiteFromRequest } from 'src/lib/middleware/creator';
 import { getTeacherSession } from 'src/lib/middleware/teacher';
 import { getWebsiteAcademicConfig } from 'src/lib/modules/academicConfig';
 import { syncAttemptScoreToMarks } from 'src/lib/exams/examHelpers';
+import { fetchApiRedisCache } from 'src/lib/redis/apiCache';
 
 async function loadPaperWithQuestions(websiteId: number | string, paperId: number | string) {
   const paperRes = await queryDb(
@@ -72,6 +73,9 @@ export async function GET(request: any, context: any) {
     if (!session || !session.id) {
       return NextResponse.json({ success: false, error: 'Teacher authentication required.' }, { status: 401 });
     }
+    if (session.website_id && String(session.website_id) !== String(website.id)) {
+      return NextResponse.json({ success: false, error: 'Forbidden: Cross-tenant access denied.' }, { status: 403 });
+    }
     const websiteId = website.id;
     const academicConfig = await getWebsiteAcademicConfig(website);
     const { searchParams } = new URL(request.url);
@@ -93,6 +97,9 @@ export async function GET(request: any, context: any) {
       });
     }
 
+    const payload = await fetchApiRedisCache(
+      `api:teacher_exams:${websiteId}:${session.id}:default`,
+      async () => {
     const [
       assignmentsRes,
       examsRes,
@@ -202,7 +209,7 @@ export async function GET(request: any, context: any) {
         is_invigilator: Number(r.invigilator_teacher_id || 0) === Number(session.id),
       }));
 
-    const payload = {
+    return {
       academic_config: academicConfig,
       exams,
       schedules,
@@ -214,6 +221,9 @@ export async function GET(request: any, context: any) {
       sections: sectionsRes.rows || [],
       subjects: subjectsRes.rows || [],
     };
+      },
+      60
+    );
 
     return NextResponse.json({
       success: true,
@@ -234,6 +244,9 @@ export async function POST(request: any, context: any) {
     const session = await getTeacherSession(request);
     if (!session || !session.id) {
       return NextResponse.json({ success: false, error: 'Teacher authentication required.' }, { status: 401 });
+    }
+    if (session.website_id && String(session.website_id) !== String(website.id)) {
+      return NextResponse.json({ success: false, error: 'Forbidden: Cross-tenant access denied.' }, { status: 403 });
     }
     const websiteId = website.id;
     const academicConfig = await getWebsiteAcademicConfig(website);
@@ -415,6 +428,9 @@ export async function PUT(request: any, context: any) {
     if (!session || !session.id) {
       return NextResponse.json({ success: false, error: 'Teacher authentication required.' }, { status: 401 });
     }
+    if (session.website_id && String(session.website_id) !== String(website.id)) {
+      return NextResponse.json({ success: false, error: 'Forbidden: Cross-tenant access denied.' }, { status: 403 });
+    }
     const websiteId = website.id;
     const academicConfig = await getWebsiteAcademicConfig(website);
     const body = await request.json();
@@ -565,6 +581,9 @@ export async function DELETE(request: any, context: any) {
     const session = await getTeacherSession(request);
     if (!session || !session.id) {
       return NextResponse.json({ success: false, error: 'Teacher authentication required.' }, { status: 401 });
+    }
+    if (session.website_id && String(session.website_id) !== String(website.id)) {
+      return NextResponse.json({ success: false, error: 'Forbidden: Cross-tenant access denied.' }, { status: 403 });
     }
     const { searchParams } = new URL(request.url);
     const paperId = searchParams.get('paper_id');

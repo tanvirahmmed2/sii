@@ -36,11 +36,16 @@ export default function AcademicHeadEnrollmentPage() {
     present_address: '',
   });
 
-  const loadMeta = async () => {
+  const loadMeta = async (signal?: AbortSignal) => {
     try {
       setLoading(true);
-      const res = await teacherFetch(getApiEndpoint, 'teacher/academic-head/enrollment');
+      const res = await teacherFetch(
+        getApiEndpoint,
+        'teacher/academic-head/enrollment',
+        signal ? { signal } : undefined
+      );
       const data = await res.json();
+      if (signal?.aborted) return;
       if (data?.success) {
         setScope(data.scope);
         setOptions(data.options || {});
@@ -53,15 +58,17 @@ export default function AcademicHeadEnrollmentPage() {
       } else {
         setError(data?.error || 'Unable to load enrollment workspace.');
       }
-    } catch {
-      setError('Network error loading enrollment form.');
+    } catch (err: any) {
+      if (err?.name !== 'AbortError') setError('Network error loading enrollment form.');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadMeta();
+    const controller = new AbortController();
+    loadMeta(controller.signal);
+    return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

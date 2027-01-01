@@ -4,6 +4,7 @@ import {
   requireAcademicHeadScope,
   resolveAuthorizedScopeIds,
 } from 'src/lib/academic/academicHeadScope';
+import { fetchApiRedisCache } from 'src/lib/redis/apiCache';
 
 export async function GET(request: any, context: any) {
   try {
@@ -58,6 +59,9 @@ export async function GET(request: any, context: any) {
       )`;
     }
 
+    const payload = await fetchApiRedisCache(
+      `api:teacher_ah_results:${website.id}:${scopeCol}:${resolved.scopeIds.join(',')}:${examId || 0}:${search.toLowerCase()}`,
+      async () => {
     const [examsRes, resultsRes, markSheetsRes] = await Promise.all([
       queryDb(
         `SELECT id, name, term, status, start_date
@@ -104,12 +108,19 @@ export async function GET(request: any, context: any) {
       ),
     ]);
 
-    return NextResponse.json({
-      success: true,
-      scope,
+    return {
       exams: examsRes.rows || [],
       results: resultsRes.rows || [],
       markSheets: markSheetsRes.rows || [],
+    };
+      },
+      60
+    );
+
+    return NextResponse.json({
+      success: true,
+      scope,
+      ...payload,
     });
   } catch (error: any) {
     return NextResponse.json(

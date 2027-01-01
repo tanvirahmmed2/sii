@@ -16,11 +16,11 @@ export default function AcademicHeadPaymentsPage() {
   const [activeBucket, setActiveBucket] = useState<'education' | 'exam' | 'invoices' | 'admission' | 'other'>('education');
 
   useEffect(() => {
-    let active = true;
-    teacherFetch(getApiEndpoint, 'teacher/academic-head/payments')
+    const controller = new AbortController();
+    teacherFetch(getApiEndpoint, 'teacher/academic-head/payments', { signal: controller.signal })
       .then((res) => res.json())
       .then((json) => {
-        if (!active) return;
+        if (controller.signal.aborted) return;
         if (json?.success) {
           setScope(json.scope);
           setData(json);
@@ -28,14 +28,14 @@ export default function AcademicHeadPaymentsPage() {
           setError(json?.error || 'Failed to load fee payments.');
         }
       })
-      .catch(() => {
-        if (active) setError('Network error loading fee payments.');
+      .catch((err) => {
+        if (err?.name !== 'AbortError') setError('Network error loading fee payments.');
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       });
     return () => {
-      active = false;
+      controller.abort();
     };
   }, [getApiEndpoint]);
 

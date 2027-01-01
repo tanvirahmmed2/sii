@@ -16,11 +16,11 @@ export default function AcademicHeadOverviewPage() {
   const [counts, setCounts] = useState<any>(null);
 
   useEffect(() => {
-    let active = true;
-    teacherFetch(getApiEndpoint, 'teacher/academic-head/overview')
+    const controller = new AbortController();
+    teacherFetch(getApiEndpoint, 'teacher/academic-head/overview', { signal: controller.signal })
       .then((res) => res.json())
       .then((data) => {
-        if (!active) return;
+        if (controller.signal.aborted) return;
         if (data?.success) {
           setScope(data.scope);
           setCounts(data.counts);
@@ -28,14 +28,14 @@ export default function AcademicHeadOverviewPage() {
           setError(data?.error || 'Academic Head access is restricted to assigned heads.');
         }
       })
-      .catch(() => {
-        if (active) setError('Network error loading Academic Head workspace.');
+      .catch((err) => {
+        if (err?.name !== 'AbortError') setError('Network error loading Academic Head workspace.');
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       });
     return () => {
-      active = false;
+      controller.abort();
     };
   }, [getApiEndpoint]);
 

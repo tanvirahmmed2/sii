@@ -118,7 +118,7 @@ export default function TeacherHostelsProvostPage() {
     is_active: true,
   });
 
-  const loadData = useCallback(async (syncAuto = false) => {
+  const loadData = useCallback(async (syncAuto = false, signal?: AbortSignal) => {
     setLoading(true);
     setErrorMsg('');
     try {
@@ -127,8 +127,10 @@ export default function TeacherHostelsProvostPage() {
       if (syncAuto) qs.set('sync_auto', '1');
       const res = await fetch(getApiEndpoint(`teacher/hostels${qs.toString() ? `?${qs.toString()}` : ''}`), {
         credentials: 'include',
+        ...(signal ? { signal } : {}),
       });
       const data = await res.json();
+      if (signal?.aborted) return;
       if (!res.ok || !data.success) {
         setIsProvost(false);
         setAccessError(data.error || 'Access restricted to assigned Hostel Provosts.');
@@ -148,14 +150,17 @@ export default function TeacherHostelsProvostPage() {
       setFeePayments(Array.isArray(data.feePayments) ? data.feePayments : []);
       if (data.triggerConfig) setTriggerConfig(data.triggerConfig);
     } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       setErrorMsg(err?.message || 'Failed to load provost hostel workspace.');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getApiEndpoint, selectedHostelId]);
 
   useEffect(() => {
-    loadData(false);
+    const controller = new AbortController();
+    loadData(false, controller.signal);
+    return () => controller.abort();
   }, [loadData]);
 
   const notify = (msg: string) => {

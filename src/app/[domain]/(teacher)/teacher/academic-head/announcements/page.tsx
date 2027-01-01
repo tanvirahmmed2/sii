@@ -56,34 +56,37 @@ export default function AcademicHeadAnnouncementsPage() {
   const [styleConfig, setStyleConfig] = useState<any>({ ...DEFAULT_HEAD_STYLE });
   const [editStyleTarget, setEditStyleTarget] = useState<any>({ ...DEFAULT_HEAD_STYLE });
 
-  const loadData = useCallback(async (scopeIdParam?: string) => {
+  const loadData = useCallback(async (scopeIdParam?: string, signal?: AbortSignal) => {
     try {
       setLoading(true);
       setError('');
       const path = scopeIdParam
         ? `teacher/academic-head/announcements?scope_id=${encodeURIComponent(scopeIdParam)}`
         : 'teacher/academic-head/announcements';
-      const res = await teacherFetch(getApiEndpoint, path);
+      const res = await teacherFetch(getApiEndpoint, path, signal ? { signal } : undefined);
       const data = await res.json();
+      if (signal?.aborted) return;
       if (!res.ok || !data?.success) {
         setError(data?.error || 'Academic Head access required.');
         return;
       }
       setScope(data.scope);
-      if (!selectedScopeId && data.scope?.primaryScopeId) {
-        setSelectedScopeId(String(data.scope.primaryScopeId));
+      if (data.scope?.primaryScopeId) {
+        setSelectedScopeId((prev) => prev || String(data.scope.primaryScopeId));
       }
       setAnnouncements(Array.isArray(data.announcements) ? data.announcements : []);
       if (data.theme_announcement_card) setThemeDefaultCard(data.theme_announcement_card);
-    } catch {
-      setError('Failed to load Academic Head announcements.');
+    } catch (err: any) {
+      if (err?.name !== 'AbortError') setError('Failed to load Academic Head announcements.');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
-  }, [getApiEndpoint, selectedScopeId]);
+  }, [getApiEndpoint]);
 
   useEffect(() => {
-    loadData();
+    const controller = new AbortController();
+    loadData(undefined, controller.signal);
+    return () => controller.abort();
   }, [loadData]);
 
   const openCreate = () => {

@@ -23,29 +23,31 @@ const MaterialsPageContent = () => {
         description: '',
         file_url: ''
     });
-    const fetchMaterials = async () => {
+    const fetchMaterials = async (signal?: AbortSignal) => {
         try {
-            const res = await fetch(getApiEndpoint(`teacher/study-materials?class_subject_id=${classSubjectId}`));
-            if (res.ok) {
+            const res = await fetch(getApiEndpoint(`teacher/study-materials?class_subject_id=${classSubjectId}`), signal ? { signal } : undefined);
+            if (res.ok && !signal?.aborted) {
                 const data = await res.json();
-                setMaterials(data.paylod?.study_materials || []);
+                setMaterials(data.paylod?.study_materials || data.study_materials || []);
             }
         }
         catch (error: any) {
-            console.error('Error fetching study materials:', error);
+            if (error?.name !== 'AbortError') console.error('Error fetching study materials:', error);
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
     useEffect(() => {
         if (classSubjectId) {
-            fetchMaterials();
+            const controller = new AbortController();
+            fetchMaterials(controller.signal);
+            return () => controller.abort();
         }
         else {
             setLoading(false);
         }
-    }, [classSubjectId]);
+    }, [classSubjectId, getApiEndpoint]);
     const handleOpenCreate = () => {
         setEditingId(null);
         setFormData({ title: '', description: '', file_url: '' });

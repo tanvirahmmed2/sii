@@ -16,20 +16,22 @@ const SchedulePage = () => {
     });
 
     useEffect(() => {
+        const controller = new AbortController();
         const fetchSchedule = async () => {
             try {
-                const res = await fetch(getApiEndpoint('teacher/schedule'));
-                if (res.ok) {
+                const res = await fetch(getApiEndpoint('teacher/schedule'), { signal: controller.signal });
+                if (res.ok && !controller.signal.aborted) {
                     const data = await res.json();
                     setRoutine(data.routine || data.payload?.routine || data.paylod?.routine || []);
                 }
-            } catch (error) {
-                console.error('Error fetching routine:', error);
+            } catch (error: any) {
+                if (error?.name !== 'AbortError') console.error('Error fetching routine:', error);
             } finally {
-                setLoading(false);
+                if (!controller.signal.aborted) setLoading(false);
             }
         };
         fetchSchedule();
+        return () => controller.abort();
     }, [getApiEndpoint]);
 
     const dailyClasses = routine.filter((r: any) => r.day_of_week?.toLowerCase() === activeTab.toLowerCase());

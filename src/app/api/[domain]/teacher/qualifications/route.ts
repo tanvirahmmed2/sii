@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { resolveWebsiteFromRequest } from 'src/lib/middleware/creator';
 import { getTeacherSession } from 'src/lib/middleware/teacher';
+import { invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 
 export async function GET(request: any, context: any) {
   try {
@@ -12,6 +13,9 @@ export async function GET(request: any, context: any) {
     const session = await getTeacherSession(request);
     if (!session || !session.id) {
       return NextResponse.json({ success: false, error: 'Teacher authentication required.' }, { status: 401 });
+    }
+    if (session.website_id && String(session.website_id) !== String(website.id)) {
+      return NextResponse.json({ success: false, error: 'Forbidden: Cross-tenant access denied.' }, { status: 403 });
     }
 
     const res = await queryDb(
@@ -45,6 +49,9 @@ export async function POST(request: any, context: any) {
     if (!session || !session.id) {
       return NextResponse.json({ success: false, error: 'Teacher authentication required.' }, { status: 401 });
     }
+    if (session.website_id && String(session.website_id) !== String(website.id)) {
+      return NextResponse.json({ success: false, error: 'Forbidden: Cross-tenant access denied.' }, { status: 403 });
+    }
 
     const body = await request.json().catch(() => ({}));
     const degree = String(body.degree || '').trim();
@@ -64,6 +71,7 @@ export async function POST(request: any, context: any) {
       [website.id, session.id, degree, institute, board, passingYear, result]
     );
 
+    await invalidateApiRedisNamespace('actor_teacher', `${website.id}:${session.id}`);
     return NextResponse.json({
       success: true,
       qualification: insertRes.rows[0],

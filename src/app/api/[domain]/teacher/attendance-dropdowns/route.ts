@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { resolveWebsiteFromRequest } from 'src/lib/middleware/creator';
 import { getTeacherSession } from 'src/lib/middleware/teacher';
+import { fetchApiRedisCache } from 'src/lib/redis/apiCache';
 
 export async function GET(request: any, context: any) {
   try {
@@ -19,6 +20,9 @@ export async function GET(request: any, context: any) {
 
     const { searchParams } = new URL(request.url);
     const dateParam = (searchParams.get('date') || '').trim();
+    const cached = await fetchApiRedisCache(
+      `api:teacher_att_dropdowns:${website.id}:${session.id}:${dateParam || 'all'}`,
+      async () => {
     let dayNameFilter: string | null = null;
     if (dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam)) {
       const [y, m, d] = dateParam.split('-').map(Number);
@@ -89,7 +93,12 @@ export async function GET(request: any, context: any) {
       periods = fallbackPeriods.rows || [];
     }
 
-    const assignments = assignRes.rows || [];
+    return { assignments: assignRes.rows || [], periods };
+      },
+      120
+    );
+
+    const { assignments, periods } = cached;
     return NextResponse.json({
       success: true,
       assignments,
