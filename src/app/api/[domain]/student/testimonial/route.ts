@@ -185,6 +185,9 @@ export async function POST(request: any, context: any) {
         if (!session || !session.isActive || !session.isVerified) {
             return NextResponse.json({ success: false, error: 'Unauthorized: Active verified student session required.' }, { status: 401 });
         }
+        if (session.website_id && String(session.website_id) !== String(website.id)) {
+            return NextResponse.json({ success: false, error: 'Forbidden: Cross-tenant access denied.' }, { status: 403 });
+        }
         const body = await request.json().catch(() => ({}));
         const { certificate_type = 'Character Certificate', purpose, passing_year, gpa } = body;
         if (!purpose || !purpose.trim()) {

@@ -214,47 +214,81 @@ export async function GET(request: any, context: any) {
             const eduRes = await queryDb(`
         SELECT id, invoice_no, title, month_name, amount, fine_amount, paid_amount,
                currency, due_date, payment_status,
+               department_id, class_id, session_id, semester_id, section_id,
                (amount + fine_amount - paid_amount) AS net_due
         FROM website_education_fee_payments
         WHERE website_id = $1 AND student_id = $2
           AND payment_status IN ('unpaid', 'partially_paid')
         ORDER BY id ASC
       `, [website.id, student.id]);
-            dues.education = eduRes.rows.map((r: any) => ({
-                ...r,
-                category: 'education_fees',
-                category_label: 'Education & Tuition Fee',
-                amount: parseFloat(r.amount),
-                fine_amount: parseFloat(r.fine_amount || 0),
-                paid_amount: parseFloat(r.paid_amount || 0),
-                net_due: parseFloat(r.net_due),
-                assigned_gateways: scopedEduGw
+            const eduGwCache = new Map<string, any[]>();
+            dues.education = await Promise.all(eduRes.rows.map(async (r: any) => {
+                const dId = r.department_id || student.department_id || null;
+                const cId = r.class_id || student.class_id || null;
+                const sesId = r.session_id || student.session_id || null;
+                const semId = r.semester_id || student.semester_id || null;
+                const secId = r.section_id || student.section_id || null;
+                const key = `${dId || 0}:${cId || 0}:${sesId || 0}:${semId || 0}:${secId || 0}`;
+                if (!eduGwCache.has(key)) {
+                    eduGwCache.set(key, await fetchAssignedGatewaysForPurpose(website.id, 'education_fees', {
+                        departmentId: dId, classId: cId, sessionId: sesId, semesterId: semId, sectionId: secId,
+                    }));
+                }
+                return {
+                    ...r,
+                    category: 'education_fees',
+                    category_label: 'Education & Tuition Fee',
+                    amount: parseFloat(r.amount),
+                    fine_amount: parseFloat(r.fine_amount || 0),
+                    paid_amount: parseFloat(r.paid_amount || 0),
+                    net_due: parseFloat(r.net_due),
+                    assigned_gateways: eduGwCache.get(key) || scopedEduGw
+                };
             }));
         }
         if (student && (type === 'all' || type === 'exam')) {
             const examRes = await queryDb(`
         SELECT p.id, p.invoice_no, COALESCE(f.fee_title, p.notes, 'Examination Fee') AS title, p.amount, p.currency, p.payment_status,
-               e.name AS exam_name, p.amount AS net_due
+               e.name AS exam_name, p.amount AS net_due,
+               COALESCE(e.department_id, $3::bigint) AS department_id,
+               COALESCE(e.class_id, $4::bigint) AS class_id,
+               COALESCE(e.session_id, $5::bigint) AS session_id,
+               COALESCE(e.semester_id, $6::bigint) AS semester_id,
+               COALESCE(e.section_id, $7::bigint) AS section_id
         FROM website_exam_fee_payments p
         LEFT JOIN website_exams e ON e.id = p.exam_id
         LEFT JOIN website_exam_fees f ON f.id = p.fee_id
         WHERE p.website_id = $1 AND p.student_id = $2
           AND p.payment_status IN ('pending', 'unpaid')
         ORDER BY p.id ASC
-      `, [website.id, student.id]);
-            dues.exam = examRes.rows.map((r: any) => ({
-                ...r,
-                category: 'exam_fees',
-                category_label: 'Examination Fee',
-                amount: parseFloat(r.amount),
-                net_due: parseFloat(r.net_due),
-                assigned_gateways: scopedExamGw
+      `, [website.id, student.id, student.department_id, student.class_id, student.session_id, student.semester_id, student.section_id]);
+            const examGwCache = new Map<string, any[]>();
+            dues.exam = await Promise.all(examRes.rows.map(async (r: any) => {
+                const key = `${r.department_id || 0}:${r.class_id || 0}:${r.session_id || 0}:${r.semester_id || 0}:${r.section_id || 0}`;
+                if (!examGwCache.has(key)) {
+                    examGwCache.set(key, await fetchAssignedGatewaysForPurpose(website.id, 'exam_fees', {
+                        departmentId: r.department_id || null,
+                        classId: r.class_id || null,
+                        sessionId: r.session_id || null,
+                        semesterId: r.semester_id || null,
+                        sectionId: r.section_id || null,
+                    }));
+                }
+                return {
+                    ...r,
+                    category: 'exam_fees',
+                    category_label: 'Examination Fee',
+                    amount: parseFloat(r.amount),
+                    net_due: parseFloat(r.net_due),
+                    assigned_gateways: examGwCache.get(key) || scopedExamGw
+                };
             }));
         }
         if (applicant && (type === 'all' || type === 'admission')) {
             const admFeeRes = await queryDb(`
         SELECT p.id, p.invoice_no, p.amount, p.currency, p.payment_status,
                a.application_no, a.applicant_name,
+               c.department_id, c.class_id, c.session_id, c.semester_id,
                COALESCE(c.title, 'Admission Application Fee') AS title,
                p.amount AS net_due
         FROM website_admission_fee_payments p
@@ -264,13 +298,25 @@ export async function GET(request: any, context: any) {
           AND p.payment_status IN ('pending', 'unpaid')
         ORDER BY p.id ASC
       `, [website.id, applicant.id]);
-            dues.admission = admFeeRes.rows.map((r: any) => ({
-                ...r,
-                category: 'admission_fees',
-                category_label: 'Admission Application Fee',
-                amount: parseFloat(r.amount),
-                net_due: parseFloat(r.net_due),
-                assigned_gateways: admGateways
+            const admGwCache = new Map<string, any[]>();
+            dues.admission = await Promise.all(admFeeRes.rows.map(async (r: any) => {
+                const key = `${r.department_id || 0}:${r.class_id || 0}:${r.session_id || 0}:${r.semester_id || 0}`;
+                if (!admGwCache.has(key)) {
+                    admGwCache.set(key, await fetchAssignedGatewaysForPurpose(website.id, 'admission_fees', {
+                        departmentId: r.department_id || null,
+                        classId: r.class_id || null,
+                        sessionId: r.session_id || null,
+                        semesterId: r.semester_id || null,
+                    }));
+                }
+                return {
+                    ...r,
+                    category: 'admission_fees',
+                    category_label: 'Admission Application Fee',
+                    amount: parseFloat(r.amount),
+                    net_due: parseFloat(r.net_due),
+                    assigned_gateways: admGwCache.get(key) || admGateways
+                };
             }));
         }
         if (student && (type === 'all' || type === 'hostel' || type === 'hostels' || type === 'hostel_fees')) {
@@ -287,15 +333,29 @@ export async function GET(request: any, context: any) {
           AND p.payment_status IN ('unpaid', 'partially_paid', 'failed')
         ORDER BY CASE WHEN p.fee_category = 'admission_fee' THEN 0 ELSE 1 END, p.id ASC
       `, [website.id, student.id]);
-            dues.hostels = hostelFeeRes.rows.map((r: any) => ({
-                ...r,
-                category: 'hostel_fees',
-                category_label: r.fee_category === 'admission_fee' ? 'Hostel Seat Admission Fee' : 'Hostel Fee',
-                amount: parseFloat(r.amount),
-                fine_amount: parseFloat(r.fine_amount || 0),
-                paid_amount: parseFloat(r.paid_amount || 0),
-                net_due: parseFloat(r.net_due),
-                assigned_gateways: scopedHostelGw
+            const hostelGwCache = new Map<number, any[]>();
+            dues.hostels = await Promise.all(hostelFeeRes.rows.map(async (r: any) => {
+                const hId = r.hostel_id ? Number(r.hostel_id) : 0;
+                if (!hostelGwCache.has(hId)) {
+                    hostelGwCache.set(hId, await fetchAssignedGatewaysForPurpose(website.id, 'hostel_fees', {
+                        hostelId: hId || null,
+                        departmentId: student.department_id,
+                        classId: student.class_id,
+                        sessionId: student.session_id,
+                        semesterId: student.semester_id,
+                        sectionId: student.section_id,
+                    }));
+                }
+                return {
+                    ...r,
+                    category: 'hostel_fees',
+                    category_label: r.fee_category === 'admission_fee' ? 'Hostel Seat Admission Fee' : 'Hostel Fee',
+                    amount: parseFloat(r.amount),
+                    fine_amount: parseFloat(r.fine_amount || 0),
+                    paid_amount: parseFloat(r.paid_amount || 0),
+                    net_due: parseFloat(r.net_due),
+                    assigned_gateways: hostelGwCache.get(hId) || scopedHostelGw
+                };
             }));
         }
         const allItems = [...dues.education, ...dues.exam, ...dues.admission, ...dues.hostels];

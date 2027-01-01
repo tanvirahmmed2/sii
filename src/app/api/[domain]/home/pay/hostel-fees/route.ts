@@ -66,7 +66,7 @@ export async function GET(request: any, context: any) {
               COALESCE(i.name, i.data->>'name', 'Student') AS name,
               COALESCE(i.email, i.data->>'email') AS raw_email,
               COALESCE(i.number, i.phone, i.data->>'phone', i.data->>'number') AS raw_phone,
-              c.name AS class_name, c.id AS class_id
+              c.name AS class_name, s.class_id, s.department_id, s.session_id, s.semester_id, s.section_id
        FROM website_students s
        LEFT JOIN website_student_info i ON i.student_id = s.id
        LEFT JOIN website_classes c ON c.id = s.class_id
@@ -124,15 +124,54 @@ export async function GET(request: any, context: any) {
       [website.id, student.id]
     );
 
-    const hostelDues = feeRes.rows.map((r: any) => ({
-      ...r,
-      category: 'hostel_fees',
-      category_label: r.fee_category === 'admission_fee' ? 'Hostel Seat Admission Fee' : 'Hostel Fee',
-      amount: parseFloat(r.amount),
-      fine_amount: parseFloat(r.fine_amount || 0),
-      paid_amount: parseFloat(r.paid_amount || 0),
-      net_due: parseFloat(r.net_due),
-    }));
+    const uniqueHostelIds: number[] = Array.from(
+      new Set(feeRes.rows.map((r: any) => (r.hostel_id ? Number(r.hostel_id) : 0)).filter(Boolean))
+    );
+    const gatewaysByHostel = new Map<number, any[]>();
+    await Promise.all(
+      uniqueHostelIds.map(async (hId) => {
+        const gws = await fetchAssignedGatewaysForPurpose(website.id, 'hostel_fees', {
+          hostelId: hId,
+          departmentId: row.department_id || null,
+          classId: row.class_id || null,
+          sessionId: row.session_id || null,
+          semesterId: row.semester_id || null,
+          sectionId: row.section_id || null,
+        });
+        gatewaysByHostel.set(hId, gws);
+      })
+    );
+    const fallbackStudentHostelGws = await fetchAssignedGatewaysForPurpose(website.id, 'hostel_fees', {
+      departmentId: row.department_id || null,
+      classId: row.class_id || null,
+      sessionId: row.session_id || null,
+      semesterId: row.semester_id || null,
+      sectionId: row.section_id || null,
+    });
+
+    const hostelDues = feeRes.rows.map((r: any) => {
+      const hId = r.hostel_id ? Number(r.hostel_id) : 0;
+      const assigned = hId && gatewaysByHostel.has(hId) ? gatewaysByHostel.get(hId)! : fallbackStudentHostelGws;
+      return {
+        ...r,
+        category: 'hostel_fees',
+        category_label: r.fee_category === 'admission_fee' ? 'Hostel Seat Admission Fee' : 'Hostel Fee',
+        amount: parseFloat(r.amount),
+        fine_amount: parseFloat(r.fine_amount || 0),
+        paid_amount: parseFloat(r.paid_amount || 0),
+        net_due: parseFloat(r.net_due),
+        assigned_gateways: assigned,
+      };
+    });
+
+    const mergedGws = new Map<any, any>();
+    for (const d of hostelDues) {
+      for (const gw of d.assigned_gateways || []) {
+        const key = gw.gateway_account_id || gw.id;
+        if (key && !mergedGws.has(key)) mergedGws.set(key, gw);
+      }
+    }
+    const effectiveGateways = mergedGws.size > 0 ? Array.from(mergedGws.values()) : fallbackStudentHostelGws;
 
     const totalDue = hostelDues.reduce((acc: number, item: any) => acc + (item.net_due || 0), 0);
 
@@ -141,7 +180,7 @@ export async function GET(request: any, context: any) {
       student,
       dues: hostelDues,
       total_due: totalDue,
-      available_gateways: sanitizedGateways,
+      available_gateways: effectiveGateways,
     });
   } catch (error) {
     console.error('Error in home/pay/hostel-fees GET:', error);
@@ -170,25 +209,14 @@ export async function POST(request: any, context: any) {
     }
     const { invoice_id, gateway_code, gateway_account_id } = parsed.data;
 
-    const assignedGateways = await fetchAssignedGatewaysForPurpose(website.id, 'hostel_fees');
-    if (assignedGateways.length === 0) {
-      return NextResponse.json(
-        {
-          success: false,
-          gatewayNotConfigured: true,
-          contactCampus: true,
-          error: 'No payment gateway is configured for Hostel Fees. Contact campus authority.',
-        },
-        { status: 400 }
-      );
-    }
-
     const invRes = await client.query(
-      `SELECT id, invoice_no, student_id, hostel_id, currency,
-              GREATEST(amount + fine_amount - paid_amount, 0) AS net_due
-       FROM website_hostel_fee_payments
-       WHERE website_id = $1 AND (id::text = $2 OR invoice_no = $2)
-         AND payment_status IN ('unpaid', 'partially_paid', 'failed')
+      `SELECT p.id, p.invoice_no, p.student_id, p.hostel_id, p.currency,
+              GREATEST(p.amount + p.fine_amount - p.paid_amount, 0) AS net_due,
+              s.department_id, s.class_id, s.session_id, s.semester_id, s.section_id
+       FROM website_hostel_fee_payments p
+       LEFT JOIN website_students s ON s.id = p.student_id AND s.website_id = p.website_id
+       WHERE p.website_id = $1 AND (p.id::text = $2 OR p.invoice_no = $2)
+         AND p.payment_status IN ('unpaid', 'partially_paid', 'failed')
        LIMIT 1`,
       [website.id, String(invoice_id)]
     );
@@ -196,6 +224,26 @@ export async function POST(request: any, context: any) {
       return NextResponse.json({ success: false, error: 'Hostel fee invoice not found or already paid.' }, { status: 404 });
     }
     const inv = invRes.rows[0];
+
+    const assignedGateways = await fetchAssignedGatewaysForPurpose(website.id, 'hostel_fees', {
+      hostelId: inv.hostel_id ? Number(inv.hostel_id) : null,
+      departmentId: inv.department_id ? Number(inv.department_id) : null,
+      classId: inv.class_id ? Number(inv.class_id) : null,
+      sessionId: inv.session_id ? Number(inv.session_id) : null,
+      semesterId: inv.semester_id ? Number(inv.semester_id) : null,
+      sectionId: inv.section_id ? Number(inv.section_id) : null,
+    });
+    if (assignedGateways.length === 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          gatewayNotConfigured: true,
+          contactCampus: true,
+          error: 'No payment gateway is configured for this hostel fee. Contact campus authority.',
+        },
+        { status: 400 }
+      );
+    }
 
     const resolvedParams = context?.params
       ? typeof context.params.then === 'function'
@@ -215,6 +263,11 @@ export async function POST(request: any, context: any) {
       amount: Number(inv.net_due),
       currency: inv.currency || website.currency || 'BDT',
       hostelId: inv.hostel_id ? Number(inv.hostel_id) : null,
+      departmentId: inv.department_id ? Number(inv.department_id) : null,
+      classId: inv.class_id ? Number(inv.class_id) : null,
+      sessionId: inv.session_id ? Number(inv.session_id) : null,
+      semesterId: inv.semester_id ? Number(inv.semester_id) : null,
+      sectionId: inv.section_id ? Number(inv.section_id) : null,
       preferredGateway: gateway_code,
       gatewayAccountId: gateway_account_id ? Number(gateway_account_id) : null,
       isPublicCheckout: true,

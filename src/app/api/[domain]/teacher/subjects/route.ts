@@ -3,6 +3,7 @@ import { queryDb } from 'src/lib/database/db';
 import { resolveWebsiteFromRequest } from 'src/lib/middleware/creator';
 import { getTeacherSession } from 'src/lib/middleware/teacher';
 import { getWebsiteAcademicConfig } from 'src/lib/modules/academicConfig';
+import { fetchApiRedisCache } from 'src/lib/redis/apiCache';
 
 export async function GET(request: any, context: any) {
     try {
@@ -15,9 +16,13 @@ export async function GET(request: any, context: any) {
             return NextResponse.json({ success: false, error: 'Teacher authentication required.' }, { status: 401 });
         }
 
-        const academicConfig = await getWebsiteAcademicConfig(website);
-        const res = await queryDb(
-            `SELECT wta.id,
+        const cached = await fetchApiRedisCache(
+            `api:teacher_subjects:${website.id}:${session.id}:default`,
+            async () => {
+                const [academicConfig, res] = await Promise.all([
+                    getWebsiteAcademicConfig(website),
+                    queryDb(
+                        `SELECT wta.id,
                     wta.department_id,
                     wta.session_id,
                     wta.semester_id,
@@ -46,16 +51,21 @@ export async function GET(request: any, context: any) {
              LEFT JOIN website_sections wsec ON wsec.id = wta.section_id
              WHERE wta.website_id = $1 AND wta.teacher_id = $2
              ORDER BY wta.is_primary DESC, ws.name ASC NULLS LAST, wc.name ASC NULLS FIRST, wd.name ASC NULLS FIRST`,
-            [website.id, session.id]
+                        [website.id, session.id]
+                    ),
+                ]);
+                return { academicConfig, rows: res.rows };
+            },
+            120
         );
 
         return NextResponse.json({
             success: true,
-            academicConfig,
-            subjects: res.rows,
-            academics: res.rows,
-            payload: { subjects: res.rows, academics: res.rows, academicConfig },
-            paylod: { subjects: res.rows, academics: res.rows, academicConfig },
+            academicConfig: cached.academicConfig,
+            subjects: cached.rows,
+            academics: cached.rows,
+            payload: { subjects: cached.rows, academics: cached.rows, academicConfig: cached.academicConfig },
+            paylod: { subjects: cached.rows, academics: cached.rows, academicConfig: cached.academicConfig },
         });
     } catch (error: any) {
         return NextResponse.json({ success: false, error: error.message || 'Failed to fetch teacher assignments.' }, { status: 500 });

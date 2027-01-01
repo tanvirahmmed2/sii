@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { resolveWebsiteFromRequest } from 'src/lib/middleware/creator';
 import { getStudentSession } from 'src/lib/middleware/students';
+import { fetchApiRedisCache } from 'src/lib/redis/apiCache';
 
 export async function GET(request: any, context: any) {
   try {
@@ -15,6 +16,12 @@ export async function GET(request: any, context: any) {
       return NextResponse.json(
         { success: false, error: 'Unauthorized: Active verified student session required.' },
         { status: 401 }
+      );
+    }
+    if (session.website_id && String(session.website_id) !== String(website.id)) {
+      return NextResponse.json(
+        { success: false, error: 'Forbidden: Access denied to foreign institution resources.' },
+        { status: 403 }
       );
     }
 
@@ -49,6 +56,10 @@ export async function GET(request: any, context: any) {
       }
     }
 
+    const scopeKey = `d${student.department_id || 0}_s${student.session_id || 0}_sem${student.semester_id || 0}_c${student.class_id || 0}`;
+    const combined = await fetchApiRedisCache(
+      `api:student_materials:${website.id}:${scopeKey}:${subjectId || 'all'}`,
+      async () => {
     const baseParams: any[] = [
       website.id,
       student.department_id || null,
@@ -101,8 +112,11 @@ export async function GET(request: any, context: any) {
       ),
     ]);
 
-    const combined = [...notesRes.rows, ...lecturesRes.rows, ...syllabusRes.rows].sort(
+    return [...notesRes.rows, ...lecturesRes.rows, ...syllabusRes.rows].sort(
       (a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+      },
+      120
     );
 
     return NextResponse.json({

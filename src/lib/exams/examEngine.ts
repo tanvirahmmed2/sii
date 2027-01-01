@@ -772,7 +772,6 @@ export async function bulkRegisterEligibleStudentsForExam(params: {
     FROM website_students s
     LEFT JOIN website_student_info i ON i.student_id = s.id AND i.website_id = s.website_id
     WHERE s.website_id = $1
-      AND COALESCE(s.is_active, TRUE) = TRUE
       AND COALESCE(i.is_active, TRUE) = TRUE
   `;
   if (Array.isArray(studentIds) && studentIds.length > 0) {

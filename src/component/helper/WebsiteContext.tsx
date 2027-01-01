@@ -303,94 +303,122 @@ export function TenantWebsiteProvider({ children, initialWebsite = null, slug: p
             setLoading(false);
         }
     }, [activeSlug]);
+    const inFlightRef = useRef<Record<string, Promise<any> | undefined>>({});
+    const runDeduped = useCallback((key: string, fn: () => Promise<any>) => {
+        if (inFlightRef.current[key]) {
+            return inFlightRef.current[key]!;
+        }
+        const p = fn().finally(() => {
+            delete inFlightRef.current[key];
+        });
+        inFlightRef.current[key] = p;
+        return p;
+    }, []);
     const fetchWebsiteSettings = useCallback(async () => {
-        try {
-            const res = await fetch(getApiEndpoint('home/website-settings'));
-            if (res.ok) {
-                const data = await res.json();
-                const settings = data.payload?.settings || data.paylod?.settings || data.settings;
-                if (settings) {
-                    setWebsiteSettings(settings);
+        if (!activeSlug) return;
+        return runDeduped(`settings:${activeSlug}`, async () => {
+            try {
+                const res = await fetch(getApiEndpoint('home/website-settings'));
+                if (res.ok) {
+                    const data = await res.json();
+                    const settings = data.payload?.settings || data.paylod?.settings || data.settings;
+                    if (settings) {
+                        setWebsiteSettings(settings);
+                    }
                 }
             }
-        }
-        catch (err: any) {
-            console.error('Error fetching website settings in WebsiteContext:', err);
-        }
-    }, [getApiEndpoint]);
+            catch (err: any) {
+                console.error('Error fetching website settings in WebsiteContext:', err);
+            }
+        });
+    }, [activeSlug, getApiEndpoint, runDeduped]);
     const fetchDesignations = useCallback(async () => {
-        try {
-            const designationsRes = await fetch(getApiEndpoint('home/designations'));
-            if (designationsRes.ok) {
-                const data = await designationsRes.json();
-                setDesignations(data.payload?.designations || data.paylod?.designations || []);
+        if (!activeSlug) return;
+        return runDeduped(`designations:${activeSlug}`, async () => {
+            try {
+                const designationsRes = await fetch(getApiEndpoint('home/designations'));
+                if (designationsRes.ok) {
+                    const data = await designationsRes.json();
+                    setDesignations(data.payload?.designations || data.paylod?.designations || []);
+                }
             }
-        }
-        catch (err: any) {
-            console.error('Error fetching designations in WebsiteContext:', err);
-        }
-    }, [getApiEndpoint]);
+            catch (err: any) {
+                console.error('Error fetching designations in WebsiteContext:', err);
+            }
+        });
+    }, [activeSlug, getApiEndpoint, runDeduped]);
     const fetchDepartments = useCallback(async () => {
-        try {
-            const deptRes = await fetch(getApiEndpoint('home/departments'));
-            if (deptRes.ok) {
-                const data = await deptRes.json();
-                setDepartments(data.payload?.departments || data.paylod?.departments || data.departments || []);
+        if (!activeSlug) return;
+        return runDeduped(`departments:${activeSlug}`, async () => {
+            try {
+                const deptRes = await fetch(getApiEndpoint('home/departments'));
+                if (deptRes.ok) {
+                    const data = await deptRes.json();
+                    setDepartments(data.payload?.departments || data.paylod?.departments || data.departments || []);
+                }
             }
-        }
-        catch (err: any) {
-            console.error('Error fetching departments in WebsiteContext:', err);
-        }
-    }, [getApiEndpoint]);
+            catch (err: any) {
+                console.error('Error fetching departments in WebsiteContext:', err);
+            }
+        });
+    }, [activeSlug, getApiEndpoint, runDeduped]);
     const fetchClasses = useCallback(async () => {
-        try {
-            const classesRes = await fetch(getApiEndpoint('home/classes'));
-            if (classesRes.ok) {
-                const data = await classesRes.json();
-                setClasses(data.payload?.classes || data.paylod?.classes || []);
+        if (!activeSlug) return;
+        return runDeduped(`classes:${activeSlug}`, async () => {
+            try {
+                const classesRes = await fetch(getApiEndpoint('home/classes'));
+                if (classesRes.ok) {
+                    const data = await classesRes.json();
+                    setClasses(data.payload?.classes || data.paylod?.classes || []);
+                }
             }
-        }
-        catch (err: any) {
-            console.error('Error fetching classes in WebsiteContext:', err);
-        }
-    }, [getApiEndpoint]);
+            catch (err: any) {
+                console.error('Error fetching classes in WebsiteContext:', err);
+            }
+        });
+    }, [activeSlug, getApiEndpoint, runDeduped]);
     const fetchClubs = useCallback(async () => {
-        try {
-            const clubsRes = await fetch(getApiEndpoint('home/clubs'));
-            if (clubsRes.ok) {
-                const data = await clubsRes.json();
-                setClubs(data.payload?.clubs || data.paylod?.clubs || []);
+        if (!activeSlug) return;
+        return runDeduped(`clubs:${activeSlug}`, async () => {
+            try {
+                const clubsRes = await fetch(getApiEndpoint('home/clubs'));
+                if (clubsRes.ok) {
+                    const data = await clubsRes.json();
+                    setClubs(data.payload?.clubs || data.paylod?.clubs || []);
+                }
             }
-        }
-        catch (err: any) {
-            console.error('Error fetching clubs in WebsiteContext:', err);
-        }
-    }, [getApiEndpoint]);
+            catch (err: any) {
+                console.error('Error fetching clubs in WebsiteContext:', err);
+            }
+        });
+    }, [activeSlug, getApiEndpoint, runDeduped]);
     const fetchAcademicConfig = useCallback(async () => {
         if (!activeSlug)
             return;
-        try {
-            const res = await fetch(getApiEndpoint('home/academic-config'));
-            if (res.ok) {
-                const data = await res.json();
-                if (data.success) {
-                    if (data.academic_config)
-                        setAcademicConfig(data.academic_config);
-                    if (Array.isArray(data.sessions))
-                        setSessions(data.sessions);
-                    if (Array.isArray(data.sections))
-                        setSections(data.sections);
-                    if (Array.isArray(data.departments) && data.departments.length > 0)
-                        setDepartments(data.departments);
-                    if (Array.isArray(data.classes) && data.classes.length > 0)
-                        setClasses(data.classes);
+        return runDeduped(`academic-config:${activeSlug}`, async () => {
+            try {
+                const res = await fetch(getApiEndpoint('home/academic-config'));
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.success) {
+                        if (data.academic_config)
+                            setAcademicConfig(data.academic_config);
+                        if (Array.isArray(data.sessions))
+                            setSessions(data.sessions);
+                        if (Array.isArray(data.sections))
+                            setSections(data.sections);
+                        if (Array.isArray(data.departments) && data.departments.length > 0)
+                            setDepartments(data.departments);
+                        if (Array.isArray(data.classes) && data.classes.length > 0)
+                            setClasses(data.classes);
+                    }
                 }
             }
-        }
-        catch (err: any) {
-            console.error('Error fetching academic config in WebsiteContext:', err);
-        }
-    }, [activeSlug, getApiEndpoint]);
+            catch (err: any) {
+                console.error('Error fetching academic config in WebsiteContext:', err);
+            }
+        });
+    }, [activeSlug, getApiEndpoint, runDeduped]);
     useEffect(() => {
         if (!initialWebsite && activeSlug) {
             const timer = setTimeout(() => {
@@ -399,17 +427,10 @@ export function TenantWebsiteProvider({ children, initialWebsite = null, slug: p
             return () => clearTimeout(timer);
         }
     }, [initialWebsite, activeSlug, fetchWebsiteData]);
-    useEffect(() => {
-        const timer = setTimeout(() => {
-            fetchWebsiteSettings();
-            fetchDesignations();
-            fetchDepartments();
-            fetchClasses();
-            fetchClubs();
-            fetchAcademicConfig();
-        }, 0);
-        return () => clearTimeout(timer);
-    }, [fetchWebsiteSettings, fetchDesignations, fetchDepartments, fetchClasses, fetchClubs, fetchAcademicConfig]);
+    // Lazy on-demand reference loading:
+    // websiteSettings and academicConfig are already hydrated via SSR initialWebsite in [domain]/layout.tsx.
+    // Never fire 6 global API calls (departments, classes, clubs, designations, settings, academic-config)
+    // unconditionally on every page refresh; callers invoke fetch*() strictly when needed.
     const tenantUrl = useCallback((path: any = '') => {
         const cleanPath = path.startsWith('/') ? path : `/${path}`;
         if (typeof window !== 'undefined') {

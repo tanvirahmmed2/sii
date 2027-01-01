@@ -20,9 +20,11 @@ export default function StudentCardsPortfolioPage() {
     const [activeModalCard, setActiveModalCard] = useState<any>(null);
     const [idCardSide, setIdCardSide] = useState<any>('front');
     useEffect(() => {
+        const controller = new AbortController();
         const fetchCards = async () => {
             try {
-                const res = await studentFetch(getApiEndpoint, 'student/cards');
+                const res = await studentFetch(getApiEndpoint, 'student/cards', { signal: controller.signal });
+                if (controller.signal.aborted) return;
                 if (res.ok) {
                     const json = await res.json();
                     const payload = json.payload || json || {};
@@ -33,14 +35,16 @@ export default function StudentCardsPortfolioPage() {
                 }
             }
             catch (error: any) {
+                if (error?.name === 'AbortError') return;
                 console.error('Error fetching cards portfolio:', error);
                 toast.error('Network error loading cards.');
             }
             finally {
-                setLoading(false);
+                if (!controller.signal.aborted) setLoading(false);
             }
         };
         fetchCards();
+        return () => controller.abort();
     }, [getApiEndpoint]);
     const student = data?.student || null;
     const institution = data?.institution || website || {};

@@ -20,10 +20,11 @@ export default function StudentTCPage() {
     const [isExporting, setIsExporting] = useState<any>(false);
     const tcDocRef = useRef<any>(null);
     useEffect(() => {
+        const controller = new AbortController();
         const fetchTc = async () => {
             try {
-                const res = await fetch(getApiEndpoint('student/tc'));
-                if (res.ok) {
+                const res = await fetch(getApiEndpoint('student/tc'), { signal: controller.signal });
+                if (res.ok && !controller.signal.aborted) {
                     const data = await res.json();
                     if (data.success) {
                         setStudent(data.student || null);
@@ -37,13 +38,14 @@ export default function StudentTCPage() {
                 }
             }
             catch (error: any) {
-                console.error('Error fetching TC:', error);
+                if (error?.name !== 'AbortError') console.error('Error fetching TC:', error);
             }
             finally {
-                setLoading(false);
+                if (!controller.signal.aborted) setLoading(false);
             }
         };
         fetchTc();
+        return () => controller.abort();
     }, [getApiEndpoint]);
     if (loading) {
         return <TenantLoader fullScreen={false}/>;

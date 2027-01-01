@@ -3,7 +3,7 @@ import { queryDb } from 'src/lib/database/db';
 import { resolveWebsiteFromRequest, hasTenantModuleAllowance } from 'src/lib/middleware/websiteResolver';
 import { getStudentSession } from 'src/lib/middleware/students';
 import { notifyAdminAllowed } from 'src/lib/notifications/service';
-import { invalidateHostelsCache } from 'src/lib/redis/redisClient';
+import { fetchHostelsCache, invalidateHostelsCache } from 'src/lib/redis/redisClient';
 
 export async function GET(request: any, context: any) {
   try {
@@ -46,28 +46,36 @@ export async function GET(request: any, context: any) {
       studentGender = stuRes.rows[0].gender;
     }
 
-    const [hostelsRes, allocRes, appRes] = await Promise.all([
-      queryDb(
-        `SELECT h.id, h.name, h.code,
-                h.gender AS type,
-                h.gender,
-                h.provost_teacher_id,
-                provost.name AS warden_name,
-                COALESCE(h.contact_number, provost.phone, provost.number) AS warden_phone,
-                h.location,
-                h.monthly_fee,
-                COUNT(DISTINCT r.id)::int AS total_rooms,
-                GREATEST(COUNT(DISTINCT s.id)::int, h.capacity)::int AS capacity,
-                COUNT(DISTINCT CASE WHEN s.status = 'vacant' AND s.is_active = TRUE THEN s.id END)::int AS vacant_seats,
-                COUNT(DISTINCT CASE WHEN s.status = 'vacant' AND s.is_active = TRUE THEN s.id END)::int AS available_seats
-         FROM website_hostels h
-         LEFT JOIN website_teachers provost ON provost.id = h.provost_teacher_id AND provost.website_id = h.website_id
-         LEFT JOIN website_hostel_rooms r ON r.hostel_id = h.id AND r.website_id = h.website_id AND r.is_active = TRUE
-         LEFT JOIN website_hostel_seats s ON s.hostel_id = h.id AND s.website_id = h.website_id AND s.is_active = TRUE
-         WHERE h.website_id = $1 AND h.is_active = TRUE
-         GROUP BY h.id, provost.name, provost.phone, provost.number
-         ORDER BY h.name ASC`,
-        [website.id]
+    const [hostelsRows, allocRes, appRes] = await Promise.all([
+      fetchHostelsCache(
+        website.id,
+        'student:list',
+        async () => {
+          const res = await queryDb(
+            `SELECT h.id, h.name, h.code,
+                    h.gender AS type,
+                    h.gender,
+                    h.provost_teacher_id,
+                    provost.name AS warden_name,
+                    COALESCE(h.contact_number, provost.phone, provost.number) AS warden_phone,
+                    h.location,
+                    h.monthly_fee,
+                    COUNT(DISTINCT r.id)::int AS total_rooms,
+                    GREATEST(COUNT(DISTINCT s.id)::int, h.capacity)::int AS capacity,
+                    COUNT(DISTINCT CASE WHEN s.status = 'vacant' AND s.is_active = TRUE THEN s.id END)::int AS vacant_seats,
+                    COUNT(DISTINCT CASE WHEN s.status = 'vacant' AND s.is_active = TRUE THEN s.id END)::int AS available_seats
+             FROM website_hostels h
+             LEFT JOIN website_teachers provost ON provost.id = h.provost_teacher_id AND provost.website_id = h.website_id
+             LEFT JOIN website_hostel_rooms r ON r.hostel_id = h.id AND r.website_id = h.website_id AND r.is_active = TRUE
+             LEFT JOIN website_hostel_seats s ON s.hostel_id = h.id AND s.website_id = h.website_id AND s.is_active = TRUE
+             WHERE h.website_id = $1 AND h.is_active = TRUE
+             GROUP BY h.id, provost.name, provost.phone, provost.number
+             ORDER BY h.name ASC`,
+            [website.id]
+          );
+          return res.rows;
+        },
+        120
       ),
       queryDb(
         `SELECT a.id, a.allocated_date AS allocation_date, a.fee_monthly AS monthly_fee,
@@ -116,7 +124,7 @@ export async function GET(request: any, context: any) {
     }
 
     const payload = {
-      hostels: hostelsRes.rows,
+      hostels: hostelsRows,
       applications: appRes.rows,
       activeAllocation,
       pendingAdmissionInvoice,

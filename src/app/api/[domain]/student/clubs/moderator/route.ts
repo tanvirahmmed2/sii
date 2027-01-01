@@ -3,6 +3,7 @@ import { queryDb } from 'src/lib/database/db';
 import { resolveWebsiteFromRequest } from 'src/lib/middleware/creator';
 import { getStudentSession } from 'src/lib/middleware/students';
 import { invalidateClubsCache } from 'src/lib/redis/redisClient';
+import { invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 
 const MODERATOR_ROLES = `('moderator', 'president', 'vice_president', 'general_secretary', 'secretary', 'treasurer', 'executive', 'lead')`;
 
@@ -45,22 +46,40 @@ export async function GET(request: any, context: any) {
     );
 
     const isClubModerator = clubsRes.rows.length > 0;
-    const clubs: any[] = [];
-    for (const club of clubsRes.rows) {
+    const modClubIds = clubsRes.rows.map((c: any) => c.id);
+    const newsByClub = new Map<string, any[]>();
+    const noticesByClub = new Map<string, any[]>();
+    if (modClubIds.length > 0) {
       const [newsRes, noticesRes] = await Promise.all([
         queryDb(
-          `SELECT id, title, slug, summary, content, image_url, published_date, is_published, created_at
-           FROM website_club_news WHERE club_id = $1 AND website_id = $2 ORDER BY created_at DESC LIMIT 30`,
-          [club.id, website.id]
+          `SELECT id, club_id, title, slug, summary, content, image_url, published_date, is_published, created_at
+           FROM website_club_news WHERE club_id = ANY($1::bigint[]) AND website_id = $2 ORDER BY created_at DESC`,
+          [modClubIds, website.id]
         ),
         queryDb(
-          `SELECT id, title, slug, description, attachment_url, published_date, is_active, created_at
-           FROM website_club_notices WHERE club_id = $1 AND website_id = $2 ORDER BY created_at DESC LIMIT 30`,
-          [club.id, website.id]
+          `SELECT id, club_id, title, slug, description, attachment_url, published_date, is_active, created_at
+           FROM website_club_notices WHERE club_id = ANY($1::bigint[]) AND website_id = $2 ORDER BY created_at DESC`,
+          [modClubIds, website.id]
         ),
       ]);
-      clubs.push({ ...club, news: newsRes.rows, notices: noticesRes.rows });
+      for (const row of newsRes.rows) {
+        const k = String(row.club_id);
+        const list = newsByClub.get(k) || [];
+        if (list.length < 30) list.push(row);
+        newsByClub.set(k, list);
+      }
+      for (const row of noticesRes.rows) {
+        const k = String(row.club_id);
+        const list = noticesByClub.get(k) || [];
+        if (list.length < 30) list.push(row);
+        noticesByClub.set(k, list);
+      }
     }
+    const clubs = clubsRes.rows.map((club: any) => ({
+      ...club,
+      news: newsByClub.get(String(club.id)) || [],
+      notices: noticesByClub.get(String(club.id)) || [],
+    }));
 
     const payload = { isClubModerator, clubs };
     return NextResponse.json({
@@ -118,7 +137,7 @@ export async function POST(request: any, context: any) {
         parsedClubId,
         website.id,
       ]);
-      await invalidateClubsCache(website.id);
+      await Promise.all([invalidateClubsCache(website.id), invalidateApiRedisNamespace('student_clubs', `${website.id}`)]);
       return NextResponse.json({ success: true, message: 'Club news post deleted successfully.' });
     }
 
@@ -130,7 +149,7 @@ export async function POST(request: any, context: any) {
         parsedClubId,
         website.id,
       ]);
-      await invalidateClubsCache(website.id);
+      await Promise.all([invalidateClubsCache(website.id), invalidateApiRedisNamespace('student_clubs', `${website.id}`)]);
       return NextResponse.json({ success: true, message: 'Club notice deleted successfully.' });
     }
 
@@ -144,7 +163,7 @@ export async function POST(request: any, context: any) {
            RETURNING *`,
           [title.trim(), content || body.description || '', parseInt(notice_id, 10), parsedClubId, website.id]
         );
-        await invalidateClubsCache(website.id);
+        await Promise.all([invalidateClubsCache(website.id), invalidateApiRedisNamespace('student_clubs', `${website.id}`)]);
         return NextResponse.json({ success: true, message: 'Notice updated.', notice: upd.rows[0] });
       }
       const slug = `${slugify(title)}-${Date.now().toString().slice(-4)}`;
@@ -154,7 +173,7 @@ export async function POST(request: any, context: any) {
          RETURNING *`,
         [website.id, parsedClubId, title.trim(), slug, content || body.description || '']
       );
-      await invalidateClubsCache(website.id);
+      await Promise.all([invalidateClubsCache(website.id), invalidateApiRedisNamespace('student_clubs', `${website.id}`)]);
       return NextResponse.json({ success: true, message: 'Notice published.', notice: ins.rows[0] });
     }
 
@@ -173,7 +192,7 @@ export async function POST(request: any, context: any) {
          RETURNING *`,
         [title.trim(), summary || null, content.trim(), finalImageUrl, parsedNewsId, parsedClubId, website.id]
       );
-      await invalidateClubsCache(website.id);
+      await Promise.all([invalidateClubsCache(website.id), invalidateApiRedisNamespace('student_clubs', `${website.id}`)]);
       return NextResponse.json({
         success: true,
         message: 'Club news article updated successfully!',
@@ -190,7 +209,7 @@ export async function POST(request: any, context: any) {
       [website.id, parsedClubId, title.trim(), slug, summary || null, content.trim(), finalImageUrl]
     );
 
-    await invalidateClubsCache(website.id);
+    await Promise.all([invalidateClubsCache(website.id), invalidateApiRedisNamespace('student_clubs', `${website.id}`)]);
     return NextResponse.json({
       success: true,
       message: 'Club news article published successfully!',

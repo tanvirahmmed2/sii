@@ -12,23 +12,25 @@ const SubjectsPage = () => {
     const [viewMode, setViewMode] = useState<any>('table');
     const [searchTerm, setSearchTerm] = useState<any>('');
     useEffect(() => {
+        const controller = new AbortController();
         const fetchSubjects = async () => {
             try {
-                const res = await fetch(getApiEndpoint('student/subjects'));
-                if (res.ok) {
+                const res = await fetch(getApiEndpoint('student/subjects'), { signal: controller.signal });
+                if (res.ok && !controller.signal.aborted) {
                     const data = await res.json();
                     const list = data.payload?.subjects || data.paylod?.subjects || data.subjects || [];
                     setSubjects(list);
                 }
             }
             catch (error: any) {
-                console.error('Error fetching subjects:', error);
+                if (error?.name !== 'AbortError') console.error('Error fetching subjects:', error);
             }
             finally {
-                setLoading(false);
+                if (!controller.signal.aborted) setLoading(false);
             }
         };
         fetchSubjects();
+        return () => controller.abort();
     }, [getApiEndpoint]);
     const filteredSubjects = useMemo(() => {
         return subjects.filter((sub: any) => {

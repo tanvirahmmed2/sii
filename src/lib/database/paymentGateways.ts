@@ -592,7 +592,12 @@ export async function testGatewayAccountConnection({
 
 export async function resolveGatewayRouteForTask(websiteId: string | number, purpose: string, options: any = {}): Promise<any> {
   const normalizedPurpose = purpose === 'residential_fees' ? 'hostel_fees' : purpose;
-  const hostelId = typeof options === 'object' && options !== null ? options.hostelId : options;
+  const scopeHostelId = typeof options === 'object' && options !== null ? (options.hostelId ? Number(options.hostelId) : null) : (options ? Number(options) : null);
+  const scopeDeptId = typeof options === 'object' && options !== null && options.departmentId ? Number(options.departmentId) : null;
+  const scopeClassId = typeof options === 'object' && options !== null && options.classId ? Number(options.classId) : null;
+  const scopeSessionId = typeof options === 'object' && options !== null && options.sessionId ? Number(options.sessionId) : null;
+  const scopeSemesterId = typeof options === 'object' && options !== null && options.semesterId ? Number(options.semesterId) : null;
+  const scopeSectionId = typeof options === 'object' && options !== null && options.sectionId ? Number(options.sectionId) : null;
   const isStudentPortal = typeof options === 'object' && options !== null ? Boolean(options.isStudentPortal) : false;
   const isPublicCheckout = typeof options === 'object' && options !== null ? Boolean(options.isPublicCheckout) : false;
 
@@ -601,12 +606,15 @@ export async function resolveGatewayRouteForTask(websiteId: string | number, pur
     : (isPublicCheckout ? 'AND pa.allow_public_checkout = TRUE' : '');
 
   const selectQuery = `
-    SELECT pa.id AS assignment_id, pa.purpose, pa.title AS assignment_title, pa.hostel_id, pa.is_active AS route_active,
+    SELECT pa.id AS assignment_id, pa.purpose, pa.title AS assignment_title, pa.hostel_id, pa.department_id,
+           pa.class_id, pa.session_id, pa.semester_id, pa.section_id, pa.fund_id,
+           pa.is_active AS route_active,
            pa.gateway_account_id, pa.fallback_gateway_account_id,
            ga.id AS account_id, ga.gateway_code, ga.account_name, ga.account_number,
            ga.environment, ga.currency, ga.credentials, ga.is_active AS account_active,
            gw.name AS gateway_name, gw.category AS gateway_category, gw.logo_icon,
            h.name AS hostel_name,
+           d.name AS department_name,
            fga.id AS fallback_account_id, fga.gateway_code AS fallback_gateway_code,
            fga.account_name AS fallback_account_name, fga.environment AS fallback_environment,
            fga.credentials AS fallback_credentials, fga.is_active AS fallback_account_active
@@ -615,22 +623,38 @@ export async function resolveGatewayRouteForTask(websiteId: string | number, pur
     JOIN website_payment_gateways gw ON gw.code = ga.gateway_code
     LEFT JOIN website_payment_gateway_accounts fga ON fga.id = pa.fallback_gateway_account_id
     LEFT JOIN website_hostels h ON h.id = pa.hostel_id
+    LEFT JOIN website_departments d ON d.id = pa.department_id
   `;
 
-  let res: any;
-  if (hostelId) {
-    res = await queryDb(
-      `${selectQuery} WHERE pa.website_id = $1 AND pa.purpose IN ($2, 'all_fees') AND pa.hostel_id = $3 AND pa.is_active = TRUE ${portalFilter} ORDER BY CASE WHEN pa.purpose = $2 THEN 1 ELSE 2 END LIMIT 1`,
-      [websiteId, normalizedPurpose, hostelId]
-    );
-  }
-
-  if (!res || res.rows.length === 0) {
-    res = await queryDb(
-      `${selectQuery} WHERE pa.website_id = $1 AND pa.purpose IN ($2, 'all_fees') AND pa.hostel_id IS NULL AND pa.is_active = TRUE ${portalFilter} ORDER BY CASE WHEN pa.purpose = $2 THEN 1 ELSE 2 END LIMIT 1`,
-      [websiteId, normalizedPurpose]
-    );
-  }
+  const res = await queryDb(
+    `${selectQuery}
+     WHERE pa.website_id = $1
+       AND pa.purpose IN ($2, 'all_fees')
+       AND pa.is_active = TRUE
+       AND (ga.is_active = TRUE OR fga.is_active = TRUE)
+       AND (pa.hostel_id IS NULL OR ($3::bigint IS NOT NULL AND pa.hostel_id = $3))
+       AND (pa.department_id IS NULL OR ($4::bigint IS NOT NULL AND pa.department_id = $4))
+       AND (pa.class_id IS NULL OR ($5::bigint IS NOT NULL AND pa.class_id = $5))
+       AND (pa.session_id IS NULL OR ($6::bigint IS NOT NULL AND pa.session_id = $6))
+       AND (pa.semester_id IS NULL OR ($7::bigint IS NOT NULL AND pa.semester_id = $7))
+       AND (pa.section_id IS NULL OR ($8::bigint IS NOT NULL AND pa.section_id = $8))
+       ${portalFilter}
+     ORDER BY
+       (
+         (CASE WHEN $3::bigint IS NOT NULL AND pa.hostel_id = $3 THEN 32 ELSE 0 END) +
+         (CASE WHEN $4::bigint IS NOT NULL AND pa.department_id = $4 THEN 16 ELSE 0 END) +
+         (CASE WHEN $5::bigint IS NOT NULL AND pa.class_id = $5 THEN 8 ELSE 0 END) +
+         (CASE WHEN $6::bigint IS NOT NULL AND pa.session_id = $6 THEN 4 ELSE 0 END) +
+         (CASE WHEN $7::bigint IS NOT NULL AND pa.semester_id = $7 THEN 2 ELSE 0 END) +
+         (CASE WHEN $8::bigint IS NOT NULL AND pa.section_id = $8 THEN 1 ELSE 0 END)
+       ) DESC,
+       CASE WHEN pa.purpose = $2 THEN 1 ELSE 2 END,
+       COALESCE(pa.is_primary, FALSE) DESC,
+       COALESCE(pa.priority, 0) ASC,
+       pa.id ASC
+     LIMIT 1`,
+    [websiteId, normalizedPurpose, scopeHostelId, scopeDeptId, scopeClassId, scopeSessionId, scopeSemesterId, scopeSectionId]
+  );
 
   if (res.rows.length === 0) {
     const defaultRes = await queryDb(`
@@ -708,6 +732,11 @@ export interface InitiatePaymentParams {
   domain?: string;
   purpose: string;
   hostelId?: string | number | null;
+  departmentId?: string | number | null;
+  classId?: string | number | null;
+  sessionId?: string | number | null;
+  semesterId?: string | number | null;
+  sectionId?: string | number | null;
   gatewayAccountId?: string | number | null;
   amount: number | string;
   currency?: string;
@@ -727,6 +756,11 @@ export async function initiatePaymentForPurpose({
   domain,
   purpose,
   hostelId = null,
+  departmentId = null,
+  classId = null,
+  sessionId = null,
+  semesterId = null,
+  sectionId = null,
   gatewayAccountId = null,
   amount,
   currency = 'BDT',
@@ -737,10 +771,13 @@ export async function initiatePaymentForPurpose({
   applyTransactionFee = false,
 }: InitiatePaymentParams): Promise<any> {
   const webRes = await queryDb(
-    `SELECT w.currency, w.name, w.subdomain, w.domain,
+    `SELECT w.currency, w.name, w.slug,
+            COALESCE((SELECT wd.domain FROM website_domains wd WHERE wd.website_id = w.id AND wd.is_primary = TRUE LIMIT 1), w.slug) AS subdomain,
+            (SELECT wd.domain FROM website_domains wd WHERE wd.website_id = w.id AND wd.domain_type = 'custom_domain' AND COALESCE(wd.is_verified, FALSE) = TRUE LIMIT 1) AS domain,
             COALESCE(p.is_payment_gateway_allowed, TRUE) AS is_payment_gateway_allowed
      FROM websites w
-     LEFT JOIN packages p ON p.id = w.package_id
+     LEFT JOIN subscriptions s ON s.id = w.subscription_id
+     LEFT JOIN packages p ON p.id = s.package_id
      WHERE w.id = $1 LIMIT 1`,
     [websiteId]
   );
@@ -762,6 +799,11 @@ export async function initiatePaymentForPurpose({
     payerEmail: payer.email || '',
     payerPhone: payer.phone || '',
     hostelId,
+    departmentId,
+    classId,
+    sessionId,
+    semesterId,
+    sectionId,
     gatewayAccountId,
     applyTransactionFee,
     callbackUrl: returnUrl || undefined,
@@ -792,7 +834,9 @@ export async function initiatePaymentForPurpose({
 export async function fetchAssignedGatewaysForPurpose(websiteId: string | number, purpose: string, options: any = {}): Promise<any[]> {
   const pkgCheck = await queryDb(
     `SELECT COALESCE(p.is_payment_gateway_allowed, TRUE) AS is_payment_gateway_allowed
-     FROM websites w LEFT JOIN packages p ON p.id = w.package_id
+     FROM websites w
+     LEFT JOIN subscriptions s ON s.id = w.subscription_id
+     LEFT JOIN packages p ON p.id = s.package_id
      WHERE w.id = $1 LIMIT 1`,
     [websiteId]
   );
@@ -819,29 +863,33 @@ export async function fetchAssignedGatewaysForPurpose(websiteId: string | number
            pa.fund_id,
            pa.purpose AS matched_purpose,
            COALESCE(pa.is_primary, FALSE) AS is_primary,
-           COALESCE(pa.priority, 0) AS priority
+           COALESCE(pa.priority, 0) AS priority,
+           (
+             (CASE WHEN $3::bigint IS NOT NULL AND pa.hostel_id = $3 THEN 32 ELSE 0 END) +
+             (CASE WHEN $4::bigint IS NOT NULL AND pa.department_id = $4 THEN 16 ELSE 0 END) +
+             (CASE WHEN $5::bigint IS NOT NULL AND pa.class_id = $5 THEN 8 ELSE 0 END) +
+             (CASE WHEN $6::bigint IS NOT NULL AND pa.session_id = $6 THEN 4 ELSE 0 END) +
+             (CASE WHEN $7::bigint IS NOT NULL AND pa.semester_id = $7 THEN 2 ELSE 0 END) +
+             (CASE WHEN $8::bigint IS NOT NULL AND pa.section_id = $8 THEN 1 ELSE 0 END)
+           ) AS scope_score,
+           CASE WHEN pa.purpose = $2 THEN 1 ELSE 2 END AS purpose_rank
     FROM website_payment_purpose_assignments pa
     LEFT JOIN website_payment_gateway_accounts ga ON ga.id = pa.gateway_account_id
+    LEFT JOIN website_payment_gateway_accounts fga ON fga.id = pa.fallback_gateway_account_id
     WHERE pa.website_id = $1
       AND pa.purpose IN ($2, 'all_fees')
       AND pa.is_active = TRUE
-      AND ($3::bigint IS NULL OR pa.hostel_id = $3 OR pa.hostel_id IS NULL)
-      AND ($4::bigint IS NULL OR pa.department_id = $4 OR pa.department_id IS NULL)
-      AND ($5::bigint IS NULL OR pa.class_id = $5 OR pa.class_id IS NULL)
-      AND ($6::bigint IS NULL OR pa.session_id = $6 OR pa.session_id IS NULL)
-      AND ($7::bigint IS NULL OR pa.semester_id = $7 OR pa.semester_id IS NULL)
-      AND ($8::bigint IS NULL OR pa.section_id = $8 OR pa.section_id IS NULL)
+      AND (ga.is_active = TRUE OR fga.is_active = TRUE)
+      AND (pa.hostel_id IS NULL OR ($3::bigint IS NOT NULL AND pa.hostel_id = $3))
+      AND (pa.department_id IS NULL OR ($4::bigint IS NOT NULL AND pa.department_id = $4))
+      AND (pa.class_id IS NULL OR ($5::bigint IS NOT NULL AND pa.class_id = $5))
+      AND (pa.session_id IS NULL OR ($6::bigint IS NOT NULL AND pa.session_id = $6))
+      AND (pa.semester_id IS NULL OR ($7::bigint IS NOT NULL AND pa.semester_id = $7))
+      AND (pa.section_id IS NULL OR ($8::bigint IS NOT NULL AND pa.section_id = $8))
       ${visibilityClause}
     ORDER BY
-      (
-        (CASE WHEN pa.hostel_id = $3 THEN 32 ELSE 0 END) +
-        (CASE WHEN pa.department_id = $4 THEN 16 ELSE 0 END) +
-        (CASE WHEN pa.class_id = $5 THEN 8 ELSE 0 END) +
-        (CASE WHEN pa.session_id = $6 THEN 4 ELSE 0 END) +
-        (CASE WHEN pa.semester_id = $7 THEN 2 ELSE 0 END) +
-        (CASE WHEN pa.section_id = $8 THEN 1 ELSE 0 END)
-      ) DESC,
-      CASE WHEN pa.purpose = $2 THEN 1 ELSE 2 END,
+      scope_score DESC,
+      purpose_rank ASC,
       COALESCE(pa.is_primary, FALSE) DESC,
       COALESCE(pa.priority, 0) ASC,
       pa.id ASC
@@ -857,25 +905,34 @@ export async function fetchAssignedGatewaysForPurpose(websiteId: string | number
   ]);
 
   const orderedAccountIds: number[] = [];
-  const metaByAccountId = new Map<number, { is_primary: boolean; is_fallback: boolean }>();
+  const metaByAccountId = new Map<number, { is_primary: boolean; is_fallback: boolean; scope_score: number }>();
 
-  // If purpose-specific assignments exist, prefer them; otherwise include 'all_fees'
-  const specificRows = assignRes.rows.filter((r: any) => r.matched_purpose === normalizedPurpose);
-  const effectiveRows = specificRows.length > 0 ? specificRows : assignRes.rows;
+  // Strict tier-based specificity:
+  // If a dedicated hostel / department / academic-scope assignment matches (highest scope_score),
+  // return ONLY the gateways in that exact tier so separate hostels & departments stay strictly isolated.
+  // Within the same scope_score tier, prefer exact purpose over 'all_fees'.
+  let effectiveRows: any[] = [];
+  if (assignRes.rows.length > 0) {
+    const maxScore = Math.max(...assignRes.rows.map((r: any) => Number(r.scope_score || 0)));
+    const topScoreRows = assignRes.rows.filter((r: any) => Number(r.scope_score || 0) === maxScore);
+    const exactPurposeRows = topScoreRows.filter((r: any) => r.matched_purpose === normalizedPurpose);
+    effectiveRows = exactPurposeRows.length > 0 ? exactPurposeRows : topScoreRows;
+  }
 
   for (const r of effectiveRows) {
+    const score = Number(r.scope_score || 0);
     if (r.gateway_account_id) {
       const idNum = Number(r.gateway_account_id);
       if (!metaByAccountId.has(idNum)) {
         orderedAccountIds.push(idNum);
-        metaByAccountId.set(idNum, { is_primary: Boolean(r.is_primary), is_fallback: false });
+        metaByAccountId.set(idNum, { is_primary: Boolean(r.is_primary), is_fallback: false, scope_score: score });
       }
     }
     if (r.fallback_gateway_account_id) {
       const fbNum = Number(r.fallback_gateway_account_id);
       if (!metaByAccountId.has(fbNum)) {
         orderedAccountIds.push(fbNum);
-        metaByAccountId.set(fbNum, { is_primary: false, is_fallback: true });
+        metaByAccountId.set(fbNum, { is_primary: false, is_fallback: true, scope_score: score });
       }
     }
   }
@@ -899,7 +956,7 @@ export async function fetchAssignedGatewaysForPurpose(websiteId: string | number
     for (const idNum of orderedAccountIds) {
       const gw = rowMap.get(idNum);
       if (!gw) continue;
-      const flags = metaByAccountId.get(idNum) || { is_primary: false, is_fallback: false };
+      const flags = metaByAccountId.get(idNum) || { is_primary: false, is_fallback: false, scope_score: 0 };
       orderedResults.push({
         id: gw.id,
         gateway_account_id: gw.id,
@@ -914,6 +971,7 @@ export async function fetchAssignedGatewaysForPurpose(websiteId: string | number
         is_default: gw.is_default,
         is_primary: flags.is_primary,
         is_fallback: flags.is_fallback,
+        scope_score: flags.scope_score,
       });
     }
 
@@ -923,6 +981,326 @@ export async function fetchAssignedGatewaysForPurpose(websiteId: string | number
   }
 
   return [];
+}
+
+export interface AuthoritativeInvoiceScope {
+  found: boolean;
+  amount: number;
+  currency: string;
+  studentId: number | null;
+  hostelId: number | null;
+  departmentId: number | null;
+  classId: number | null;
+  sessionId: number | null;
+  semesterId: number | null;
+  sectionId: number | null;
+  error?: string;
+}
+
+const EMPTY_INVOICE_SCOPE: AuthoritativeInvoiceScope = {
+  found: false,
+  amount: 0,
+  currency: 'BDT',
+  studentId: null,
+  hostelId: null,
+  departmentId: null,
+  classId: null,
+  sessionId: null,
+  semesterId: null,
+  sectionId: null,
+};
+
+function distinctNonNull(values: Array<any>): number[] {
+  const s = new Set<number>();
+  for (const v of values) {
+    if (v !== null && v !== undefined && v !== '') {
+      const n = Number(v);
+      if (Number.isFinite(n) && n > 0) s.add(n);
+    }
+  }
+  return Array.from(s);
+}
+
+/**
+ * Authoritatively resolves payable amount, currency, and routing scope
+ * (hostelId, departmentId, classId, sessionId, semesterId, sectionId)
+ * strictly from PostgreSQL invoice/student/hostel/exam/admission rows scoped by website_id.
+ */
+export async function resolveAuthoritativeInvoiceScope(
+  db: any,
+  websiteId: number | string,
+  purpose: string,
+  invoiceRef: string | null,
+  studentId: number | null = null
+): Promise<AuthoritativeInvoiceScope> {
+  const runner = db && typeof db.query === 'function' ? db : { query: queryDb };
+  const normalizedPurpose = purpose === 'residential_fees' ? 'hostel_fees' : String(purpose || '').trim();
+  const refs = String(invoiceRef || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  if (normalizedPurpose === 'admission_fees') {
+    if (refs.length === 0) {
+      return { ...EMPTY_INVOICE_SCOPE, error: 'Admission invoice or application reference is required.' };
+    }
+    const payRes = await runner.query(
+      `SELECT p.id, p.amount, p.paid_amount, p.currency, p.payment_status,
+              adm.department_id, adm.class_id, adm.session_id, adm.semester_id
+       FROM website_admission_fee_payments p
+       LEFT JOIN website_admissions adm ON adm.id = p.admission_id AND adm.website_id = p.website_id
+       WHERE p.website_id = $1
+         AND (p.invoice_no = ANY($2::text[]) OR p.applicant_id::text = ANY($2::text[]))
+         AND p.payment_status IN ('pending', 'unpaid', 'failed')
+       ORDER BY p.id DESC
+       LIMIT 1`,
+      [websiteId, refs]
+    );
+    if (payRes.rows.length > 0) {
+      const r = payRes.rows[0];
+      const due = Math.max(0, Number(r.amount || 0) - Number(r.paid_amount || 0));
+      return {
+        found: due > 0,
+        amount: due,
+        currency: r.currency || 'BDT',
+        studentId: null,
+        hostelId: null,
+        departmentId: r.department_id ? Number(r.department_id) : null,
+        classId: r.class_id ? Number(r.class_id) : null,
+        sessionId: r.session_id ? Number(r.session_id) : null,
+        semesterId: r.semester_id ? Number(r.semester_id) : null,
+        sectionId: null,
+      };
+    }
+
+    const appRes = await runner.query(
+      `SELECT a.id, COALESCE(af.amount, 0) AS fee_amount, COALESCE(af.late_fee, 0) AS late_fee,
+              COALESCE(af.currency, 'BDT') AS currency, a.status,
+              adm.department_id, adm.class_id, adm.session_id, adm.semester_id
+       FROM website_admission_applicants a
+       LEFT JOIN website_admissions adm ON adm.id = a.admission_id AND adm.website_id = a.website_id
+       LEFT JOIN website_admission_fees af ON af.admission_id = a.admission_id AND af.website_id = a.website_id AND af.status = 'active'
+       WHERE a.website_id = $1
+         AND (a.application_no = ANY($2::text[]) OR a.id::text = ANY($2::text[]))
+       ORDER BY a.id DESC
+       LIMIT 1`,
+      [websiteId, refs]
+    );
+    if (appRes.rows.length === 0) {
+      return { ...EMPTY_INVOICE_SCOPE, error: 'Admission applicant invoice not found.' };
+    }
+    const appRow = appRes.rows[0];
+    if (['paid', 'completed', 'selected', 'enrolled'].includes(String(appRow.status || '').toLowerCase())) {
+      return { ...EMPTY_INVOICE_SCOPE, error: 'Admission application fee is already settled.' };
+    }
+    const due = Math.max(0, Number(appRow.fee_amount || 0) + Number(appRow.late_fee || 0));
+    return {
+      found: due > 0,
+      amount: due,
+      currency: appRow.currency || 'BDT',
+      studentId: null,
+      hostelId: null,
+      departmentId: appRow.department_id ? Number(appRow.department_id) : null,
+      classId: appRow.class_id ? Number(appRow.class_id) : null,
+      sessionId: appRow.session_id ? Number(appRow.session_id) : null,
+      semesterId: appRow.semester_id ? Number(appRow.semester_id) : null,
+      sectionId: null,
+    };
+  }
+
+  if (normalizedPurpose === 'education_fees') {
+    if (refs.length === 0) {
+      return { ...EMPTY_INVOICE_SCOPE, error: 'Education fee invoice reference is required.' };
+    }
+    const res = await runner.query(
+      `SELECT p.id, p.student_id, p.currency,
+              GREATEST(0, COALESCE(p.amount, 0) + COALESCE(p.fine_amount, 0) - COALESCE(p.paid_amount, 0)) AS due,
+              COALESCE(p.department_id, s.department_id) AS department_id,
+              COALESCE(p.class_id, s.class_id) AS class_id,
+              COALESCE(p.session_id, s.session_id) AS session_id,
+              COALESCE(p.semester_id, s.semester_id) AS semester_id,
+              COALESCE(p.section_id, s.section_id) AS section_id
+       FROM website_education_fee_payments p
+       LEFT JOIN website_students s ON s.id = p.student_id AND s.website_id = p.website_id
+       WHERE p.website_id = $1
+         AND ($2::bigint IS NULL OR p.student_id = $2)
+         AND (p.invoice_no = ANY($3::text[]) OR p.id::text = ANY($3::text[]))
+         AND p.payment_status IN ('unpaid', 'partially_paid', 'failed')`,
+      [websiteId, studentId, refs]
+    );
+    const totalDue = res.rows.reduce((sum: number, r: any) => sum + Number(r.due || 0), 0);
+    if (res.rows.length === 0 || totalDue <= 0) {
+      return { ...EMPTY_INVOICE_SCOPE, error: 'No unpaid education fee due found for the specified reference.' };
+    }
+    const depts = distinctNonNull(res.rows.map((r: any) => r.department_id));
+    if (depts.length > 1) {
+      return { ...EMPTY_INVOICE_SCOPE, error: 'Selected education fee invoices belong to different departments. Please pay each department separately.' };
+    }
+    const first = res.rows[0];
+    return {
+      found: true,
+      amount: Number(totalDue.toFixed(2)),
+      currency: first.currency || 'BDT',
+      studentId: studentId || (first.student_id ? Number(first.student_id) : null),
+      hostelId: null,
+      departmentId: depts[0] || null,
+      classId: distinctNonNull(res.rows.map((r: any) => r.class_id))[0] || null,
+      sessionId: distinctNonNull(res.rows.map((r: any) => r.session_id))[0] || null,
+      semesterId: distinctNonNull(res.rows.map((r: any) => r.semester_id))[0] || null,
+      sectionId: distinctNonNull(res.rows.map((r: any) => r.section_id))[0] || null,
+    };
+  }
+
+  if (normalizedPurpose === 'exam_fees') {
+    if (refs.length === 0) {
+      return { ...EMPTY_INVOICE_SCOPE, error: 'Exam fee invoice reference is required.' };
+    }
+    const res = await runner.query(
+      `SELECT p.id, p.student_id, p.currency,
+              GREATEST(0, COALESCE(p.amount, 0) + COALESCE(p.fine_amount, 0) - COALESCE(p.paid_amount, 0)) AS due,
+              COALESCE(e.department_id, s.department_id) AS department_id,
+              COALESCE(e.class_id, s.class_id) AS class_id,
+              COALESCE(e.session_id, s.session_id) AS session_id,
+              COALESCE(e.semester_id, s.semester_id) AS semester_id,
+              COALESCE(e.section_id, s.section_id) AS section_id
+       FROM website_exam_fee_payments p
+       LEFT JOIN website_exams e ON e.id = p.exam_id AND e.website_id = p.website_id
+       LEFT JOIN website_students s ON s.id = p.student_id AND s.website_id = p.website_id
+       WHERE p.website_id = $1
+         AND ($2::bigint IS NULL OR p.student_id = $2)
+         AND (p.invoice_no = ANY($3::text[]) OR p.id::text = ANY($3::text[]))
+         AND p.payment_status IN ('pending', 'unpaid', 'partially_paid', 'failed')`,
+      [websiteId, studentId, refs]
+    );
+    const totalDue = res.rows.reduce((sum: number, r: any) => sum + Number(r.due || 0), 0);
+    if (res.rows.length === 0 || totalDue <= 0) {
+      return { ...EMPTY_INVOICE_SCOPE, error: 'No unpaid exam fee due found for the specified reference.' };
+    }
+    const depts = distinctNonNull(res.rows.map((r: any) => r.department_id));
+    if (depts.length > 1) {
+      return { ...EMPTY_INVOICE_SCOPE, error: 'Selected exam fee invoices belong to different departments. Please pay each department separately.' };
+    }
+    const first = res.rows[0];
+    return {
+      found: true,
+      amount: Number(totalDue.toFixed(2)),
+      currency: first.currency || 'BDT',
+      studentId: studentId || (first.student_id ? Number(first.student_id) : null),
+      hostelId: null,
+      departmentId: depts[0] || null,
+      classId: distinctNonNull(res.rows.map((r: any) => r.class_id))[0] || null,
+      sessionId: distinctNonNull(res.rows.map((r: any) => r.session_id))[0] || null,
+      semesterId: distinctNonNull(res.rows.map((r: any) => r.semester_id))[0] || null,
+      sectionId: distinctNonNull(res.rows.map((r: any) => r.section_id))[0] || null,
+    };
+  }
+
+  if (normalizedPurpose === 'hostel_fees') {
+    if (refs.length === 0) {
+      return { ...EMPTY_INVOICE_SCOPE, error: 'Hostel fee invoice reference is required.' };
+    }
+    const res = await runner.query(
+      `SELECT p.id, p.student_id, p.hostel_id, p.currency,
+              GREATEST(0, COALESCE(p.amount, 0) + COALESCE(p.fine_amount, 0) - COALESCE(p.paid_amount, 0)) AS due,
+              s.department_id, s.class_id, s.session_id, s.semester_id, s.section_id
+       FROM website_hostel_fee_payments p
+       LEFT JOIN website_students s ON s.id = p.student_id AND s.website_id = p.website_id
+       WHERE p.website_id = $1
+         AND ($2::bigint IS NULL OR p.student_id = $2)
+         AND (p.invoice_no = ANY($3::text[]) OR p.id::text = ANY($3::text[]))
+         AND p.payment_status IN ('unpaid', 'partially_paid', 'failed')`,
+      [websiteId, studentId, refs]
+    );
+    const totalDue = res.rows.reduce((sum: number, r: any) => sum + Number(r.due || 0), 0);
+    if (res.rows.length === 0 || totalDue <= 0) {
+      return { ...EMPTY_INVOICE_SCOPE, error: 'No unpaid hostel fee due found.' };
+    }
+    const hostels = distinctNonNull(res.rows.map((r: any) => r.hostel_id));
+    if (hostels.length > 1) {
+      return { ...EMPTY_INVOICE_SCOPE, error: 'Selected hostel invoices belong to different hostels. Please pay each hostel separately.' };
+    }
+    const first = res.rows[0];
+    return {
+      found: true,
+      amount: Number(totalDue.toFixed(2)),
+      currency: first.currency || 'BDT',
+      studentId: studentId || (first.student_id ? Number(first.student_id) : null),
+      hostelId: hostels[0] || null,
+      departmentId: distinctNonNull(res.rows.map((r: any) => r.department_id))[0] || null,
+      classId: distinctNonNull(res.rows.map((r: any) => r.class_id))[0] || null,
+      sessionId: distinctNonNull(res.rows.map((r: any) => r.session_id))[0] || null,
+      semesterId: distinctNonNull(res.rows.map((r: any) => r.semester_id))[0] || null,
+      sectionId: distinctNonNull(res.rows.map((r: any) => r.section_id))[0] || null,
+    };
+  }
+
+  if (normalizedPurpose === 'other_fees') {
+    if (refs.length === 0) {
+      return { ...EMPTY_INVOICE_SCOPE, error: 'Other fee invoice reference is required.' };
+    }
+    const res = await runner.query(
+      `SELECT p.id, p.student_id, p.currency,
+              GREATEST(0, COALESCE(p.amount, 0) + COALESCE(p.fine_amount, 0) - COALESCE(p.paid_amount, 0)) AS due,
+              s.department_id, s.class_id, s.session_id,
+              COALESCE(p.semester_id, s.semester_id) AS semester_id,
+              s.section_id
+       FROM website_other_fee_payments p
+       LEFT JOIN website_students s ON s.id = p.student_id AND s.website_id = p.website_id
+       WHERE p.website_id = $1
+         AND ($2::bigint IS NULL OR p.student_id = $2)
+         AND (p.invoice_no = ANY($3::text[]) OR p.id::text = ANY($3::text[]))
+         AND p.payment_status IN ('unpaid', 'partially_paid', 'failed')`,
+      [websiteId, studentId, refs]
+    );
+    const totalDue = res.rows.reduce((sum: number, r: any) => sum + Number(r.due || 0), 0);
+    if (res.rows.length === 0 || totalDue <= 0) {
+      return { ...EMPTY_INVOICE_SCOPE, error: 'No unpaid fee due found.' };
+    }
+    const depts = distinctNonNull(res.rows.map((r: any) => r.department_id));
+    if (depts.length > 1) {
+      return { ...EMPTY_INVOICE_SCOPE, error: 'Selected fee invoices belong to different departments. Please pay each department separately.' };
+    }
+    const first = res.rows[0];
+    return {
+      found: true,
+      amount: Number(totalDue.toFixed(2)),
+      currency: first.currency || 'BDT',
+      studentId: studentId || (first.student_id ? Number(first.student_id) : null),
+      hostelId: null,
+      departmentId: depts[0] || null,
+      classId: distinctNonNull(res.rows.map((r: any) => r.class_id))[0] || null,
+      sessionId: distinctNonNull(res.rows.map((r: any) => r.session_id))[0] || null,
+      semesterId: distinctNonNull(res.rows.map((r: any) => r.semester_id))[0] || null,
+      sectionId: distinctNonNull(res.rows.map((r: any) => r.section_id))[0] || null,
+    };
+  }
+
+  if (normalizedPurpose === 'course_fees') {
+    if (refs.length === 0) {
+      return { ...EMPTY_INVOICE_SCOPE, error: 'Course invoice reference is required.' };
+    }
+    const res = await runner.query(
+      `SELECT COALESCE(SUM(GREATEST(0, COALESCE(net_amount, 0) - COALESCE(paid_amount, 0))), 0) AS total_due,
+              MAX(currency_code) AS currency
+       FROM website_course_payments
+       WHERE website_id = $1
+         AND (invoice_no = ANY($2::text[]) OR id::text = ANY($2::text[]))
+         AND payment_status IN ('unpaid', 'partially_paid')`,
+      [websiteId, refs]
+    );
+    const totalDue = Number(res.rows[0]?.total_due || 0);
+    if (totalDue <= 0) {
+      return { ...EMPTY_INVOICE_SCOPE, error: 'No unpaid course payment found.' };
+    }
+    return {
+      ...EMPTY_INVOICE_SCOPE,
+      found: true,
+      amount: Number(totalDue.toFixed(2)),
+      currency: res.rows[0]?.currency || 'BDT',
+    };
+  }
+
+  return { ...EMPTY_INVOICE_SCOPE, error: `Unsupported payment purpose: ${normalizedPurpose}` };
 }
 
 export function checkLuhn(cardNumber: string | number): boolean {
@@ -965,7 +1343,9 @@ export async function processSecureAdmissionFeePayment({
 
   const webRes = await runner.query(
     `SELECT w.id, w.name, w.currency, COALESCE(p.is_payment_gateway_allowed, TRUE) AS is_payment_gateway_allowed
-     FROM websites w LEFT JOIN packages p ON p.id = w.package_id
+     FROM websites w
+     LEFT JOIN subscriptions s ON s.id = w.subscription_id
+     LEFT JOIN packages p ON p.id = s.package_id
      WHERE w.id = $1 LIMIT 1`,
     [websiteId]
   );

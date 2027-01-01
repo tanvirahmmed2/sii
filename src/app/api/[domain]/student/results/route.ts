@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { resolveWebsiteFromRequest } from 'src/lib/middleware/creator';
 import { getStudentSession } from 'src/lib/middleware/students';
+import { fetchApiRedisCache } from 'src/lib/redis/apiCache';
 export async function GET(request: any, context: any) {
     try {
         const website = await resolveWebsiteFromRequest(request, context);
@@ -12,8 +13,14 @@ export async function GET(request: any, context: any) {
         if (!session || !session.isActive || !session.isVerified) {
             return NextResponse.json({ success: false, error: 'Unauthorized: Active verified student session required.' }, { status: 401 });
         }
+        if (session.website_id && String(session.website_id) !== String(website.id)) {
+            return NextResponse.json({ success: false, error: 'Forbidden: Cross-tenant access denied.' }, { status: 403 });
+        }
         const studentId = session.id;
-        const studentRes = await queryDb(`SELECT s.id, s.class_id, s.section_id, s.session_id, s.semester_id, s.roll_no, s.registration_no,
+        const payload = await fetchApiRedisCache(
+            `api:student_results:${website.id}:${studentId}:default`,
+            async () => {
+                const studentRes = await queryDb(`SELECT s.id, s.class_id, s.section_id, s.session_id, s.semester_id, s.roll_no, s.registration_no,
               COALESCE(i.name, i.data->>'name') AS student_name,
               COALESCE(i.name, i.data->>'name') AS name,
               COALESCE(g.data->>'father_name', '') AS father_name,
@@ -28,18 +35,16 @@ export async function GET(request: any, context: any) {
        LEFT JOIN website_semesters sem ON sem.id = s.semester_id
        WHERE s.id = $1 AND s.website_id = $2
        LIMIT 1`, [studentId, website.id]);
-        if (studentRes.rows.length === 0) {
-            return NextResponse.json({ success: false, error: 'Student not found.' }, { status: 404 });
-        }
-        const student: any = {
-            ...studentRes.rows[0],
-            roll: studentRes.rows[0].roll_no,
-            registration_number: studentRes.rows[0].registration_no
-        };
-        let results: any[] = [];
-        let marks: any[] = [];
-        try {
-            const sheetRes = await queryDb(`SELECT ms.id, ms.exam_id, ms.subjects_marks, ms.total_subjects,
+                if (studentRes.rows.length === 0) return null;
+                const student: any = {
+                    ...studentRes.rows[0],
+                    roll: studentRes.rows[0].roll_no,
+                    registration_number: studentRes.rows[0].registration_no
+                };
+                let results: any[] = [];
+                let marks: any[] = [];
+                try {
+                    const sheetRes = await queryDb(`SELECT ms.id, ms.exam_id, ms.subjects_marks, ms.total_subjects,
                 ms.total_full_marks AS total_marks,
                 ms.total_obtained_marks AS obtained_marks,
                 ms.percentage,
@@ -60,21 +65,21 @@ export async function GET(request: any, context: any) {
          LEFT JOIN website_sections sec ON sec.id = COALESCE(ms.section_id, e.section_id)
          WHERE ms.website_id = $1 AND ms.student_id = $2 AND ms.is_published = TRUE
          ORDER BY e.start_date DESC, ms.id DESC`, [website.id, studentId]);
-            if (sheetRes.rows.length > 0) {
-                results = sheetRes.rows;
-                for (const row of sheetRes.rows) {
-                    if (Array.isArray(row.subjects_marks)) {
-                        for (const sm of row.subjects_marks) {
-                            marks.push({ ...sm, exam_id: row.exam_id });
+                    if (sheetRes.rows.length > 0) {
+                        results = sheetRes.rows;
+                        for (const row of sheetRes.rows) {
+                            if (Array.isArray(row.subjects_marks)) {
+                                for (const sm of row.subjects_marks) {
+                                    marks.push({ ...sm, exam_id: row.exam_id });
+                                }
+                            }
                         }
                     }
                 }
-            }
-        }
-        catch { }
-        if (results.length === 0) {
-            try {
-                const resultsRes = await queryDb(`SELECT r.id, r.exam_id, r.total_marks, r.obtained_marks, r.gpa, r.grade_name,
+                catch { }
+                if (results.length === 0) {
+                    const [resultsRes, marksRes] = await Promise.all([
+                        queryDb(`SELECT r.id, r.exam_id, r.total_marks, r.obtained_marks, r.gpa, r.grade_name,
                     r.grade_name AS grade,
                     r.merit_rank, r.result_status, r.published_at, r.remarks,
                     e.name AS exam_name, e.term AS exam_term,
@@ -84,12 +89,8 @@ export async function GET(request: any, context: any) {
              LEFT JOIN website_classes c ON c.id = r.class_id
              LEFT JOIN website_sessions ses ON ses.id = r.session_id
              WHERE r.website_id = $1 AND r.student_id = $2 AND r.is_published = TRUE
-             ORDER BY e.start_date DESC`, [website.id, studentId]);
-                results = resultsRes.rows;
-            }
-            catch { }
-            try {
-                const marksRes = await queryDb(`SELECT m.id, m.exam_id, m.subject_id, m.marks_obtained, m.full_marks, m.pass_marks,
+             ORDER BY e.start_date DESC`, [website.id, studentId]).catch(() => ({ rows: [] as any[] })),
+                        queryDb(`SELECT m.id, m.exam_id, m.subject_id, m.marks_obtained, m.full_marks, m.pass_marks,
                     m.full_marks AS total_marks,
                     m.grade_name, m.grade_name AS grade, m.grade_name AS letter_grade,
                     m.grade_point, m.is_absent, m.remarks,
@@ -97,21 +98,23 @@ export async function GET(request: any, context: any) {
              FROM website_student_exam_marks m
              JOIN website_subjects sub ON sub.id = m.subject_id
              WHERE m.website_id = $1 AND m.student_id = $2
-             ORDER BY sub.name ASC`, [website.id, studentId]);
-                marks = marksRes.rows;
-            }
-            catch { }
+             ORDER BY sub.name ASC`, [website.id, studentId]).catch(() => ({ rows: [] as any[] })),
+                    ]);
+                    results = resultsRes.rows;
+                    marks = marksRes.rows;
+                }
+                return { student, results, marks };
+            },
+            180
+        );
+        if (!payload) {
+            return NextResponse.json({ success: false, error: 'Student not found.' }, { status: 404 });
         }
-        const payload = {
-            student,
-            results,
-            marks
-        };
         return NextResponse.json({
             success: true,
-            student,
-            results,
-            marks,
+            student: payload.student,
+            results: payload.results,
+            marks: payload.marks,
             payload,
             paylod: payload
         });

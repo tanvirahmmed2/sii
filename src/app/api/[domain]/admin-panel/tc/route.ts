@@ -248,7 +248,7 @@ export async function POST(request: any, context: any) {
           reason, destination_institution,
           last_department_id, last_class_id, last_section_id, last_session_id, last_semester_id,
           tc_id, is_login_allowed, login_allowed_until, login_limit_label,
-          financial_clearance, library_clearance, hall_clearance,
+          financial_clearance, library_clearance, hostel_clearance,
           clearance_notes, recorded_by_admin_id
        )
        VALUES ($1, $2, 'transferred', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, TRUE, TRUE, TRUE, $15, $16)

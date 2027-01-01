@@ -35,13 +35,13 @@ export default function StudentClubsPage() {
   const [sendingMsg, setSendingMsg] = useState<boolean>(false);
 
   const loadClubs = useCallback(
-    async (chatClubId?: string) => {
-      setLoading(true);
+    async (chatClubId?: string, signal?: AbortSignal) => {
+      if (!chatClubId) setLoading(true);
       try {
-        const cid = chatClubId || selectedChatClubId;
-        const qs = cid ? `?chat_club_id=${cid}` : '';
-        const res = await fetch(getApiEndpoint(`student/clubs${qs}`));
+        const qs = chatClubId ? `?chat_club_id=${chatClubId}` : '';
+        const res = await fetch(getApiEndpoint(`student/clubs${qs}`), signal ? { signal } : undefined);
         const data = await res.json();
+        if (signal?.aborted) return;
         if (data.success) {
           setClubs(data.clubs || []);
           const mine = data.myClubs || [];
@@ -49,23 +49,34 @@ export default function StudentClubsPage() {
           setNotices(data.notices || []);
           setNews(data.news || []);
           if (data.chatMessages) setChatMessages(data.chatMessages);
-          if (!cid && mine.length > 0) {
+          if (!chatClubId && mine.length > 0) {
             const firstChatClub = mine.find((c: any) => c.has_chat_box && c.my_can_access_chat) || mine[0];
-            if (firstChatClub) setSelectedChatClubId(String(firstChatClub.id));
+            if (firstChatClub) {
+              setSelectedChatClubId((prev) => prev || String(firstChatClub.id));
+            }
           }
         }
-      } catch (err) {
-        console.error('Error loading student clubs:', err);
+      } catch (err: any) {
+        if (err?.name !== 'AbortError') console.error('Error loading student clubs:', err);
       } finally {
-        setLoading(false);
+        if (!chatClubId && !signal?.aborted) setLoading(false);
       }
     },
-    [getApiEndpoint, selectedChatClubId]
+    [getApiEndpoint]
   );
 
   useEffect(() => {
-    loadClubs();
+    const controller = new AbortController();
+    loadClubs(undefined, controller.signal);
+    return () => controller.abort();
   }, [loadClubs]);
+
+  useEffect(() => {
+    if (activeTab !== 'chat' || !selectedChatClubId) return;
+    const controller = new AbortController();
+    loadClubs(selectedChatClubId, controller.signal);
+    return () => controller.abort();
+  }, [activeTab, selectedChatClubId, loadClubs]);
 
   const handleJoin = async (clubId: any) => {
     try {

@@ -11,10 +11,11 @@ const ResultsPage = () => {
     const [loading, setLoading] = useState<any>(true);
     const [selectedExamId, setSelectedExamId] = useState<any>(null);
     useEffect(() => {
+        const controller = new AbortController();
         const fetchResults = async () => {
             try {
-                const res = await fetch(getApiEndpoint('student/results'));
-                if (res.ok) {
+                const res = await fetch(getApiEndpoint('student/results'), { signal: controller.signal });
+                if (res.ok && !controller.signal.aborted) {
                     const resData = await res.json();
                     const payload = resData.payload || resData.paylod || {};
                     setData(payload);
@@ -24,13 +25,14 @@ const ResultsPage = () => {
                 }
             }
             catch (error: any) {
-                console.error('Error fetching results:', error);
+                if (error?.name !== 'AbortError') console.error('Error fetching results:', error);
             }
             finally {
-                setLoading(false);
+                if (!controller.signal.aborted) setLoading(false);
             }
         };
         fetchResults();
+        return () => controller.abort();
     }, [getApiEndpoint]);
     if (loading) {
         return <TenantLoader fullScreen={false}/>;

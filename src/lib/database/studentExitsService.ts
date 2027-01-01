@@ -107,7 +107,7 @@ export async function handleStudentExitsGet(
              e.last_department_id, e.last_class_id, e.last_section_id, e.last_session_id, e.last_semester_id,
              e.tc_id,
              e.is_login_allowed, e.login_allowed_until, COALESCE(e.login_limit_label, '1 Year') AS login_limit_label,
-             e.financial_clearance, e.library_clearance, e.hall_clearance,
+             e.financial_clearance, e.library_clearance, e.hostel_clearance, e.hostel_clearance AS hall_clearance,
              e.clearance_notes, e.remarks, e.recorded_by_admin_id,
              e.created_at, e.updated_at,
              s.registration_no, s.roll_no, i.student_unique_id,
@@ -390,7 +390,7 @@ export async function handleStudentExitsPost(
            reason, destination_institution, destination_address,
            last_department_id, last_class_id, last_section_id, last_session_id, last_semester_id,
            tc_id, is_login_allowed, login_allowed_until, login_limit_label,
-           financial_clearance, library_clearance, hall_clearance,
+           financial_clearance, library_clearance, hostel_clearance,
            clearance_notes, remarks, recorded_by_admin_id
          ) VALUES (
            $1,$2,$3,$4,$5,
@@ -419,7 +419,7 @@ export async function handleStudentExitsPost(
            login_limit_label = EXCLUDED.login_limit_label,
            financial_clearance = EXCLUDED.financial_clearance,
            library_clearance = EXCLUDED.library_clearance,
-           hall_clearance = EXCLUDED.hall_clearance,
+           hostel_clearance = EXCLUDED.hostel_clearance,
            clearance_notes = COALESCE(NULLIF(EXCLUDED.clearance_notes, ''), website_student_exits.clearance_notes),
            remarks = COALESCE(NULLIF(EXCLUDED.remarks, ''), website_student_exits.remarks),
            recorded_by_admin_id = COALESCE(EXCLUDED.recorded_by_admin_id, website_student_exits.recorded_by_admin_id),
@@ -445,7 +445,7 @@ export async function handleStudentExitsPost(
           effectiveLoginAllowed ? loginLimitLabel : 'Login Disabled',
           body.financial_clearance !== undefined ? Boolean(body.financial_clearance) : true,
           body.library_clearance !== undefined ? Boolean(body.library_clearance) : true,
-          body.hall_clearance !== undefined ? Boolean(body.hall_clearance) : true,
+          body.hostel_clearance !== undefined ? Boolean(body.hostel_clearance) : (body.hall_clearance !== undefined ? Boolean(body.hall_clearance) : true),
           body.clearance_notes?.trim() || '',
           body.remarks?.trim() || reason,
           adminId,
@@ -462,8 +462,8 @@ export async function handleStudentExitsPost(
              from_semester_id, to_semester_id,
              from_class_id, to_class_id,
              from_section_id, to_section_id,
-             previous_roll, new_roll, promotion_status, promotion_type, remarks, promoted_by_admin_id
-           ) VALUES ($1,$2,$3,$3,$4,$4,$5,$5,$6,$6,$7,$7,$8,$8,'graduated','general',$9,$10)`,
+             previous_roll, new_roll, promotion_status, promotion_type, remarks
+           ) VALUES ($1,$2,$3,$3,$4,$4,$5,$5,$6,$6,$7,$7,$8,$8,'graduated','general',$9)`,
           [
             website.id,
             s.id,
@@ -474,7 +474,6 @@ export async function handleStudentExitsPost(
             s.section_id || null,
             s.roll_no || null,
             body.remarks?.trim() || `Graduated (${graduationYear || new Date(exitDate).getFullYear()})`,
-            adminId,
           ]
         ).catch(() => {});
       }
@@ -600,7 +599,7 @@ export async function handleStudentExitsPut(
            destination_address = COALESCE($6, destination_address),
            financial_clearance = COALESCE($7, financial_clearance),
            library_clearance = COALESCE($8, library_clearance),
-           hall_clearance = COALESCE($9, hall_clearance),
+           hostel_clearance = COALESCE($9, hostel_clearance),
            clearance_notes = COALESCE($10, clearance_notes),
            remarks = COALESCE($11, remarks),
            is_login_allowed = $12,
@@ -618,7 +617,7 @@ export async function handleStudentExitsPut(
         body.destination_address !== undefined ? body.destination_address : null,
         typeof body.financial_clearance === 'boolean' ? body.financial_clearance : null,
         typeof body.library_clearance === 'boolean' ? body.library_clearance : null,
-        typeof body.hall_clearance === 'boolean' ? body.hall_clearance : null,
+        typeof body.hostel_clearance === 'boolean' ? body.hostel_clearance : (typeof body.hall_clearance === 'boolean' ? body.hall_clearance : null),
         body.clearance_notes !== undefined ? body.clearance_notes : null,
         body.remarks !== undefined ? body.remarks : null,
         effectiveAllowed,

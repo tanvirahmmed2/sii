@@ -47,7 +47,7 @@ export async function GET(request: any, context: any) {
               st.admission_fee_paid,
               st.admission_fee_payment_id,
               edup.invoice_no AS admission_fee_invoice_no,
-              edup.status AS admission_fee_invoice_status,
+              edup.payment_status AS admission_fee_invoice_status,
               COALESCE(i.data, '{}'::jsonb) AS info_data,
               COALESCE(g.data, '{}'::jsonb) AS guardian_data,
               COALESCE(ad.data, '{}'::jsonb) AS address_data

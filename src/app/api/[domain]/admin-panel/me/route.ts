@@ -3,6 +3,7 @@ import { queryDb } from 'src/lib/database/db';
 import { getAdminSession, comparePassword, hashPassword, } from 'src/lib/middleware/admin';
 import { inspectMalwareAndAttacks, checkRateLimit, extractClientIp, } from 'src/lib/security/shield';
 import { checkInstitutionPhoneAvailability } from 'src/lib/database/emailUniqueness';
+import { fetchApiRedisCache, invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 export async function GET(request: any) {
     try {
         const sessionData = await getAdminSession(request);
@@ -10,19 +11,26 @@ export async function GET(request: any) {
             return NextResponse.json({ success: false, admin: null, message: 'Admin authentication required.' }, { status: 401 });
         }
         const { admin, permissions, allowedModules } = sessionData;
-        let payGrade = null;
-        if (admin.gradeId) {
-            const gradeRes = await queryDb(`SELECT id, name, basic_salary, allowance
+        const cachedMeta = await fetchApiRedisCache(
+            `api:actor_admin:${admin.websiteId}:${admin.id}:meta`,
+            async () => {
+                let payGrade = null;
+                if (admin.gradeId) {
+                    const gradeRes = await queryDb(`SELECT id, name, basic_salary, allowance
          FROM website_admin_pay_scale
          WHERE id = $1 LIMIT 1`, [admin.gradeId]);
-            if (gradeRes.rows.length > 0) {
-                payGrade = gradeRes.rows[0];
-            }
-        }
-        const expRes = await queryDb(`SELECT id, title, organization, start_date, end_date, is_current, description
+                    if (gradeRes.rows.length > 0) {
+                        payGrade = gradeRes.rows[0];
+                    }
+                }
+                const expRes = await queryDb(`SELECT id, title, organization, start_date, end_date, is_current, description
        FROM website_admin_experiences
        WHERE admin_id = $1 AND website_id = $2
        ORDER BY is_current DESC, start_date DESC`, [admin.id, admin.websiteId]);
+                return { payGrade, experiences: expRes.rows || [] };
+            },
+            180
+        );
         const sessionsRes = await queryDb(`SELECT id, ip_address, user_agent, last_active_at, created_at,
               (id = $1) AS is_current_session
        FROM admin_sessions
@@ -32,8 +40,8 @@ export async function GET(request: any) {
         const fullAdminData = {
             ...admin,
             phone: admin.phone || admin.number,
-            payGrade,
-            experiences: expRes.rows || [],
+            payGrade: cachedMeta.payGrade,
+            experiences: cachedMeta.experiences,
             activeSessions: sessionsRes.rows || [],
         };
         return NextResponse.json({
@@ -201,6 +209,7 @@ export async function PUT(request: any) {
             }
         }
         const updatedAdminRow = updateRes.rows[0];
+        await invalidateApiRedisNamespace('actor_admin', `${admin.websiteId}:${admin.id}`);
         return NextResponse.json({
             success: true,
             message: 'Admin profile updated successfully.',

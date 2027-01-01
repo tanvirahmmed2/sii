@@ -18,29 +18,30 @@ const StudentEventsPage = () => {
     const [activeTab, setActiveTab] = useState('all');
 
     useEffect(() => {
-        let ignore = false;
+        const controller = new AbortController();
         const load = async () => {
             try {
-                const res = await fetch(getApiEndpoint('student/events'));
-                if (res.ok) {
+                const res = await fetch(getApiEndpoint('student/events'), { signal: controller.signal });
+                if (res.ok && !controller.signal.aborted) {
                     const resData = await res.json();
-                    if (!ignore && resData?.success) {
+                    if (!controller.signal.aborted && resData?.success) {
                         const payload = resData.payload || {};
                         setEvents(payload.events || resData.events || []);
                         setJoinedEventIds((payload.joinedEventIds || resData.joinedEventIds || []).map(String));
                         setInterestedEventIds((payload.interestedEventIds || resData.interestedEventIds || []).map(String));
                     }
                 }
-            } catch (err) {
+            } catch (err: any) {
+                if (err?.name === 'AbortError') return;
                 console.error('Error loading events:', err);
-                if (!ignore) toast.error('Failed to load campus events.');
+                toast.error('Failed to load campus events.');
             } finally {
-                if (!ignore) setLoading(false);
+                if (!controller.signal.aborted) setLoading(false);
             }
         };
         load();
         return () => {
-            ignore = true;
+            controller.abort();
         };
     }, [getApiEndpoint]);
 

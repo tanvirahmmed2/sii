@@ -4,6 +4,7 @@ import { resolveWebsiteFromRequest, hasTenantModuleAllowance } from 'src/lib/mid
 import { getStudentSession } from 'src/lib/middleware/students';
 import { notifyAdminAllowed } from 'src/lib/notifications/service';
 import { invalidateClubsCache } from 'src/lib/redis/redisClient';
+import { fetchApiRedisCache, invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 
 export async function GET(request: any, context: any) {
   try {
@@ -28,51 +29,60 @@ export async function GET(request: any, context: any) {
     const { searchParams } = new URL(request.url);
     const chatClubId = searchParams.get('chat_club_id');
 
-    const clubsRes = await queryDb(
-      `SELECT c.*,
-              t.name AS moderator_name,
-              m.role AS my_role,
-              m.status AS my_membership_status,
-              m.can_access_chat AS my_can_access_chat,
-              m.joined_date AS my_joined_date,
-              (SELECT COUNT(*)::int FROM website_student_club_members scm WHERE scm.club_id = c.id AND scm.status = 'active') AS total_members
-       FROM website_clubs c
-       LEFT JOIN website_teachers t ON t.id = c.moderator_teacher_id
-       LEFT JOIN website_student_club_members m ON m.club_id = c.id AND m.student_id = $1
-       WHERE c.website_id = $2 AND c.is_active = TRUE
-       ORDER BY c.name ASC`,
-      [studentId, website.id]
+    const { clubs, myClubs, notices, news } = await fetchApiRedisCache(
+      `api:student_clubs:${website.id}:${studentId}:default`,
+      async () => {
+        const clubsRes = await queryDb(
+          `SELECT c.*,
+                  t.name AS moderator_name,
+                  m.role AS my_role,
+                  m.status AS my_membership_status,
+                  m.can_access_chat AS my_can_access_chat,
+                  m.joined_date AS my_joined_date,
+                  (SELECT COUNT(*)::int FROM website_student_club_members scm WHERE scm.club_id = c.id AND scm.status = 'active') AS total_members
+           FROM website_clubs c
+           LEFT JOIN website_teachers t ON t.id = c.moderator_teacher_id
+           LEFT JOIN website_student_club_members m ON m.club_id = c.id AND m.student_id = $1
+           WHERE c.website_id = $2 AND c.is_active = TRUE
+           ORDER BY c.name ASC`,
+          [studentId, website.id]
+        );
+        const clubs = clubsRes.rows;
+        const myClubs = clubs.filter((c: any) => c.my_membership_status === 'active');
+        const myClubIds = myClubs.map((c: any) => Number(c.id));
+
+        let notices: any[] = [];
+        let news: any[] = [];
+
+        if (myClubIds.length > 0) {
+          const [noticesRes, newsRes] = await Promise.all([
+            queryDb(
+              `SELECT cn.*, c.name AS club_name
+               FROM website_club_notices cn
+               JOIN website_clubs c ON c.id = cn.club_id
+               WHERE cn.website_id = $1 AND cn.club_id = ANY($2::bigint[]) AND cn.is_active = TRUE
+               ORDER BY cn.published_date DESC, cn.id DESC LIMIT 30`,
+              [website.id, myClubIds]
+            ),
+            queryDb(
+              `SELECT cn.*, c.name AS club_name
+               FROM website_club_news cn
+               JOIN website_clubs c ON c.id = cn.club_id
+               WHERE cn.website_id = $1 AND cn.club_id = ANY($2::bigint[]) AND cn.is_published = TRUE
+               ORDER BY cn.published_date DESC, cn.id DESC LIMIT 30`,
+              [website.id, myClubIds]
+            ),
+          ]);
+          notices = noticesRes.rows;
+          news = newsRes.rows;
+        }
+        return { clubs, myClubs, notices, news };
+      },
+      60
     );
-    const clubs = clubsRes.rows;
-    const myClubs = clubs.filter((c: any) => c.my_membership_status === 'active');
-    const myClubIds = myClubs.map((c: any) => Number(c.id));
 
-    let notices: any[] = [];
-    let news: any[] = [];
+    // Private club chat messages are NEVER cached in Redis
     let chatMessages: any[] = [];
-
-    if (myClubIds.length > 0) {
-      const [noticesRes, newsRes] = await Promise.all([
-        queryDb(
-          `SELECT cn.*, c.name AS club_name
-           FROM website_club_notices cn
-           JOIN website_clubs c ON c.id = cn.club_id
-           WHERE cn.website_id = $1 AND cn.club_id = ANY($2::bigint[]) AND cn.is_active = TRUE
-           ORDER BY cn.published_date DESC, cn.id DESC LIMIT 30`,
-          [website.id, myClubIds]
-        ),
-        queryDb(
-          `SELECT cn.*, c.name AS club_name
-           FROM website_club_news cn
-           JOIN website_clubs c ON c.id = cn.club_id
-           WHERE cn.website_id = $1 AND cn.club_id = ANY($2::bigint[]) AND cn.is_published = TRUE
-           ORDER BY cn.published_date DESC, cn.id DESC LIMIT 30`,
-          [website.id, myClubIds]
-        ),
-      ]);
-      notices = noticesRes.rows;
-      news = newsRes.rows;
-    }
 
     if (chatClubId) {
       const parsedChatClubId = Number(chatClubId);
@@ -198,7 +208,10 @@ export async function POST(request: any, context: any) {
       referenceId: memberRes.rows[0]?.id,
     });
 
-    await invalidateClubsCache(website.id);
+    await Promise.all([
+      invalidateClubsCache(website.id),
+      invalidateApiRedisNamespace('student_clubs', `${website.id}`),
+    ]);
     return NextResponse.json({
       success: true,
       message: `Joined ${clubCheck.rows[0].name} successfully!`,
@@ -237,7 +250,10 @@ export async function DELETE(request: any, context: any) {
       [website.id, clubId, session.id]
     );
 
-    await invalidateClubsCache(website.id);
+    await Promise.all([
+      invalidateClubsCache(website.id),
+      invalidateApiRedisNamespace('student_clubs', `${website.id}`),
+    ]);
     return NextResponse.json({ success: true, message: 'You have left the club.' });
   } catch (error: any) {
     console.error('Error leaving club:', error);

@@ -4,6 +4,7 @@ import { resolveWebsiteFromRequest } from 'src/lib/middleware/creator';
 import { getStudentSession } from 'src/lib/middleware/students';
 import { getWebsiteAcademicConfig } from 'src/lib/modules/academicConfig';
 import { isStudentEligibleForExam, loadExamScopesMap } from 'src/lib/exams/examEngine';
+import { fetchApiRedisCache } from 'src/lib/redis/apiCache';
 export async function GET(request: any, context: any) {
     try {
         const website = await resolveWebsiteFromRequest(request, context);
@@ -19,6 +20,9 @@ export async function GET(request: any, context: any) {
         }
         const academicConfig = await getWebsiteAcademicConfig(website);
         const studentId = session.id;
+        const cachedPayload = await fetchApiRedisCache(
+            `api:student_admit_cards:${website.id}:${studentId}:default`,
+            async () => {
         const studentRes = await queryDb(`SELECT s.id, s.registration_no, s.roll_no, s.department_id, s.session_id, s.semester_id, s.class_id, s.section_id,
               COALESCE(i.name, i.data->>'name') AS name,
               COALESCE(g.data->>'father_name', '') AS father_name,
@@ -40,7 +44,7 @@ export async function GET(request: any, context: any) {
        WHERE s.id = $1 AND s.website_id = $2
        LIMIT 1`, [studentId, website.id]);
         if (studentRes.rows.length === 0) {
-            return NextResponse.json({ success: false, error: 'Student record not found.' }, { status: 404 });
+            return null;
         }
         const rawStudent = studentRes.rows[0];
         const student = {
@@ -139,12 +143,19 @@ export async function GET(request: any, context: any) {
             student,
             exams
         };
-        return NextResponse.json({
+        return {
             success: true,
             student,
             exams,
             payload
-        });
+        };
+            },
+            90
+        );
+        if (!cachedPayload) {
+            return NextResponse.json({ success: false, error: 'Student record not found.' }, { status: 404 });
+        }
+        return NextResponse.json(cachedPayload);
     }
     catch (error: any) {
         console.error('Error fetching admit cards:', error);

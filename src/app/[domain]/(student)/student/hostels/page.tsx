@@ -24,12 +24,13 @@ export default function StudentHostelsPage() {
   const [preferredHostelId, setPreferredHostelId] = useState('');
   const [reason, setReason] = useState('');
 
-  const fetchHostels = useCallback(async () => {
+  const fetchHostels = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch(getApiEndpoint('student/hostels'), { credentials: 'include' });
+      const res = await fetch(getApiEndpoint('student/hostels'), { credentials: 'include', ...(signal ? { signal } : {}) });
       const data = await res.json();
+      if (signal?.aborted) return;
       if (!res.ok || !data.success) {
         setError(data.error || 'Failed to load hostels information.');
         return;
@@ -40,15 +41,18 @@ export default function StudentHostelsPage() {
       setActiveAllocation(p.activeAllocation || null);
       setPendingAdmissionInvoice(p.pendingAdmissionInvoice || null);
       setStudentGender(p.studentGender || '');
-    } catch {
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       setError('A network error occurred while loading hostel details.');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getApiEndpoint]);
 
   useEffect(() => {
-    fetchHostels();
+    const controller = new AbortController();
+    fetchHostels(controller.signal);
+    return () => controller.abort();
   }, [fetchHostels]);
 
   const handleApplySubmit = async (e: React.FormEvent) => {

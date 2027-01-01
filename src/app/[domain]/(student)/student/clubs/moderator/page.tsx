@@ -19,27 +19,30 @@ export default function StudentClubModeratorPage() {
   const [modalOpen, setModalOpen] = useState<boolean>(false);
   const [saving, setSaving] = useState<boolean>(false);
 
-  const loadModeratorData = useCallback(async () => {
+  const loadModeratorData = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
-      const res = await fetch(getApiEndpoint('student/clubs/moderator'));
+      const res = await fetch(getApiEndpoint('student/clubs/moderator'), signal ? { signal } : undefined);
       const data = await res.json();
+      if (signal?.aborted) return;
       if (data.success) {
         const list = data.clubs || [];
         setClubs(list);
-        if (list.length > 0 && !selectedClubId) {
-          setSelectedClubId(String(list[0].id));
+        if (list.length > 0) {
+          setSelectedClubId((prev) => prev || String(list[0].id));
         }
       }
-    } catch (err) {
-      console.error('Error loading moderator clubs:', err);
+    } catch (err: any) {
+      if (err?.name !== 'AbortError') console.error('Error loading moderator clubs:', err);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
-  }, [getApiEndpoint, selectedClubId]);
+  }, [getApiEndpoint]);
 
   useEffect(() => {
-    loadModeratorData();
+    const controller = new AbortController();
+    loadModeratorData(controller.signal);
+    return () => controller.abort();
   }, [loadModeratorData]);
 
   const activeClub = clubs.find((c) => String(c.id) === String(selectedClubId)) || clubs[0] || null;

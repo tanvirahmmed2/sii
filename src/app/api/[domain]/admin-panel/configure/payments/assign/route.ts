@@ -1,13 +1,16 @@
 import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { verifyAdminPaymentAccess, FEE_PURPOSES } from 'src/lib/database/paymentGateways';
+import { listWebsiteFunds } from 'src/lib/database/funds';
+import { getWebsiteAcademicConfig } from 'src/lib/modules/academicConfig';
 export async function GET(request: any, context: any) {
     try {
         const auth = await verifyAdminPaymentAccess(request, context, null, 'view');
         if (auth.error) {
             return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
         }
-        const assignmentsRes = await queryDb(`
+        const [assignmentsRes, hostelsRes, deptsRes, classesRes, sessionsRes, semestersRes, sectionsRes, currenciesRes, fundsList, academicConfig] = await Promise.all([
+            queryDb(`
       SELECT pa.id, pa.website_id, pa.purpose, pa.hostel_id,
              pa.department_id, pa.class_id, pa.session_id, pa.semester_id, pa.section_id, pa.fund_id,
              pa.title, pa.description,
@@ -33,26 +36,41 @@ export async function GET(request: any, context: any) {
       LEFT JOIN website_payment_gateway_accounts ga ON ga.id = pa.gateway_account_id
       LEFT JOIN website_payment_gateway_accounts fga ON fga.id = pa.fallback_gateway_account_id
       WHERE pa.website_id = $1
-      ORDER BY pa.purpose ASC, pa.hostel_id ASC NULLS FIRST, pa.department_id ASC NULLS FIRST, pa.id ASC
-    `, [auth.website.id]);
-        const hostelsRes = await queryDb(`
+      ORDER BY pa.purpose ASC, pa.hostel_id ASC NULLS FIRST, pa.department_id ASC NULLS FIRST, pa.is_primary DESC, pa.priority ASC, pa.id ASC
+    `, [auth.website.id]),
+            queryDb(`
       SELECT id, name, code, gender AS type, CASE WHEN is_active THEN 'active' ELSE 'inactive' END AS status, capacity, monthly_fee
       FROM website_hostels
       WHERE website_id = $1
       ORDER BY name ASC
-    `, [auth.website.id]);
-        const currenciesRes = await queryDb(`
+    `, [auth.website.id]).catch(() => ({ rows: [] })),
+            queryDb(`SELECT id, name, code, short_name FROM website_departments WHERE website_id = $1 ORDER BY name ASC`, [auth.website.id]).catch(() => ({ rows: [] })),
+            queryDb(`SELECT id, name FROM website_classes WHERE website_id = $1 ORDER BY name ASC`, [auth.website.id]).catch(() => ({ rows: [] })),
+            queryDb(`SELECT id, name FROM website_sessions WHERE website_id = $1 ORDER BY id DESC`, [auth.website.id]).catch(() => ({ rows: [] })),
+            queryDb(`SELECT id, name FROM website_semesters WHERE website_id = $1 ORDER BY id DESC`, [auth.website.id]).catch(() => ({ rows: [] })),
+            queryDb(`SELECT id, name FROM website_sections WHERE website_id = $1 ORDER BY name ASC`, [auth.website.id]).catch(() => ({ rows: [] })),
+            queryDb(`
       SELECT id, code, name, symbol, is_base_currency, is_active
       FROM website_currencies
       WHERE website_id = $1 AND is_active = TRUE
       ORDER BY is_base_currency DESC, code ASC
-    `, [auth.website.id]);
+    `, [auth.website.id]),
+            listWebsiteFunds(auth.website.id, true).catch(() => []),
+            getWebsiteAcademicConfig(auth.website).catch(() => ({})),
+        ]);
         return NextResponse.json({
             success: true,
             website_currency: auth.website.currency || 'BDT',
             currencies: currenciesRes.rows,
             fee_purposes: FEE_PURPOSES,
             hostels: hostelsRes.rows,
+            departments: deptsRes.rows,
+            classes: classesRes.rows,
+            sessions: sessionsRes.rows,
+            semesters: semestersRes.rows,
+            sections: sectionsRes.rows,
+            funds: fundsList,
+            academic_config: academicConfig,
             assignments: assignmentsRes.rows
         });
     }
@@ -129,18 +147,62 @@ async function handleAssignRoute(request: any, context: any) {
         if (!gateway_account_id) {
             return NextResponse.json({ success: false, error: 'Primary gateway account selection is required.' }, { status: 400 });
         }
-        let hostelName = null;
-        let finalHostelId = null;
-        if (purpose === 'hostel_fees' && hostel_id) {
+        let hostelName: string | null = null;
+        let finalHostelId: number | null = null;
+        if (hostel_id && (purpose === 'hostel_fees' || purpose === 'all_fees')) {
             const hostelCheck = await queryDb(`
         SELECT id, name FROM website_hostels
         WHERE id = $1 AND website_id = $2
-      `, [hostel_id, auth.website.id]);
+      `, [Number(hostel_id), auth.website.id]);
             if (hostelCheck.rows.length === 0) {
                 return NextResponse.json({ success: false, error: 'Specified hostel was not found.' }, { status: 404 });
             }
-            finalHostelId = hostelCheck.rows[0].id;
+            finalHostelId = Number(hostelCheck.rows[0].id);
             hostelName = hostelCheck.rows[0].name;
+        }
+        const cleanDeptId = department_id ? Number(department_id) : null;
+        const cleanClassId = class_id ? Number(class_id) : null;
+        const cleanSessionId = session_id ? Number(session_id) : null;
+        const cleanSemesterId = semester_id ? Number(semester_id) : null;
+        const cleanSectionId = section_id ? Number(section_id) : null;
+        const cleanFundId = fund_id ? Number(fund_id) : null;
+        let deptName: string | null = null;
+        if (cleanDeptId) {
+            const dCheck = await queryDb(`SELECT id, name FROM website_departments WHERE id = $1 AND website_id = $2 LIMIT 1`, [cleanDeptId, auth.website.id]);
+            if (dCheck.rows.length === 0) {
+                return NextResponse.json({ success: false, error: 'Specified department was not found.' }, { status: 404 });
+            }
+            deptName = dCheck.rows[0].name;
+        }
+        if (cleanClassId) {
+            const cCheck = await queryDb(`SELECT id FROM website_classes WHERE id = $1 AND website_id = $2 LIMIT 1`, [cleanClassId, auth.website.id]);
+            if (cCheck.rows.length === 0) {
+                return NextResponse.json({ success: false, error: 'Specified class was not found.' }, { status: 404 });
+            }
+        }
+        if (cleanSessionId) {
+            const sCheck = await queryDb(`SELECT id FROM website_sessions WHERE id = $1 AND website_id = $2 LIMIT 1`, [cleanSessionId, auth.website.id]);
+            if (sCheck.rows.length === 0) {
+                return NextResponse.json({ success: false, error: 'Specified session was not found.' }, { status: 404 });
+            }
+        }
+        if (cleanSemesterId) {
+            const smCheck = await queryDb(`SELECT id FROM website_semesters WHERE id = $1 AND website_id = $2 LIMIT 1`, [cleanSemesterId, auth.website.id]);
+            if (smCheck.rows.length === 0) {
+                return NextResponse.json({ success: false, error: 'Specified semester was not found.' }, { status: 404 });
+            }
+        }
+        if (cleanSectionId) {
+            const scCheck = await queryDb(`SELECT id FROM website_sections WHERE id = $1 AND website_id = $2 LIMIT 1`, [cleanSectionId, auth.website.id]);
+            if (scCheck.rows.length === 0) {
+                return NextResponse.json({ success: false, error: 'Specified section was not found.' }, { status: 404 });
+            }
+        }
+        if (cleanFundId) {
+            const fCheck = await queryDb(`SELECT id FROM website_funds WHERE id = $1 AND website_id = $2 LIMIT 1`, [cleanFundId, auth.website.id]);
+            if (fCheck.rows.length === 0) {
+                return NextResponse.json({ success: false, error: 'Specified fund was not found.' }, { status: 404 });
+            }
         }
         const accCheck = await queryDb(`
       SELECT a.id, a.account_name, a.gateway_code, a.environment, a.currency, a.is_active,
@@ -154,12 +216,12 @@ async function handleAssignRoute(request: any, context: any) {
         }
         const primaryAcc = accCheck.rows[0];
         const websiteCurrency = String(auth.website.currency || 'BDT').toUpperCase().trim();
-        const accCurrency = String(primaryAcc.currency || 'BDT').toUpperCase().trim();
         const supportedCurrencies = Array.isArray(primaryAcc.supported_currencies) ? primaryAcc.supported_currencies : ['BDT'];
         const purposeMeta = FEE_PURPOSES.find((p: any) => p.code === purpose);
         let defaultTitle = purposeMeta ? purposeMeta.label : purpose;
-        if (hostelName) {
-            defaultTitle = `${defaultTitle} (${hostelName})`;
+        const scopeLabelParts = [hostelName, deptName].filter(Boolean);
+        if (scopeLabelParts.length > 0) {
+            defaultTitle = `${defaultTitle} (${scopeLabelParts.join(' · ')})`;
         }
         const finalTitle = title ? title.trim() : defaultTitle;
         if (!supportedCurrencies.includes(websiteCurrency)) {
@@ -190,12 +252,6 @@ async function handleAssignRoute(request: any, context: any) {
         const adminId = auth.role === 'admin'
             ? (auth.adminSession?.admin_id || auth.adminSession?.id || auth.user?.id || null)
             : null;
-        const cleanDeptId = department_id ? Number(department_id) : null;
-        const cleanClassId = class_id ? Number(class_id) : null;
-        const cleanSessionId = session_id ? Number(session_id) : null;
-        const cleanSemesterId = semester_id ? Number(semester_id) : null;
-        const cleanSectionId = section_id ? Number(section_id) : null;
-        const cleanFundId = fund_id ? Number(fund_id) : null;
 
         if (Boolean(is_primary)) {
             await queryDb(`UPDATE website_payment_purpose_assignments

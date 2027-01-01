@@ -13,22 +13,24 @@ const AttendancePage = () => {
     const [searchTerm, setSearchTerm] = useState<any>('');
     const [activeTab, setActiveTab] = useState<any>('logs');
     useEffect(() => {
+        const controller = new AbortController();
         const fetchAttendance = async () => {
             try {
-                const res = await studentFetch(getApiEndpoint, 'student/attendance');
-                if (res.ok) {
+                const res = await studentFetch(getApiEndpoint, 'student/attendance', { signal: controller.signal });
+                if (res.ok && !controller.signal.aborted) {
                     const resData = await res.json();
                     setData(resData.payload || resData.paylod || { history: [], summary: null });
                 }
             }
             catch (error: any) {
-                console.error('Error fetching attendance:', error);
+                if (error?.name !== 'AbortError') console.error('Error fetching attendance:', error);
             }
             finally {
-                setLoading(false);
+                if (!controller.signal.aborted) setLoading(false);
             }
         };
         fetchAttendance();
+        return () => controller.abort();
     }, [getApiEndpoint]);
     const { history = [], summary = null } = data;
     const total = parseInt(summary?.total || history.length || 0, 10);

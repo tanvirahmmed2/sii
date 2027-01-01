@@ -49,11 +49,12 @@ const StudentProfilePage = () => {
         new_password: '',
         confirm_password: '',
     });
-    const fetchProfile = async () => {
+    const fetchProfile = async (signal?: AbortSignal) => {
         setLoading(true);
         try {
-            const res = await fetch(getApiEndpoint('student/profile'));
+            const res = await fetch(getApiEndpoint('student/profile'), signal ? { signal } : undefined);
             const data = await res.json();
+            if (signal?.aborted) return;
             if (res.ok && data.success) {
                 const payload = data.payload || data.paylod || data;
                 const s = payload.student || {};
@@ -104,15 +105,18 @@ const StudentProfilePage = () => {
                 toast.error('Failed to load student profile.');
             }
         }
-        catch {
+        catch (err: any) {
+            if (err?.name === 'AbortError') return;
             toast.error('Network error loading profile.');
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
     useEffect(() => {
-        fetchProfile();
+        const controller = new AbortController();
+        fetchProfile(controller.signal);
+        return () => controller.abort();
     }, [getApiEndpoint]);
     const handleImageChange = (e: any) => {
         const file = e.target.files?.[0];

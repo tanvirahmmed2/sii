@@ -14,26 +14,28 @@ const StudentMaterialsPageContent = () => {
     const [materials, setMaterials] = useState<any>([]);
     const [loading, setLoading] = useState<any>(true);
     useEffect(() => {
+        const controller = new AbortController();
         const fetchMaterials = async () => {
             try {
                 const url = classSubjectId
                     ? `${getApiEndpoint('student/materials')}?class_subject_id=${classSubjectId}`
                     : getApiEndpoint('student/materials');
-                const res = await fetch(url);
-                if (res.ok) {
+                const res = await fetch(url, { signal: controller.signal });
+                if (res.ok && !controller.signal.aborted) {
                     const data = await res.json();
                     const list = data.payload?.materials || data.payload?.study_materials || data.materials || data.study_materials || [];
                     setMaterials(list);
                 }
             }
             catch (error: any) {
-                console.error('Error fetching study materials:', error);
+                if (error?.name !== 'AbortError') console.error('Error fetching study materials:', error);
             }
             finally {
-                setLoading(false);
+                if (!controller.signal.aborted) setLoading(false);
             }
         };
         fetchMaterials();
+        return () => controller.abort();
     }, [classSubjectId, getApiEndpoint]);
     if (loading) {
         return <TenantLoader fullScreen={false}/>;
@@ -80,7 +82,7 @@ const StudentMaterialsPageContent = () => {
                 </div>
 
                 <p className="font-semibold text-fg text-xs sm:text-sm truncate">{mat.title}</p>
-                {mat.description && (<p className="text-fg-muted text-xs truncate" dangerouslySetInnerHTML={{ __html: mat.description.replace(/<[^>]+>/g, ' ').trim() }}/>)}
+                {mat.description && (<p className="text-fg-muted text-xs truncate">{String(mat.description).replace(/<[^>]+>/g, ' ').trim()}</p>)}
               </div>
 
               {mat.file_url && (<div className="shrink-0 self-start sm:self-auto">

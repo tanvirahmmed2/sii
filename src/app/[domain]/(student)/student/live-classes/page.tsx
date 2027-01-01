@@ -22,22 +22,26 @@ export default function StudentLiveClassesPage() {
   const [liveClasses, setLiveClasses] = useState<any[]>([]);
   const [errorMsg, setErrorMsg] = useState('');
 
-  const loadLiveClasses = useCallback(async () => {
+  const loadLiveClasses = useCallback(async (signal?: AbortSignal) => {
     try {
       setLoading(true);
-      const res = await fetch(getApiEndpoint('student/live-classes'));
+      const res = await fetch(getApiEndpoint('student/live-classes'), signal ? { signal } : undefined);
       const data = await res.json();
+      if (signal?.aborted) return;
       if (!res.ok) throw new Error(data.error || 'Failed to load live sessions');
       setLiveClasses(data.live_classes || []);
     } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       setErrorMsg(err.message);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getApiEndpoint]);
 
   useEffect(() => {
-    loadLiveClasses();
+    const controller = new AbortController();
+    loadLiveClasses(controller.signal);
+    return () => controller.abort();
   }, [loadLiveClasses]);
 
   return (

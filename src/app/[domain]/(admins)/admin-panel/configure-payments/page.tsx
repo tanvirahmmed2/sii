@@ -16,6 +16,7 @@ import {
   FiActivity,
 } from 'react-icons/fi';
 import useTranslation from 'next-translate/useTranslation';
+import ScopedGatewayAllocationPanels from '@/component/payments/ScopedGatewayAllocationPanels';
 
 const GATEWAY_NAMES: Record<string, string> = {
   cash_counter: 'Institutional Cash Counter / Fund',
@@ -439,7 +440,16 @@ export default function ConfigurePaymentsPage() {
     }
     setSavingRoute(purposeCode);
     try {
-      const existingForPurpose = assignments.filter((a: any) => a.purpose === purposeCode && !a.hostel_id);
+      const existingForPurpose = assignments.filter(
+        (a: any) =>
+          a.purpose === purposeCode &&
+          !a.hostel_id &&
+          !a.department_id &&
+          !a.class_id &&
+          !a.session_id &&
+          !a.semester_id &&
+          !a.section_id
+      );
       const res = await fetch(`/api/${domain}/admin-panel/configure/payments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1458,6 +1468,21 @@ export default function ConfigurePaymentsPage() {
               })}
           </div>
 
+          {/* Dedicated Per-Hostel & Per-Department Gateway Allocation */}
+          <ScopedGatewayAllocationPanels
+            domain={domain}
+            apiBasePath="admin-panel"
+            accounts={accounts}
+            assignments={assignments}
+            hostels={scopeOptions.hostels || []}
+            departments={scopeOptions.departments || []}
+            funds={scopeOptions.funds || []}
+            websiteCurrency={websiteCurrency}
+            onChanged={loadData}
+            onToast={setToast}
+            t={__t}
+          />
+
           {/* Granular Scope Overrides (Hostel / Department / Academic Config / Fund) */}
           <div className="bg-surface rounded-xl border border-border p-5 space-y-4">
             <div>
@@ -1523,7 +1548,7 @@ export default function ConfigurePaymentsPage() {
                 </select>
               )}
 
-              {scopeOptions.academic_config?.use_department && (
+              {(scopeOptions.departments || []).length > 0 && (
                 <select
                   value={scopedRouteForm.departmentId}
                   onChange={(e) => setScopedRouteForm({ ...scopedRouteForm, departmentId: e.target.value })}

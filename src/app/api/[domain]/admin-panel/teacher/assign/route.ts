@@ -8,6 +8,7 @@ import {
     invalidateTeacherAssignCache,
     invalidateTeachersCache,
 } from 'src/lib/redis/redisClient';
+import { invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 
 const ASSIGN_MODULES = ['teacher-assign', 'academic-subject'];
 
@@ -333,6 +334,9 @@ export async function POST(request: any, context: any) {
             invalidateTeacherAssignCache(website.id),
             invalidateAcademicSubjectCache(website.id),
             invalidateTeachersCache(website.id),
+            invalidateApiRedisNamespace('teacher_subjects', website.id),
+            invalidateApiRedisNamespace('student_subjects', website.id),
+            invalidateApiRedisNamespace('actor_teacher', website.id),
         ]);
 
         return NextResponse.json({
@@ -451,6 +455,9 @@ export async function PUT(request: any, context: any) {
             invalidateTeacherAssignCache(website.id),
             invalidateAcademicSubjectCache(website.id),
             invalidateTeachersCache(website.id),
+            invalidateApiRedisNamespace('teacher_subjects', website.id),
+            invalidateApiRedisNamespace('student_subjects', website.id),
+            invalidateApiRedisNamespace('actor_teacher', website.id),
         ]);
 
         return NextResponse.json({
@@ -492,6 +499,9 @@ export async function DELETE(request: any, context: any) {
             invalidateTeacherAssignCache(website.id),
             invalidateAcademicSubjectCache(website.id),
             invalidateTeachersCache(website.id),
+            invalidateApiRedisNamespace('teacher_subjects', website.id),
+            invalidateApiRedisNamespace('student_subjects', website.id),
+            invalidateApiRedisNamespace('actor_teacher', website.id),
         ]);
         return NextResponse.json({ success: true, message: 'Teacher assignment removed successfully.' });
     } catch (error: any) {

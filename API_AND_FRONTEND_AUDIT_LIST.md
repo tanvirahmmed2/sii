@@ -1,0 +1,1248 @@
+# Cricen Ltd — Full API & Frontend Audit Checklist
+
+> **Generated:** 2027-01-01 · **Scope:** All `src/app/api/[domain]/**` routes (415), all `src/app/[domain]/**` pages & layouts (645), shared contexts, and panel navigation bars.
+
+---
+
+## 1. Root Causes Fixed in This Performance Pass
+
+| Issue | Root Cause | Fix Applied | Impact |
+| --- | --- | --- | --- |
+| **6 Extra API Calls on Every Tenant Page** | [WebsiteContext.tsx](file:///d:/im/sii/src/component/helper/WebsiteContext.tsx) unconditionally fired `home/website-settings`, `home/designations`, `home/departments`, `home/classes`, `home/clubs`, and `home/academic-config` on every mount (even though **0** components read `departments`, `classes`, `sessions`, `sections`, `clubs`, `designations`, or `academicConfig` from context) | Removed unconditional mount `useEffect`; hydrated `websiteSettings` & `academicConfig` from SSR `initialWebsite`; added per-resource in-flight deduplication (`runDeduped`) | **-6 API calls** on every single refresh across all 376 `[domain]` pages |
+| **Marketing Currencies Call Inside Tenant Portals** | [Context.tsx](file:///d:/im/sii/src/component/helper/Context.tsx) fetched `/api/home/currencies` even on tenant `[domain]` pages | Guarded with `if (isTenantScope(pathnameRef.current)) return;` + `AbortController` | **-1 API call** on every tenant page refresh |
+| **Wasted Student Clubs Call in Sidebar** | [student/Sidebar.tsx](file:///d:/im/sii/src/component/website/bars/student/Sidebar.tsx) fetched `student/clubs` on every student page into an unused `isClubMember` state | Removed dead state & fetch completely | **-1 API call** on every student page load |
+| **Duplicate Notifications Call** | [usePanelNotifications.ts](file:///d:/im/sii/src/lib/notifications/usePanelNotifications.ts) had no in-flight dedupe (StrictMode / re-render fired `?limit=60` twice) | Added module-level `sharedNotifInFlight` promise deduplication | **2 → 1** notification fetch on mount |
+| **Duplicate Admissions / Applicants Fetches** | [admission-applicants/page.tsx](file:///d:/im/sii/src/app/[domain]/(admins)/admin-panel/admission-applicants/page.tsx) lacked `AbortController` cleanup | Added `AbortController` cleanup to both `admissions` and `applicants` effects | Cancels stale duplicate requests immediately |
+| **DB Query on Every Applicants GET** | [resultPublishHelper.ts](file:///d:/im/sii/src/lib/admissions/resultPublishHelper.ts) ran `autoPublishDueResults` against PostgreSQL before Redis cache check on every `GET` | Throttled via Aiven Redis 60s cooldown (`website:{id}:adm:auto_publish_check`) | Eliminates unnecessary DB write/check load on every refresh |
+| **Repeated Role/Profile Fetches in Sidebars** | [teacher/Sidebar.tsx](file:///d:/im/sii/src/component/website/bars/teacher/Sidebar.tsx) & [officer/Sidebar.tsx](file:///d:/im/sii/src/component/website/bars/officer/Sidebar.tsx) re-fetched role checks on every navigation | Added module-level in-flight deduplication (plus 60s role flag cache for teacher sidebar) | Eliminates redundant sidebar API bursts |
+| **Library / Exam Shotgun Mount Fetches** | [library-books/page.tsx](file:///d:/im/sii/src/app/[domain]/(admins)/admin-panel/library-books/page.tsx), [exam-admit-cards/page.tsx](file:///d:/im/sii/src/app/[domain]/(admins)/admin-panel/exam-admit-cards/page.tsx), [exam-list/page.tsx](file:///d:/im/sii/src/app/[domain]/(admins)/admin-panel/exam-list/page.tsx) | Lazy-loaded modal lookups (`writers`, `publishers`, `students?limit=200`) + added `AbortController` cleanup | Drops mount requests & eliminates race conditions |
+
+---
+
+## 2. Refresh Call Count Before vs After (`/admin-panel/admission-applicants`)
+
+| Endpoint | Before | After |
+| --- | :---: | :---: |
+| `GET /api/home/currencies` | 1 (3.5s) | **0** (skipped on tenant scope) |
+| `GET /api/abc/home/departments` | 1 (8.6s) | **0** (removed eager context fetch) |
+| `GET /api/abc/home/website-settings` | 1 (11.5s) | **0** (hydrated from SSR `initialWebsite`) |
+| `GET /api/abc/home/designations` | 1 (11.5s) | **0** (removed eager context fetch) |
+| `GET /api/abc/home/clubs` | 1 (10.4s) | **0** (removed eager context fetch) |
+| `GET /api/abc/home/academic-config` | 1 (7.0s) | **0** (hydrated from SSR `initialWebsite`) |
+| `GET /api/abc/home/classes` | 1 (15.6s) | **0** (removed eager context fetch) |
+| `GET /api/abc/admin-panel/notifications?limit=60` | 2 (7.1s + 4.0s) | **1** (in-flight deduped) |
+| `GET /api/abc/admin-panel/admissions` | 2 (8.1s + 5.5s) | **1** (`AbortController` guarded) |
+| `GET /api/abc/admin-panel/admissions/applicants` | 2 (7.6s + 5.7s) | **1** (`AbortController` + Redis-throttled auto-publish) |
+| **Total API Calls per Refresh** | **13 API calls** | **3 API calls (-77%)** |
+
+---
+
+## 3. Shared Contexts, Helpers & Panel Bars Audited
+
+### Helper Contexts
+- [x] `src/component/helper/Context.tsx`
+- [x] `src/component/helper/RichTextDisplay.tsx`
+- [x] `src/component/helper/TiptapEditor.tsx`
+- [x] `src/component/helper/ToastProvider.tsx`
+- [x] `src/component/helper/WebsiteContext.tsx`
+- [x] `src/component/helper/WebsiteMetrics.ts`
+
+### Panel Navigation Bars & Sidebars
+- [x] `src/component/website/bars/Footer.tsx`
+- [x] `src/component/website/bars/Navbar.tsx`
+- [x] `src/component/website/bars/Sidebar.tsx`
+- [x] `src/component/website/bars/admin/Navbar.tsx`
+- [x] `src/component/website/bars/admin/Sidebar.tsx`
+- [x] `src/component/website/bars/learner/LearnerShell.tsx`
+- [x] `src/component/website/bars/officer/Navbar.tsx`
+- [x] `src/component/website/bars/officer/OfficerShell.tsx`
+- [x] `src/component/website/bars/officer/Sidebar.tsx`
+- [x] `src/component/website/bars/student/Navbar.tsx`
+- [x] `src/component/website/bars/student/Sidebar.tsx`
+- [x] `src/component/website/bars/teacher/Navbar.tsx`
+- [x] `src/component/website/bars/teacher/Sidebar.tsx`
+
+### Shared Realtime / Admissions Helpers
+- [x] `src/lib/notifications/usePanelNotifications.ts`
+- [x] `src/lib/admissions/resultPublishHelper.ts`
+- [x] `src/lib/redis/apiCache.ts`
+- [x] `src/lib/database/paymentGateways.ts`
+- [x] `src/lib/tenant-gateways/dispatcher.ts`
+- [x] `src/lib/database/studentExitsService.ts`
+
+---
+
+## 3B. Student Panel Deep Audit, Security, Redis & Speed Pass (42 APIs · 28 UI Pages)
+
+> **Verified against live PostgreSQL schema (`live_schema.json`):** `badTables: []`, `aliasColIssues: []`, `uiWithoutAbort: []`, zero cross-panel API calls, zero `console.log`s.
+
+### Critical Security & Logic Bugs Fixed
+| File | Issue Found | Fix Applied |
+| --- | --- | --- |
+| [student/assignments/route.ts](file:///d:/im/sii/src/app/api/[domain]/student/assignments/route.ts) | `GET` lacked academic scope filtering; earlier patch referenced nonexistent `a.section_id` on `website_classroom_assignments`; `POST` lacked assignment class-scope check | Verified live schema (no `section_id` on `website_classroom_assignments`), joined `website_classrooms cr` for optional `cr.section_id` scoping on both `GET` & `POST`, cached `GET` (`90s`), invalidated on `POST` |
+| [student/fees/route.ts](file:///d:/im/sii/src/app/api/[domain]/student/fees/route.ts) | `syncAutoEducationFees` & `generateHostelRecurringBills` ran **before** authentication check on every `GET` (unauthenticated DB load) + missing cross-tenant guard | Moved auth + `session.website_id` check first; throttled background fee syncs via Aiven Redis (`website:{id}:fees:auto_sync`, `120s` TTL); fee rows remain **100% live** |
+| [student/exams/attempt/route.ts](file:///d:/im/sii/src/app/api/[domain]/student/exams/attempt/route.ts) | Missing cross-tenant check on `GET`/`POST` and missing student academic-scope check on `POST` | Added `session.website_id` check on `GET`/`POST`, academic scope verification on `POST`, and `student_exams`/`student_results` cache invalidation on submit |
+| [student/clubs/moderator/route.ts](file:///d:/im/sii/src/app/api/[domain]/student/clubs/moderator/route.ts) | N+1 query loop fetching club news & notices per club | Batched into 2 parallel `ANY($1::bigint[])` queries + invalidated `student_clubs` namespace on mutations |
+| [student/clubs/page.tsx](file:///d:/im/sii/src/app/[domain]/(student)/student/clubs/page.tsx) & [moderator/page.tsx](file:///d:/im/sii/src/app/[domain]/(student)/student/clubs/moderator/page.tsx) | `selectedChatClubId` / `selectedClubId` in `useCallback` deps triggered **duplicate mount API calls** (and loaded club chat even when not on chat tab) | Decoupled initial list fetch from selected ID; lazy-loaded `chat_club_id` only when `activeTab === 'chat'` |
+| [student/materials/page.tsx](file:///d:/im/sii/src/app/[domain]/(student)/student/materials/page.tsx) | Used `dangerouslySetInnerHTML` with regex tag stripping on `mat.description` | Replaced with safe plain-text rendering |
+| [student/page.tsx](file:///d:/im/sii/src/app/[domain]/(student)/student/page.tsx) | Duplicate `useTenantWebsite()` call | Consolidated destructure + added `AbortController` |
+| Cross-Tenant Guards Added | Missing `session.website_id !== website.id` check | Added to `routine`, `results`, `subjects`, `exams`, `exams/apply`, `exams/attempt`, `receipts`, `materials`, `fees`, `fees/pay`, `pay/create`, `profile` (`GET`/`PUT`), `me` (`GET`/`PUT`), `testimonial` (`POST`) |
+| Profile Cache Invalidation | `profile` & `me` `PUT` did not invalidate ID card / cards / dashboard / profile caches | Added parallel invalidation of `actor_student`, `student_profile`, `student_dashboard`, and `invalidateDocumentsCache(website.id)` |
+
+### Aiven Redis Coverage (`api/[domain]/student/**` — 29 Redis-backed · 11 sensitive uncached · 2 delegate/enrollment-gated)
+- **Cached Read Routes (shared or per-student, short TTLs):** `admit-cards` (`90s`), `assignments` (`90s`), `attendance` (`90s`), `cards` (`60s`), `certificates` (`60s`), `classrooms` & `classrooms/[id]` (helper), `clubs` non-chat listing (`60s`), `dashboard` non-financial data (`60s`, unpaid fee counts stay **live**), `events` (`60s`), `exams` (`60s`), `fees` sync throttle (`120s`, invoices stay **live**), `hostels` public listing (`120s`, allocation/invoice stay **live**), `id-card` (`60s`), `library` (`30s`), `live-classes` (`45s`), `materials` scope-shared (`120s`), `me` (`180s`), `notices` (helper), `profile` (`120s`), `receipts` template only (`300s`, receipts stay **live**), `results` (`180s`), `routine` scope-shared (`300s`), `subjects` (cached), `tc` (`60s`), `testimonial` (`60s`).
+- **Strictly Uncached (Sensitive):** `login`, `logout`, `recovery`, `resend-2fa`, `verify-2fa`, `setup`, `setup/send-code`, `setup/verify-code`, `fees/pay`, `pay/create`, `courses/chat`, club chat messages inside `clubs`, payment receipt rows inside `receipts`, unpaid fee counts inside `dashboard`.
+
+### Student UI `AbortController` Coverage (**23 / 23** active pages)
+- Added `AbortController` cleanup & `AbortError` handling to all **23** data-fetching pages: `page.tsx`, `assignments`, `attendance`, `cards`, `certificates`, `classrooms`, `clubs`, `clubs/moderator`, `courses`, `events`, `exams`, `fees` (also decoupled `searchParams` effect), `hostels`, `id-card`, `live-classes`, `materials`, `profile`, `receipts`, `results`, `routine`, `subjects`, `tc`, `testimonial`. (Remaining 5 pages — `course-chat`, `course-payments`, `courses/[id]`, `library`, `notices` — are thin wrappers delegating to shared components.)
+
+---
+
+## 4. Complete API Route Inventory (`src/app/api/[domain]/**` — 415 routes)
+
+> Legend: `Redis: Yes` = uses Aiven Redis caching/invalidation · `No-Cache (Sensitive)` = payment/auth/OTP/chat/download/ledger excluded by design · `No` = read/utility route without direct Redis call.
+
+### `api/[domain]/admin-panel/` (170 routes · 98 Redis-wired)
+
+| Checked | Route | Methods | Redis |
+| :---: | --- | :---: | :---: |
+| [x] | `admin-panel/about/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/academic-config/route.ts` | `GET,POST` | Yes |
+| [x] | `admin-panel/academic-expenses/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/academic-progression/route.ts` | `GET,POST,DELETE` | Yes |
+| [x] | `admin-panel/academic-subject/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/admins/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/admissions/applicants/export/route.ts` | `GET` | No |
+| [x] | `admin-panel/admissions/applicants/route.ts` | `GET,PUT,DELETE` | Yes |
+| [x] | `admin-panel/admissions/enrollment/route.ts` | `GET,POST` | Yes |
+| [x] | `admin-panel/admissions/exam-marks/process/route.ts` | `POST` | Yes |
+| [x] | `admin-panel/admissions/exam-marks/route.ts` | `GET,POST` | Yes |
+| [x] | `admin-panel/admissions/fees/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/admissions/pay/route.ts` | `POST` | Yes |
+| [x] | `admin-panel/admissions/results/publish/route.ts` | `GET,POST` | Yes |
+| [x] | `admin-panel/admissions/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/alumni/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/announcements/route.ts` | `GET,POST,PUT,PATCH,DELETE` | Yes |
+| [x] | `admin-panel/awards/images/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/awards/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/board-members/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/campus-data/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/cbt-exams/route.ts` | `GET,POST,PUT,DELETE` | No |
+| [x] | `admin-panel/certificates/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/class-information/route.ts` | `GET,POST,PUT,DELETE` | No |
+| [x] | `admin-panel/class-teacher/route.ts` | `GET,POST,PUT,DELETE` | No |
+| [x] | `admin-panel/classes/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/classrooms/meta/route.ts` | `GET` | No |
+| [x] | `admin-panel/classrooms/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/club-member-ids/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/clubs/category/route.ts` | `GET,POST,PUT,DELETE` | No |
+| [x] | `admin-panel/clubs/chat/route.ts` | `GET,POST` | Yes |
+| [x] | `admin-panel/clubs/members/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/clubs/moderator/route.ts` | `GET,POST` | No |
+| [x] | `admin-panel/clubs/news/route.ts` | `GET,POST,PUT,DELETE` | No |
+| [x] | `admin-panel/clubs/notices/route.ts` | `GET,POST,PUT,DELETE` | No |
+| [x] | `admin-panel/clubs/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/communication-themes/route.ts` | `GET,PUT` | Yes |
+| [x] | `admin-panel/configure/meta/route.ts` | `GET,POST,PUT,DELETE` | No |
+| [x] | `admin-panel/configure/payments/assign/route.ts` | `GET,POST,PUT,DELETE` | No-Cache (Sensitive) |
+| [x] | `admin-panel/configure/payments/currencies/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/configure/payments/route.ts` | `GET,POST` | Yes |
+| [x] | `admin-panel/configure/payments/test/route.ts` | `POST` | No-Cache (Sensitive) |
+| [x] | `admin-panel/contacts/reply/route.ts` | `GET,POST` | No |
+| [x] | `admin-panel/contacts/route.ts` | `GET,POST,PATCH,DELETE` | No |
+| [x] | `admin-panel/courses/extensions/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/courses/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/dashboard/route.ts` | `GET` | No |
+| [x] | `admin-panel/days/route.ts` | `GET,POST,PUT,DELETE` | No |
+| [x] | `admin-panel/department-information/route.ts` | `GET,POST,PUT,DELETE` | No |
+| [x] | `admin-panel/departments/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/dept-heads/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/educational-expenses/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/events/applicants/route.ts` | `GET,PUT,DELETE` | Yes |
+| [x] | `admin-panel/events/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/exams/candidates/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/exams/fees/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/exams/grades/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/exams/marks/route.ts` | `GET,POST` | Yes |
+| [x] | `admin-panel/exams/meta/route.ts` | `GET` | No |
+| [x] | `admin-panel/exams/payments/route.ts` | `GET,POST,PUT,DELETE` | No-Cache (Sensitive) |
+| [x] | `admin-panel/exams/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/exams/routines/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/exams/subjects/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/facilities/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/fee-accounting/route.ts` | `GET,POST,DELETE` | No |
+| [x] | `admin-panel/fees/checkout/route.ts` | `GET,POST` | No-Cache (Sensitive) |
+| [x] | `admin-panel/fees/education/make-due/route.ts` | `GET,POST` | No |
+| [x] | `admin-panel/fees/education/meta/route.ts` | `GET` | No |
+| [x] | `admin-panel/fees/education/payments/route.ts` | `GET,POST,PATCH,DELETE` | No-Cache (Sensitive) |
+| [x] | `admin-panel/fees/education/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/fees/others/route.ts` | `GET,POST,PUT,DELETE` | No |
+| [x] | `admin-panel/finance/counter/route.ts` | `GET,POST` | Yes |
+| [x] | `admin-panel/finance/funds/route.ts` | `GET,POST,PUT,DELETE` | No |
+| [x] | `admin-panel/finance/withdraws/route.ts` | `GET,POST,PUT` | No-Cache (Sensitive) |
+| [x] | `admin-panel/graduated-students/route.ts` | `GET,POST,PUT,DELETE` | No |
+| [x] | `admin-panel/histories/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/hostels/allocations/route.ts` | `GET,POST,PUT` | Yes |
+| [x] | `admin-panel/hostels/applications/route.ts` | `GET,PUT` | Yes |
+| [x] | `admin-panel/hostels/fees/route.ts` | `GET,POST,DELETE` | Yes |
+| [x] | `admin-panel/hostels/reports/route.ts` | `GET` | No |
+| [x] | `admin-panel/hostels/rooms/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/hostels/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/hostels/seats/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/infrastructure/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/institution-board/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/institution-head/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/inventory/expenses/route.ts` | `GET,POST,PUT,DELETE` | No |
+| [x] | `admin-panel/inventory/route.ts` | `GET,POST,PUT,DELETE` | No |
+| [x] | `admin-panel/inventory/suppliers/route.ts` | `GET,POST,PUT,DELETE` | No |
+| [x] | `admin-panel/learner-cards/route.ts` | `GET,POST,PATCH,DELETE` | Yes |
+| [x] | `admin-panel/library/books/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/library/categories/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/library/publishers/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/library/search-targets/route.ts` | `GET` | No |
+| [x] | `admin-panel/library/shelves/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/library/stats/route.ts` | `GET` | No |
+| [x] | `admin-panel/library/student-circulation/route.ts` | `GET,POST,DELETE` | Yes |
+| [x] | `admin-panel/library/teacher-circulation/route.ts` | `GET,POST,DELETE` | Yes |
+| [x] | `admin-panel/library/writers/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/lms-courses/route.ts` | `GET,POST,DELETE` | Yes |
+| [x] | `admin-panel/login/route.ts` | `POST` | No-Cache (Sensitive) |
+| [x] | `admin-panel/logout/route.ts` | `POST` | No-Cache (Sensitive) |
+| [x] | `admin-panel/mail-balance/route.ts` | `GET` | No |
+| [x] | `admin-panel/me/route.ts` | `GET,PUT` | Yes |
+| [x] | `admin-panel/messages/route.ts` | `GET,POST,PUT,DELETE` | No-Cache (Sensitive) |
+| [x] | `admin-panel/milestones/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/missions/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/modules/control/route.ts` | `GET,PATCH` | No |
+| [x] | `admin-panel/modules/route.ts` | `GET,PATCH` | No |
+| [x] | `admin-panel/news/images/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/news/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/notices/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/notifications/route.ts` | `GET,POST,DELETE` | No |
+| [x] | `admin-panel/officer-ids/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/officer-payrolls/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/officer-salaries/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/officer-salary-payments/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/officers/resend-invite/route.ts` | `POST` | No |
+| [x] | `admin-panel/officers/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/page-builder/route.ts` | `GET,POST,DELETE` | Yes |
+| [x] | `admin-panel/parent-transport-inventory/route.ts` | `GET,POST,DELETE` | No |
+| [x] | `admin-panel/pay/check/route.ts` | `GET,POST` | No-Cache (Sensitive) |
+| [x] | `admin-panel/pay/create/route.ts` | `POST` | No-Cache (Sensitive) |
+| [x] | `admin-panel/pay/verify/route.ts` | `GET,POST` | No-Cache (Sensitive) |
+| [x] | `admin-panel/periods/route.ts` | `GET,POST,PUT,DELETE` | No |
+| [x] | `admin-panel/recovery/route.ts` | `POST,PUT` | No-Cache (Sensitive) |
+| [x] | `admin-panel/resend-2fa/route.ts` | `POST` | No |
+| [x] | `admin-panel/routines/route.ts` | `GET,POST,PUT,DELETE` | No |
+| [x] | `admin-panel/sections/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/security-audit/route.ts` | `GET,POST,DELETE` | No |
+| [x] | `admin-panel/semesters/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/sessions/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/settings/route.ts` | `GET,PUT` | Yes |
+| [x] | `admin-panel/sms-balance/route.ts` | `GET,POST` | No |
+| [x] | `admin-panel/student-dropouts/route.ts` | `GET,POST,PUT,DELETE` | No |
+| [x] | `admin-panel/student-exits/route.ts` | `GET,POST,PUT,DELETE` | No |
+| [x] | `admin-panel/student-ids/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/student-rusticated/route.ts` | `GET,POST,PUT,DELETE` | No |
+| [x] | `admin-panel/student-transferred/route.ts` | `GET,POST,PUT,DELETE` | No |
+| [x] | `admin-panel/students/attendance/route.ts` | `GET,POST` | No |
+| [x] | `admin-panel/students/bulk/route.ts` | `POST` | Yes |
+| [x] | `admin-panel/students/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/students/template/route.ts` | `GET` | No |
+| [x] | `admin-panel/students/verify/route.ts` | `GET,PUT` | Yes |
+| [x] | `admin-panel/subjects/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/system/route.ts` | `GET,PUT` | Yes |
+| [x] | `admin-panel/tc/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/teacher-ids/route.ts` | `GET,POST,PUT,DELETE` | No |
+| [x] | `admin-panel/teacher-payrolls/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/teacher-salaries/route.ts` | `GET,POST,PUT,DELETE` | No |
+| [x] | `admin-panel/teacher-salary-payments/route.ts` | `GET,POST,PUT,DELETE` | No-Cache (Sensitive) |
+| [x] | `admin-panel/teacher/assign/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/teacher/attendance/route.ts` | `GET,POST,PUT` | No |
+| [x] | `admin-panel/teacher/designations/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/teacher/qualifications/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/teacher/resend-verification/route.ts` | `POST` | No |
+| [x] | `admin-panel/teacher/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/teacher/settings/route.ts` | `GET,POST,PUT` | Yes |
+| [x] | `admin-panel/templates/keywords/route.ts` | `GET` | No |
+| [x] | `admin-panel/templates/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/tenant-quotas/route.ts` | `GET,POST,DELETE` | No |
+| [x] | `admin-panel/testimonials/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/themes/route.ts` | `GET` | No |
+| [x] | `admin-panel/transaction-fee/route.ts` | `GET,POST,PUT,DELETE` | No-Cache (Sensitive) |
+| [x] | `admin-panel/transactions/route.ts` | `GET,POST` | No-Cache (Sensitive) |
+| [x] | `admin-panel/usage/route.ts` | `GET` | No |
+| [x] | `admin-panel/verify-2fa/route.ts` | `POST` | No-Cache (Sensitive) |
+| [x] | `admin-panel/verify/route.ts` | `POST,PUT` | No-Cache (Sensitive) |
+| [x] | `admin-panel/visions/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `admin-panel/zoom/route.ts` | `GET,POST,PUT` | No |
+
+### `api/[domain]/applicant/` (8 routes · 2 Redis-wired)
+
+| Checked | Route | Methods | Redis |
+| :---: | --- | :---: | :---: |
+| [x] | `applicant/admit-card/route.ts` | `GET` | No |
+| [x] | `applicant/apply/route.ts` | `GET,POST` | No |
+| [x] | `applicant/auth/route.ts` | `GET,POST` | Yes |
+| [x] | `applicant/circulars/route.ts` | `GET` | No |
+| [x] | `applicant/pay/create/route.ts` | `POST` | No-Cache (Sensitive) |
+| [x] | `applicant/payments/route.ts` | `GET` | No-Cache (Sensitive) |
+| [x] | `applicant/profile/route.ts` | `GET,PUT` | Yes |
+| [x] | `applicant/results/route.ts` | `GET` | No |
+
+### `api/[domain]/home/` (84 routes · 40 Redis-wired)
+
+| Checked | Route | Methods | Redis |
+| :---: | --- | :---: | :---: |
+| [x] | `home/about/route.ts` | `GET` | Yes |
+| [x] | `home/abouts/route.ts` | `GET` | Yes |
+| [x] | `home/academic-config/route.ts` | `GET` | Yes |
+| [x] | `home/academic-expenses/route.ts` | `GET` | No |
+| [x] | `home/academic-subject-teachers/route.ts` | `GET` | No |
+| [x] | `home/academic-subject/route.ts` | `GET` | No |
+| [x] | `home/admission-status/route.ts` | `GET` | Yes |
+| [x] | `home/admissions/admit-card/route.ts` | `GET` | No |
+| [x] | `home/admissions/lookup/route.ts` | `POST` | No |
+| [x] | `home/admissions/pay/route.ts` | `POST` | Yes |
+| [x] | `home/admissions/results/route.ts` | `GET` | Yes |
+| [x] | `home/admissions/route.ts` | `GET` | Yes |
+| [x] | `home/admissions/send-otp/route.ts` | `POST` | No-Cache (Sensitive) |
+| [x] | `home/admissions/upload/route.ts` | `GET,POST` | No |
+| [x] | `home/admissions/verify-otp/route.ts` | `POST` | No-Cache (Sensitive) |
+| [x] | `home/alumni/route.ts` | `GET` | No |
+| [x] | `home/announcements/route.ts` | `GET` | No |
+| [x] | `home/apply/route.ts` | `GET,POST` | Yes |
+| [x] | `home/awards/[slug]/route.ts` | `GET` | No |
+| [x] | `home/awards/route.ts` | `GET` | No |
+| [x] | `home/board-members/route.ts` | `GET` | Yes |
+| [x] | `home/campus-data/route.ts` | `GET` | Yes |
+| [x] | `home/class-info/route.ts` | `GET` | Yes |
+| [x] | `home/classes/[slug]/route.ts` | `GET` | Yes |
+| [x] | `home/classes/route.ts` | `GET` | Yes |
+| [x] | `home/club-news/[slug]/route.ts` | `GET` | No |
+| [x] | `home/club-news/route.ts` | `GET` | No |
+| [x] | `home/clubs/[slug]/route.ts` | `GET` | No |
+| [x] | `home/clubs/route.ts` | `GET` | No |
+| [x] | `home/collaborations/route.ts` | `GET` | Yes |
+| [x] | `home/contact/route.ts` | `GET,POST` | Yes |
+| [x] | `home/courses/certificates/verify/route.ts` | `GET` | No-Cache (Sensitive) |
+| [x] | `home/courses/chat/route.ts` | `GET,POST,PUT,DELETE` | No-Cache (Sensitive) |
+| [x] | `home/courses/enroll/route.ts` | `POST` | Yes |
+| [x] | `home/courses/route.ts` | `GET` | No |
+| [x] | `home/department-info/route.ts` | `GET` | Yes |
+| [x] | `home/departments/[slug]/route.ts` | `GET` | Yes |
+| [x] | `home/departments/route.ts` | `GET` | Yes |
+| [x] | `home/designations/route.ts` | `GET` | No |
+| [x] | `home/download-exe/route.ts` | `GET` | No-Cache (Sensitive) |
+| [x] | `home/events/[slug]/route.ts` | `GET` | No |
+| [x] | `home/events/route.ts` | `GET,POST` | Yes |
+| [x] | `home/facilities/route.ts` | `GET` | Yes |
+| [x] | `home/faqs/route.ts` | `GET` | Yes |
+| [x] | `home/gallery/route.ts` | `GET` | Yes |
+| [x] | `home/grades/route.ts` | `GET` | Yes |
+| [x] | `home/histories/route.ts` | `GET` | Yes |
+| [x] | `home/hostels/route.ts` | `GET` | Yes |
+| [x] | `home/infrastructure/route.ts` | `GET` | Yes |
+| [x] | `home/institution-heads/route.ts` | `GET` | Yes |
+| [x] | `home/institution-info/route.ts` | `GET` | Yes |
+| [x] | `home/milestones/route.ts` | `GET` | Yes |
+| [x] | `home/missions/route.ts` | `GET` | Yes |
+| [x] | `home/news/[slug]/route.ts` | `GET` | No |
+| [x] | `home/news/route.ts` | `GET` | No |
+| [x] | `home/notices/[slug]/download/route.ts` | `GET` | No-Cache (Sensitive) |
+| [x] | `home/notices/[slug]/route.ts` | `GET` | No |
+| [x] | `home/notices/route.ts` | `GET` | No |
+| [x] | `home/officers/route.ts` | `GET` | No |
+| [x] | `home/pay/admission-fees/[id]/route.ts` | `GET,POST` | No-Cache (Sensitive) |
+| [x] | `home/pay/admission-fees/route.ts` | `GET,POST` | No-Cache (Sensitive) |
+| [x] | `home/pay/callback/route.ts` | `GET,POST` | No-Cache (Sensitive) |
+| [x] | `home/pay/check/route.ts` | `GET,POST` | No-Cache (Sensitive) |
+| [x] | `home/pay/create/route.ts` | `POST` | No-Cache (Sensitive) |
+| [x] | `home/pay/education-fees/route.ts` | `GET,POST` | No-Cache (Sensitive) |
+| [x] | `home/pay/exam-fees/route.ts` | `GET,POST` | No-Cache (Sensitive) |
+| [x] | `home/pay/hostel-fees/route.ts` | `GET,POST` | No-Cache (Sensitive) |
+| [x] | `home/pay/route.ts` | `GET` | No-Cache (Sensitive) |
+| [x] | `home/pay/validate/route.ts` | `POST` | No-Cache (Sensitive) |
+| [x] | `home/pay/verify/route.ts` | `GET,POST` | No-Cache (Sensitive) |
+| [x] | `home/pay/webhook/route.ts` | `POST` | No-Cache (Sensitive) |
+| [x] | `home/policies/route.ts` | `GET` | Yes |
+| [x] | `home/public/results/route.ts` | `GET` | No |
+| [x] | `home/public/route.ts` | `GET` | Yes |
+| [x] | `home/public/verify/id-card/route.ts` | `GET` | Yes |
+| [x] | `home/public/verify/tc/route.ts` | `GET` | Yes |
+| [x] | `home/public/verify/testimonial/route.ts` | `GET` | Yes |
+| [x] | `home/stats/route.ts` | `GET` | Yes |
+| [x] | `home/teachers/[username]/route.ts` | `GET` | No |
+| [x] | `home/teachers/route.ts` | `GET` | No |
+| [x] | `home/theme/route.ts` | `GET` | No |
+| [x] | `home/verify-student/route.ts` | `GET` | Yes |
+| [x] | `home/visions/route.ts` | `GET` | Yes |
+| [x] | `home/website-settings/route.ts` | `GET,PUT` | Yes |
+
+### `api/[domain]/learner/` (8 routes · 1 Redis-wired)
+
+| Checked | Route | Methods | Redis |
+| :---: | --- | :---: | :---: |
+| [x] | `learner/card/route.ts` | `GET` | No |
+| [x] | `learner/courses/chat/route.ts` | `GET,POST,PUT,DELETE` | No-Cache (Sensitive) |
+| [x] | `learner/courses/extensions/route.ts` | `GET,POST` | No |
+| [x] | `learner/courses/route.ts` | `GET,POST` | No |
+| [x] | `learner/login/route.ts` | `POST` | No-Cache (Sensitive) |
+| [x] | `learner/logout/route.ts` | `POST` | No-Cache (Sensitive) |
+| [x] | `learner/me/route.ts` | `GET,PUT` | Yes |
+| [x] | `learner/recovery/route.ts` | `POST` | No-Cache (Sensitive) |
+
+### `api/[domain]/officer/` (50 routes · 25 Redis-wired)
+
+| Checked | Route | Methods | Redis |
+| :---: | --- | :---: | :---: |
+| [x] | `officer/admissions/fees/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `officer/clubs/members/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `officer/clubs/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `officer/configure/payments/assign/route.ts` | `GET,POST,PUT,DELETE` | No-Cache (Sensitive) |
+| [x] | `officer/configure/payments/currencies/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `officer/configure/payments/route.ts` | `GET,POST` | Yes |
+| [x] | `officer/configure/payments/test/route.ts` | `POST` | No-Cache (Sensitive) |
+| [x] | `officer/courses/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `officer/dashboard/route.ts` | `GET` | No |
+| [x] | `officer/events/applicants/route.ts` | `GET,PUT,DELETE` | Yes |
+| [x] | `officer/events/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `officer/exams/fees/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `officer/exams/meta/route.ts` | `GET` | No |
+| [x] | `officer/exams/payments/route.ts` | `GET,POST,PUT,DELETE` | No-Cache (Sensitive) |
+| [x] | `officer/fee-accounting/route.ts` | `GET,POST,DELETE` | No |
+| [x] | `officer/fees/education/make-due/route.ts` | `GET,POST` | No |
+| [x] | `officer/fees/education/meta/route.ts` | `GET` | No |
+| [x] | `officer/fees/education/payments/route.ts` | `GET,POST,PATCH,DELETE` | No-Cache (Sensitive) |
+| [x] | `officer/fees/education/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `officer/fees/others/route.ts` | `GET,POST,PUT,DELETE` | No |
+| [x] | `officer/finance/counter/route.ts` | `GET,POST` | Yes |
+| [x] | `officer/finance/funds/route.ts` | `GET` | No |
+| [x] | `officer/finance/withdraws/route.ts` | `GET,POST,PUT` | No-Cache (Sensitive) |
+| [x] | `officer/hostels/allocations/route.ts` | `GET,POST,PUT` | Yes |
+| [x] | `officer/hostels/applications/route.ts` | `GET,PUT` | Yes |
+| [x] | `officer/hostels/fees/route.ts` | `GET,POST` | Yes |
+| [x] | `officer/hostels/reports/route.ts` | `GET` | No |
+| [x] | `officer/hostels/rooms/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `officer/hostels/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `officer/hostels/seats/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `officer/id-card/route.ts` | `GET` | No |
+| [x] | `officer/library/books/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `officer/library/categories/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `officer/library/publishers/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `officer/library/search-targets/route.ts` | `GET` | No |
+| [x] | `officer/library/shelves/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `officer/library/stats/route.ts` | `GET` | No |
+| [x] | `officer/library/student-circulation/route.ts` | `GET,POST,DELETE` | Yes |
+| [x] | `officer/library/teacher-circulation/route.ts` | `GET,POST,DELETE` | Yes |
+| [x] | `officer/library/writers/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `officer/login/route.ts` | `POST` | No-Cache (Sensitive) |
+| [x] | `officer/logout/route.ts` | `POST` | No-Cache (Sensitive) |
+| [x] | `officer/me/route.ts` | `GET,PUT` | Yes |
+| [x] | `officer/notices/route.ts` | `GET` | No |
+| [x] | `officer/pay/check/route.ts` | `GET,POST` | No-Cache (Sensitive) |
+| [x] | `officer/pay/create/route.ts` | `POST` | No-Cache (Sensitive) |
+| [x] | `officer/pay/verify/route.ts` | `GET,POST` | No-Cache (Sensitive) |
+| [x] | `officer/recovery/route.ts` | `POST,PUT` | No-Cache (Sensitive) |
+| [x] | `officer/transactions/route.ts` | `GET,POST` | No-Cache (Sensitive) |
+| [x] | `officer/verify/route.ts` | `POST,PUT` | No-Cache (Sensitive) |
+
+### `api/[domain]/student/` (42 routes · 29 Redis-backed, 11 sensitive uncached, 2 delegate/enrollment-gated)
+
+| Checked | Route | Methods | Redis |
+| :---: | --- | :---: | :---: |
+| [x] | `student/admit-cards/route.ts` | `GET` | Yes (`90s`) |
+| [x] | `student/assignments/route.ts` | `GET,POST` | Yes (`90s` + invalidation) |
+| [x] | `student/attendance/route.ts` | `GET` | Yes (`90s`) |
+| [x] | `student/cards/route.ts` | `GET` | Yes (`60s`, `fetchDocumentsCache`) |
+| [x] | `student/certificates/route.ts` | `GET` | Yes (`60s`, `fetchDocumentsCache`) |
+| [x] | `student/classrooms/[id]/route.ts` | `GET` | Yes (helper cache) |
+| [x] | `student/classrooms/route.ts` | `GET` | Yes (helper cache) |
+| [x] | `student/clubs/moderator/route.ts` | `GET,POST` | Yes (invalidation + batched) |
+| [x] | `student/clubs/route.ts` | `GET,POST,DELETE` | Yes (`60s`, chat uncached) |
+| [x] | `student/courses/chat/route.ts` | `GET,POST,PUT,DELETE` | No-Cache (Sensitive) |
+| [x] | `student/courses/extensions/route.ts` | `GET,POST` (re-export) | No-Cache (Delegate) |
+| [x] | `student/courses/route.ts` | `GET,POST` | No (enrollment-gated) |
+| [x] | `student/dashboard/route.ts` | `GET` | Yes (`60s`, fees live) |
+| [x] | `student/events/route.ts` | `GET,POST` | Yes (`60s` + invalidation) |
+| [x] | `student/exams/apply/route.ts` | `POST` | Yes (invalidation) |
+| [x] | `student/exams/attempt/route.ts` | `GET,POST` | Yes (invalidation on submit) |
+| [x] | `student/exams/route.ts` | `GET` | Yes (`60s`) |
+| [x] | `student/fees/pay/route.ts` | `POST` | No-Cache (Sensitive) |
+| [x] | `student/fees/route.ts` | `GET` | Yes (sync throttle only; rows live) |
+| [x] | `student/hostels/route.ts` | `GET,POST` | Yes (list `120s`; alloc/invoice live) |
+| [x] | `student/id-card/route.ts` | `GET` | Yes (`60s`, `fetchDocumentsCache`) |
+| [x] | `student/library/route.ts` | `GET` | Yes (`30s`, `fetchLibraryCache`) |
+| [x] | `student/live-classes/route.ts` | `GET` | Yes (`45s`) |
+| [x] | `student/login/route.ts` | `POST` | No-Cache (Sensitive) |
+| [x] | `student/logout/route.ts` | `POST` | No-Cache (Sensitive) |
+| [x] | `student/materials/route.ts` | `GET` | Yes (`120s`, scope-shared) |
+| [x] | `student/me/route.ts` | `GET,PUT` | Yes (`180s` + invalidation) |
+| [x] | `student/notices/route.ts` | `GET` | Yes (`fetchNoticesCache`) |
+| [x] | `student/pay/create/route.ts` | `POST` | No-Cache (Sensitive) |
+| [x] | `student/profile/route.ts` | `GET,PUT` | Yes (`120s` + invalidation) |
+| [x] | `student/receipts/route.ts` | `GET` | Yes (template `300s`; rows live) |
+| [x] | `student/recovery/route.ts` | `POST,PUT` | No-Cache (Sensitive) |
+| [x] | `student/resend-2fa/route.ts` | `POST` | No-Cache (Sensitive) |
+| [x] | `student/results/route.ts` | `GET` | Yes (`180s`) |
+| [x] | `student/routine/route.ts` | `GET` | Yes (`300s`, scope-shared) |
+| [x] | `student/setup/route.ts` | `GET,POST,PUT` | No-Cache (Sensitive) |
+| [x] | `student/setup/send-code/route.ts` | `POST` | No-Cache (Sensitive) |
+| [x] | `student/setup/verify-code/route.ts` | `GET,POST` | No-Cache (Sensitive) |
+| [x] | `student/subjects/route.ts` | `GET` | Yes |
+| [x] | `student/tc/route.ts` | `GET` | Yes (`60s`, `fetchDocumentsCache`) |
+| [x] | `student/testimonial/route.ts` | `GET,POST` | Yes (`60s` + invalidation) |
+| [x] | `student/verify-2fa/route.ts` | `POST` | No-Cache (Sensitive) |
+
+### `api/[domain]/teacher/` (53 routes · 16 Redis-wired)
+
+| Checked | Route | Methods | Redis |
+| :---: | --- | :---: | :---: |
+| [x] | `teacher/academic-head/admissions/route.ts` | `GET` | No |
+| [x] | `teacher/academic-head/announcements/route.ts` | `GET,POST,PUT,PATCH,DELETE` | Yes |
+| [x] | `teacher/academic-head/classrooms/route.ts` | `GET` | No |
+| [x] | `teacher/academic-head/enrollment/route.ts` | `GET,POST` | Yes |
+| [x] | `teacher/academic-head/exams/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `teacher/academic-head/overview/route.ts` | `GET` | No |
+| [x] | `teacher/academic-head/payments/route.ts` | `GET` | No-Cache (Sensitive) |
+| [x] | `teacher/academic-head/results/route.ts` | `GET` | No |
+| [x] | `teacher/academic-head/routines/route.ts` | `GET` | No |
+| [x] | `teacher/academic-head/students/route.ts` | `GET` | No |
+| [x] | `teacher/attendance-dropdowns/route.ts` | `GET` | No |
+| [x] | `teacher/attendance/route.ts` | `GET,POST` | No |
+| [x] | `teacher/classrooms/[id]/assignments/route.ts` | `-` | No |
+| [x] | `teacher/classrooms/[id]/lectures/route.ts` | `-` | No |
+| [x] | `teacher/classrooms/[id]/notes/route.ts` | `-` | No |
+| [x] | `teacher/classrooms/[id]/route.ts` | `GET` | No |
+| [x] | `teacher/classrooms/[id]/syllabus/route.ts` | `-` | No |
+| [x] | `teacher/classrooms/[id]/topics/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `teacher/classrooms/route.ts` | `GET,POST` | Yes |
+| [x] | `teacher/clubs/route.ts` | `GET,POST` | Yes |
+| [x] | `teacher/courses/chat/route.ts` | `GET,POST,PUT,DELETE` | No-Cache (Sensitive) |
+| [x] | `teacher/courses/extensions/route.ts` | `GET,POST,PUT,DELETE` | No |
+| [x] | `teacher/courses/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `teacher/dashboard/route.ts` | `GET` | No |
+| [x] | `teacher/exams/route.ts` | `GET,POST,PUT,DELETE` | No |
+| [x] | `teacher/experiences/route.ts` | `POST,PUT,DELETE` | No |
+| [x] | `teacher/hostels/allocations/route.ts` | `POST,PUT` | Yes |
+| [x] | `teacher/hostels/applications/route.ts` | `PUT` | Yes |
+| [x] | `teacher/hostels/fees/route.ts` | `POST,DELETE` | Yes |
+| [x] | `teacher/hostels/rooms/route.ts` | `POST,PUT,DELETE` | Yes |
+| [x] | `teacher/hostels/route.ts` | `GET` | No |
+| [x] | `teacher/hostels/seats/route.ts` | `POST,PUT,DELETE` | Yes |
+| [x] | `teacher/id-card/route.ts` | `GET` | No |
+| [x] | `teacher/leaves/route.ts` | `GET,POST` | No |
+| [x] | `teacher/lesson-plans/route.ts` | `GET,POST` | No |
+| [x] | `teacher/library/route.ts` | `GET` | No |
+| [x] | `teacher/live-classes/route.ts` | `GET,POST,PUT,DELETE` | Yes |
+| [x] | `teacher/login/route.ts` | `POST` | No-Cache (Sensitive) |
+| [x] | `teacher/logout/route.ts` | `POST` | No-Cache (Sensitive) |
+| [x] | `teacher/marks/route.ts` | `GET,POST` | Yes |
+| [x] | `teacher/me/route.ts` | `GET,PUT` | Yes |
+| [x] | `teacher/notices/route.ts` | `GET` | No |
+| [x] | `teacher/qualifications/[id]/route.ts` | `PUT,DELETE` | No |
+| [x] | `teacher/qualifications/route.ts` | `GET,POST` | No |
+| [x] | `teacher/recovery/route.ts` | `POST,PUT` | No-Cache (Sensitive) |
+| [x] | `teacher/resend-2fa/route.ts` | `POST` | No |
+| [x] | `teacher/salary/route.ts` | `GET` | No |
+| [x] | `teacher/schedule/route.ts` | `GET` | No |
+| [x] | `teacher/students-list/route.ts` | `GET` | No |
+| [x] | `teacher/study-materials/route.ts` | `GET,POST,PUT,DELETE` | No |
+| [x] | `teacher/subjects/route.ts` | `GET` | Yes |
+| [x] | `teacher/verify-2fa/route.ts` | `POST` | No-Cache (Sensitive) |
+| [x] | `teacher/verify/route.ts` | `POST,PUT` | No-Cache (Sensitive) |
+
+---
+
+## 5. Complete Frontend Page & Layout Inventory (`src/app/[domain]/**` — 645 files)
+
+### `src/app/[domain]/(admins)/` (415 files)
+
+| Checked | File | Direct `fetch()` Calls | `AbortController` |
+| :---: | --- | :---: | :---: |
+| [x] | `(admins)/admin-panel/about/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/about/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/academic-expenses/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/academic-subject/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/academic-subject/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/academic-year/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/academic-year/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/admin-profile/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/admin-profile/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/admin-settings/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/admin-settings/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/admins/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/admission-admit-card-templates/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/admission-admit-card-templates/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/admission-applicants/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/admission-applicants/page.tsx` | 3 | Yes |
+| [x] | `(admins)/admin-panel/admission-circular-update/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/admission-circular-update/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/admission-circulars/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/admission-circulars/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/admission-enrollment/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/admission-enrollment/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/admission-exam-marks-process/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/admission-exam-marks-process/page.tsx` | 4 | — |
+| [x] | `(admins)/admin-panel/admission-exam-marks-upload/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/admission-exam-marks-upload/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/admission-incomplete/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/admission-incomplete/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/admission-result/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/admission-result/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/admission-spam/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/admission-spam/page.tsx` | 3 | — |
+| [x] | `(admins)/admin-panel/admission-spams/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/admission-spams/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/admit-card-templates/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/admit-card-templates/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/alumni-create/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/alumni-create/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/alumni-list/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/alumni-list/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/announcements/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/announcements/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/awards-create/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/awards-create/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/awards-list/[slug]/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/awards-list/[slug]/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/awards-list/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/awards-list/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/board-members/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/board-members/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/campus-data/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/campus-data/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/certificate-templates/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/certificate-templates/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/certificates/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/certificates/page.tsx` | 5 | — |
+| [x] | `(admins)/admin-panel/class-days/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/class-days/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/class-information/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/class-information/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/class-periods/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/class-periods/page.tsx` | 3 | — |
+| [x] | `(admins)/admin-panel/class-routine/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/class-routine/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/class-section/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/class-section/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/class-setup/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/class-setup/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/class-teacher/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/class-teacher/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/classrooms/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/classrooms/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/club-category/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/club-category/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/club-create/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/club-create/page.tsx` | 3 | — |
+| [x] | `(admins)/admin-panel/club-images/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/club-images/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/club-list/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/club-list/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/club-member-card-download/page.tsx` | 3 | — |
+| [x] | `(admins)/admin-panel/club-member-card-templates/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/club-members/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/club-members/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/club-moderator/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/club-moderator/page.tsx` | 3 | — |
+| [x] | `(admins)/admin-panel/club-news/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/club-news/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/club-notices/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/club-notices/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/communication-themes/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/configure-meta/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/configure-meta/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/configure-payments/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/configure-payments/page.tsx` | 4 | — |
+| [x] | `(admins)/admin-panel/contacts/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/contacts/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/course-chat/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/course-chat/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/course-contents/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/course-contents/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/course-payments/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/course-payments/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/course-transactions/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/course-transactions/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/courses/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/courses/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/department-head/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/department-head/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/department-information/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/department-information/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/departments/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/departments/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/educational-expenses/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/events/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/events/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/exam-admit-card-download/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/exam-admit-card-download/page.tsx` | 5 | — |
+| [x] | `(admins)/admin-panel/exam-admit-cards/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/exam-admit-cards/page.tsx` | 3 | Yes |
+| [x] | `(admins)/admin-panel/exam-attendance-list/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/exam-attendance-list/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/exam-attendance-submit/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/exam-attendance-submit/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/exam-configuration/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/exam-configuration/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/exam-grade/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/exam-grade/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/exam-list/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/exam-list/page.tsx` | 4 | Yes |
+| [x] | `(admins)/admin-panel/exam-mark-input/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/exam-mark-input/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/exam-mark-sheet-download/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/exam-mark-sheet-download/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/exam-mark-sheet/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/exam-mark-sheet/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/exam-mark-update/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/exam-mark-update/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/exam-result-list/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/exam-result-list/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/exam-result-process/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/exam-result-process/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/exam-result-publish/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/exam-result-publish/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/facilities/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/facilities/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/fee-accounting/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/fees-admissions/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/fees-admissions/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/fees-courses/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/fees-education-configure/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/fees-education-configure/page.tsx` | 3 | — |
+| [x] | `(admins)/admin-panel/fees-education-make/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/fees-education-make/page.tsx` | 3 | — |
+| [x] | `(admins)/admin-panel/fees-exam/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/fees-exam/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/fees-hostels/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/fees-others/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/fees-others/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/finance-counter/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/finance-funds/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/finance-withdraw-transactions/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/finance-withdraw/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/graduated-students/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/histories/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/histories/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/hostels-allocations/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/hostels-applicants/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/hostels-list/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/hostels-report-fees/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/hostels-report-vacancy/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/hostels-report/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/hostels-room/page.tsx` | 3 | — |
+| [x] | `(admins)/admin-panel/hostels-unallocations/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/institution-board/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/institution-head/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/institutional-about/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/institutional-about/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/institutional-board-members/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/institutional-board-members/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/institutional-infrastructure/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/institutional-infrastructure/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/institutional-milestones/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/institutional-milestones/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/institutional-missions/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/institutional-missions/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/institutional-visions/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/institutional-visions/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/institutional/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/institutional/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/inventory-expenses/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/inventory-expenses/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/inventory-list/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/inventory-list/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/inventory-new/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/inventory-new/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/inventory-supplier/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/inventory-supplier/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/inventory-transactions/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/inventory-transactions/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/inventory-unpaid/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/inventory-unpaid/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/inverntory-transactions/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/inverntory-transactions/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/learner-cards/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/library-book-category/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/library-book-category/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/library-book-writer/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/library-book-writer/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/library-books-publishers/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/library-books-publishers/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/library-books/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/library-books/page.tsx` | 5 | Yes |
+| [x] | `(admins)/admin-panel/library-bookshelf/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/library-bookshelf/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/library-student-issue/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/library-student-issue/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/library-student-return/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/library-student-return/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/library-studnet-issue/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/library-studnet-issue/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/library-teacher-issue/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/library-teacher-issue/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/library-teacher-return/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/library-teacher-return/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/lms-courses/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/lms-courses/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/mail-balance/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/mail-balance/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/management-club/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/management-club/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/management-hostels/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/management-library/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/management-library/page.tsx` | 3 | — |
+| [x] | `(admins)/admin-panel/management-others/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/management-others/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/management-payrolls/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/management-payrolls/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/message-facebook/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/message-facebook/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/message-instagram/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/message-instagram/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/message-whatsapp/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/message-whatsapp/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/modules/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/modules/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/news-create/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/news-create/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/news-list/[slug]/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/news-list/[slug]/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/news-list/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/news-list/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/notices/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/notices/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/notifications/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/officer-id-card-download/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/officer-id-card-download/page.tsx` | 3 | — |
+| [x] | `(admins)/admin-panel/officer-id-card-templates/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/officer-id-card-templates/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/officer-id-card/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/officer-id-card/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/officer-list/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/officer-list/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/officer-payroll/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/officer-payroll/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/officer-registration/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/officer-registration/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/officer-update/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/officer-update/page.tsx` | 3 | — |
+| [x] | `(admins)/admin-panel/page-builder/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/page-builder/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/payment-admission-list/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/payment-admission-paid/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/payment-admission-unpaid/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/payment-education-list/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/payment-education-list/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/payment-education-paid/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/payment-education-paid/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/payment-education-unpaid/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/payment-education-unpaid/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/payment-exam-list/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/payment-exam-list/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/payment-exam-paid/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/payment-exam-paid/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/payment-exam-unpaid/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/payment-exam-unpaid/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/payment-hostels-list/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/payment-hostels-paid/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/payment-hostels-unpaid/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/payment-other-list/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/payment-other-paid/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/payment-other-unpaid/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/payment-receipt-templates/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/payment-receipt-templates/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/payment-receipt/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/payment-receipt/page.tsx` | 3 | — |
+| [x] | `(admins)/admin-panel/salary-officer-payments/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/salary-officer-payments/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/salary-officers/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/salary-officers/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/salary-payrolls/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/salary-payrolls/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/salary-teacher-payments/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/salary-teacher-payments/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/salary-teacher/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/salary-teacher/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/search-filtered-students/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/search-filtered-students/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/search-single-student/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/search-single-student/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/semesters/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/settings/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/settings/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/sms-balance/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/sms-balance/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/student-academic-info/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/student-academic-info/page.tsx` | 7 | — |
+| [x] | `(admins)/admin-panel/student-address-info/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/student-address-info/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/student-attendance-leave/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/student-attendance-leave/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/student-attendance-take/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/student-attendance-take/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/student-attendance-update/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/student-attendance-update/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/student-basic-info/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/student-basic-info/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/student-daily-attendance-report/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/student-daily-attendance-report/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/student-data/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/student-data/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/student-delete/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/student-delete/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/student-drop-out/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/student-drop-out/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/student-exits/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/student-exits/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/student-general-migration/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/student-general-migration/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/student-guardian-data/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/student-guardian-data/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/student-id-card-download/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/student-id-card-download/page.tsx` | 3 | — |
+| [x] | `(admins)/admin-panel/student-id-card-templates/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/student-id-card-templates/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/student-images/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/student-images/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/student-merit-migration/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/student-merit-migration/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/student-monthly-attendance-report/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/student-monthly-attendance-report/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/student-registration/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/student-registration/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/student-rusticated/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/student-rusticated/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/student-transferred/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/student-transferred/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/student-verify/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/student-verify/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/student-yearly-attendance-report/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/student-yearly-attendance-report/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/subjects/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/subjects/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/system/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/system/page.tsx` | 3 | — |
+| [x] | `(admins)/admin-panel/tc-templates/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/tc-templates/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/tc/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/tc/page.tsx` | 3 | — |
+| [x] | `(admins)/admin-panel/teacher-assign/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/teacher-assign/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/teacher-attendance-leave/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/teacher-attendance-leave/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/teacher-attendance-take/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/teacher-attendance-take/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/teacher-attendance-update/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/teacher-attendance-update/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/teacher-daily-attendance-report/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/teacher-daily-attendance-report/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/teacher-designations/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/teacher-designations/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/teacher-id-card-download/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/teacher-id-card-download/page.tsx` | 3 | — |
+| [x] | `(admins)/admin-panel/teacher-id-card-templates/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/teacher-id-card-templates/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/teacher-id-card/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/teacher-id-card/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/teacher-list/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/teacher-list/page.tsx` | 4 | — |
+| [x] | `(admins)/admin-panel/teacher-monthly-attendance-report/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/teacher-monthly-attendance-report/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/teacher-payroll/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/teacher-payroll/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/teacher-qualifications/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/teacher-qualifications/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/teacher-registration/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/teacher-registration/page.tsx` | 4 | — |
+| [x] | `(admins)/admin-panel/teacher-settings/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/teacher-settings/page.tsx` | 1 | — |
+| [x] | `(admins)/admin-panel/teacher-update/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/teacher-update/page.tsx` | 4 | — |
+| [x] | `(admins)/admin-panel/teacher-yearly-attendance-report/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/teacher-yearly-attendance-report/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/templates/editor/[category]/[id]/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/testimonial-templates/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/testimonial-templates/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/testimonials/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/testimonials/page.tsx` | 3 | — |
+| [x] | `(admins)/admin-panel/transaction-fee/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/transaction-fee/page.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/transactions/layout.tsx` | 0 | — |
+| [x] | `(admins)/admin-panel/transactions/page.tsx` | 2 | — |
+| [x] | `(admins)/admin-panel/zoom-settings/page.tsx` | 1 | — |
+
+### `src/app/[domain]/(applicant)/` (6 files)
+
+| Checked | File | Direct `fetch()` Calls | `AbortController` |
+| :---: | --- | :---: | :---: |
+| [x] | `(applicant)/applicant/admit-cards/page.tsx` | 1 | — |
+| [x] | `(applicant)/applicant/circulars/page.tsx` | 3 | — |
+| [x] | `(applicant)/applicant/layout.tsx` | 0 | — |
+| [x] | `(applicant)/applicant/page.tsx` | 0 | — |
+| [x] | `(applicant)/applicant/payments/page.tsx` | 2 | — |
+| [x] | `(applicant)/applicant/profile/page.tsx` | 1 | — |
+
+### `src/app/[domain]/(auth)/` (46 files)
+
+| Checked | File | Direct `fetch()` Calls | `AbortController` |
+| :---: | --- | :---: | :---: |
+| [x] | `(auth)/auth/access/admin/layout.tsx` | 0 | — |
+| [x] | `(auth)/auth/access/admin/login/layout.tsx` | 0 | — |
+| [x] | `(auth)/auth/access/admin/login/page.tsx` | 0 | — |
+| [x] | `(auth)/auth/access/admin/page.tsx` | 0 | — |
+| [x] | `(auth)/auth/access/admin/recovery/layout.tsx` | 0 | — |
+| [x] | `(auth)/auth/access/admin/recovery/page.tsx` | 0 | — |
+| [x] | `(auth)/auth/access/admin/verify/layout.tsx` | 0 | — |
+| [x] | `(auth)/auth/access/admin/verify/page.tsx` | 0 | — |
+| [x] | `(auth)/auth/access/layout.tsx` | 0 | — |
+| [x] | `(auth)/auth/access/officer/forget-password/layout.tsx` | 0 | — |
+| [x] | `(auth)/auth/access/officer/forget-password/page.tsx` | 0 | — |
+| [x] | `(auth)/auth/access/officer/layout.tsx` | 0 | — |
+| [x] | `(auth)/auth/access/officer/login/layout.tsx` | 0 | — |
+| [x] | `(auth)/auth/access/officer/login/page.tsx` | 0 | — |
+| [x] | `(auth)/auth/access/officer/page.tsx` | 0 | — |
+| [x] | `(auth)/auth/access/officer/verify/layout.tsx` | 0 | — |
+| [x] | `(auth)/auth/access/officer/verify/page.tsx` | 0 | — |
+| [x] | `(auth)/auth/access/page.tsx` | 0 | — |
+| [x] | `(auth)/auth/access/teacher/layout.tsx` | 0 | — |
+| [x] | `(auth)/auth/access/teacher/login/layout.tsx` | 0 | — |
+| [x] | `(auth)/auth/access/teacher/login/page.tsx` | 0 | — |
+| [x] | `(auth)/auth/access/teacher/page.tsx` | 0 | — |
+| [x] | `(auth)/auth/access/teacher/recovery/layout.tsx` | 0 | — |
+| [x] | `(auth)/auth/access/teacher/recovery/page.tsx` | 0 | — |
+| [x] | `(auth)/auth/access/teacher/verify/layout.tsx` | 0 | — |
+| [x] | `(auth)/auth/access/teacher/verify/page.tsx` | 0 | — |
+| [x] | `(auth)/auth/applicant/login/page.tsx` | 0 | — |
+| [x] | `(auth)/auth/applicant/page.tsx` | 0 | — |
+| [x] | `(auth)/auth/applicant/recovery/page.tsx` | 0 | — |
+| [x] | `(auth)/auth/applicant/register/page.tsx` | 0 | — |
+| [x] | `(auth)/auth/applicant/verify/page.tsx` | 0 | — |
+| [x] | `(auth)/auth/layout.tsx` | 0 | — |
+| [x] | `(auth)/auth/learner/login/layout.tsx` | 0 | — |
+| [x] | `(auth)/auth/learner/login/page.tsx` | 0 | — |
+| [x] | `(auth)/auth/learner/page.tsx` | 0 | — |
+| [x] | `(auth)/auth/learner/recovery/layout.tsx` | 0 | — |
+| [x] | `(auth)/auth/learner/recovery/page.tsx` | 0 | — |
+| [x] | `(auth)/auth/page.tsx` | 0 | — |
+| [x] | `(auth)/auth/student/layout.tsx` | 0 | — |
+| [x] | `(auth)/auth/student/login/layout.tsx` | 0 | — |
+| [x] | `(auth)/auth/student/login/page.tsx` | 0 | — |
+| [x] | `(auth)/auth/student/page.tsx` | 0 | — |
+| [x] | `(auth)/auth/student/recovery/layout.tsx` | 0 | — |
+| [x] | `(auth)/auth/student/recovery/page.tsx` | 0 | — |
+| [x] | `(auth)/auth/student/setup/layout.tsx` | 0 | — |
+| [x] | `(auth)/auth/student/setup/page.tsx` | 0 | — |
+
+### `src/app/[domain]/(home)/` (2 files)
+
+| Checked | File | Direct `fetch()` Calls | `AbortController` |
+| :---: | --- | :---: | :---: |
+| [x] | `(home)/[[...path]]/page.tsx` | 0 | — |
+| [x] | `(home)/layout.tsx` | 0 | — |
+
+### `src/app/[domain]/(learner)/` (7 files)
+
+| Checked | File | Direct `fetch()` Calls | `AbortController` |
+| :---: | --- | :---: | :---: |
+| [x] | `(learner)/learner/card/page.tsx` | 0 | — |
+| [x] | `(learner)/learner/course-chat/page.tsx` | 0 | — |
+| [x] | `(learner)/learner/courses/[id]/page.tsx` | 0 | — |
+| [x] | `(learner)/learner/layout.tsx` | 0 | — |
+| [x] | `(learner)/learner/page.tsx` | 0 | — |
+| [x] | `(learner)/learner/payments/page.tsx` | 0 | — |
+| [x] | `(learner)/learner/profile/page.tsx` | 0 | — |
+
+### `src/app/[domain]/(officer)/` (57 files)
+
+| Checked | File | Direct `fetch()` Calls | `AbortController` |
+| :---: | --- | :---: | :---: |
+| [x] | `(officer)/officer/club/layout.tsx` | 0 | — |
+| [x] | `(officer)/officer/club/page.tsx` | 3 | — |
+| [x] | `(officer)/officer/configure-payments/page.tsx` | 4 | — |
+| [x] | `(officer)/officer/course-payments/page.tsx` | 1 | — |
+| [x] | `(officer)/officer/course-transactions/page.tsx` | 1 | — |
+| [x] | `(officer)/officer/events/layout.tsx` | 0 | — |
+| [x] | `(officer)/officer/events/page.tsx` | 0 | — |
+| [x] | `(officer)/officer/fee-accounting/page.tsx` | 1 | — |
+| [x] | `(officer)/officer/fees-admissions/page.tsx` | 1 | — |
+| [x] | `(officer)/officer/fees-courses/page.tsx` | 1 | — |
+| [x] | `(officer)/officer/fees-education-configure/page.tsx` | 3 | — |
+| [x] | `(officer)/officer/fees-education-make/page.tsx` | 3 | — |
+| [x] | `(officer)/officer/fees-exam/page.tsx` | 2 | — |
+| [x] | `(officer)/officer/fees-hostels/page.tsx` | 1 | — |
+| [x] | `(officer)/officer/fees-others/page.tsx` | 1 | — |
+| [x] | `(officer)/officer/finance-counter/page.tsx` | 1 | — |
+| [x] | `(officer)/officer/finance-withdraw-transactions/page.tsx` | 1 | — |
+| [x] | `(officer)/officer/finance-withdraw/page.tsx` | 1 | — |
+| [x] | `(officer)/officer/hostels/page.tsx` | 5 | — |
+| [x] | `(officer)/officer/id-card/layout.tsx` | 0 | — |
+| [x] | `(officer)/officer/id-card/page.tsx` | 1 | — |
+| [x] | `(officer)/officer/layout.tsx` | 0 | — |
+| [x] | `(officer)/officer/library/books/layout.tsx` | 0 | — |
+| [x] | `(officer)/officer/library/books/page.tsx` | 5 | — |
+| [x] | `(officer)/officer/library/layout.tsx` | 0 | — |
+| [x] | `(officer)/officer/library/page.tsx` | 5 | — |
+| [x] | `(officer)/officer/library/setup/layout.tsx` | 0 | — |
+| [x] | `(officer)/officer/library/setup/page.tsx` | 1 | — |
+| [x] | `(officer)/officer/library/shelves/layout.tsx` | 0 | — |
+| [x] | `(officer)/officer/library/shelves/page.tsx` | 1 | — |
+| [x] | `(officer)/officer/library/student-circulation/layout.tsx` | 0 | — |
+| [x] | `(officer)/officer/library/student-circulation/page.tsx` | 2 | — |
+| [x] | `(officer)/officer/library/teacher-circulation/layout.tsx` | 0 | — |
+| [x] | `(officer)/officer/library/teacher-circulation/page.tsx` | 2 | — |
+| [x] | `(officer)/officer/notices/layout.tsx` | 0 | — |
+| [x] | `(officer)/officer/notices/page.tsx` | 0 | — |
+| [x] | `(officer)/officer/page.tsx` | 2 | — |
+| [x] | `(officer)/officer/payment-admission-list/page.tsx` | 1 | — |
+| [x] | `(officer)/officer/payment-admission-paid/page.tsx` | 1 | — |
+| [x] | `(officer)/officer/payment-admission-unpaid/page.tsx` | 1 | — |
+| [x] | `(officer)/officer/payment-education-list/page.tsx` | 2 | — |
+| [x] | `(officer)/officer/payment-education-paid/page.tsx` | 2 | — |
+| [x] | `(officer)/officer/payment-education-unpaid/page.tsx` | 2 | — |
+| [x] | `(officer)/officer/payment-exam-list/page.tsx` | 2 | — |
+| [x] | `(officer)/officer/payment-exam-paid/page.tsx` | 1 | — |
+| [x] | `(officer)/officer/payment-exam-unpaid/page.tsx` | 1 | — |
+| [x] | `(officer)/officer/payment-hostels-list/page.tsx` | 1 | — |
+| [x] | `(officer)/officer/payment-hostels-paid/page.tsx` | 1 | — |
+| [x] | `(officer)/officer/payment-hostels-unpaid/page.tsx` | 1 | — |
+| [x] | `(officer)/officer/payment-other-list/page.tsx` | 1 | — |
+| [x] | `(officer)/officer/payment-other-paid/page.tsx` | 1 | — |
+| [x] | `(officer)/officer/payment-other-unpaid/page.tsx` | 1 | — |
+| [x] | `(officer)/officer/profile/layout.tsx` | 0 | — |
+| [x] | `(officer)/officer/profile/page.tsx` | 1 | — |
+| [x] | `(officer)/officer/settings/layout.tsx` | 0 | — |
+| [x] | `(officer)/officer/settings/page.tsx` | 1 | — |
+| [x] | `(officer)/officer/transactions/page.tsx` | 2 | — |
+
+### `src/app/[domain]/(root)/` (1 files)
+
+| Checked | File | Direct `fetch()` Calls | `AbortController` |
+| :---: | --- | :---: | :---: |
+| [x] | `layout.tsx` | 0 | — |
+
+### `src/app/[domain]/(student)/` (49 files)
+
+| Checked | File | Direct `fetch()` Calls | `AbortController` |
+| :---: | --- | :---: | :---: |
+| [x] | `(student)/student/assignments/layout.tsx` | 0 | — |
+| [x] | `(student)/student/assignments/page.tsx` | 0 | — |
+| [x] | `(student)/student/attendance/layout.tsx` | 0 | — |
+| [x] | `(student)/student/attendance/page.tsx` | 0 | — |
+| [x] | `(student)/student/cards/layout.tsx` | 0 | — |
+| [x] | `(student)/student/cards/page.tsx` | 0 | — |
+| [x] | `(student)/student/certificates/layout.tsx` | 0 | — |
+| [x] | `(student)/student/certificates/page.tsx` | 0 | — |
+| [x] | `(student)/student/classrooms/layout.tsx` | 0 | — |
+| [x] | `(student)/student/classrooms/page.tsx` | 0 | — |
+| [x] | `(student)/student/clubs/layout.tsx` | 0 | — |
+| [x] | `(student)/student/clubs/moderator/layout.tsx` | 0 | — |
+| [x] | `(student)/student/clubs/moderator/page.tsx` | 1 | — |
+| [x] | `(student)/student/clubs/page.tsx` | 2 | — |
+| [x] | `(student)/student/course-chat/page.tsx` | 0 | — |
+| [x] | `(student)/student/course-payments/page.tsx` | 0 | — |
+| [x] | `(student)/student/courses/[id]/page.tsx` | 0 | — |
+| [x] | `(student)/student/courses/page.tsx` | 1 | — |
+| [x] | `(student)/student/events/layout.tsx` | 0 | — |
+| [x] | `(student)/student/events/page.tsx` | 1 | — |
+| [x] | `(student)/student/exams/layout.tsx` | 0 | — |
+| [x] | `(student)/student/exams/page.tsx` | 4 | — |
+| [x] | `(student)/student/fees/layout.tsx` | 0 | — |
+| [x] | `(student)/student/fees/page.tsx` | 1 | — |
+| [x] | `(student)/student/hostels/page.tsx` | 1 | — |
+| [x] | `(student)/student/id-card/layout.tsx` | 0 | — |
+| [x] | `(student)/student/id-card/page.tsx` | 1 | — |
+| [x] | `(student)/student/layout.tsx` | 0 | — |
+| [x] | `(student)/student/library/layout.tsx` | 0 | — |
+| [x] | `(student)/student/library/page.tsx` | 0 | — |
+| [x] | `(student)/student/live-classes/page.tsx` | 1 | — |
+| [x] | `(student)/student/materials/layout.tsx` | 0 | — |
+| [x] | `(student)/student/materials/page.tsx` | 0 | — |
+| [x] | `(student)/student/notices/page.tsx` | 0 | — |
+| [x] | `(student)/student/page.tsx` | 0 | — |
+| [x] | `(student)/student/profile/layout.tsx` | 0 | — |
+| [x] | `(student)/student/profile/page.tsx` | 1 | — |
+| [x] | `(student)/student/receipts/layout.tsx` | 0 | — |
+| [x] | `(student)/student/receipts/page.tsx` | 1 | — |
+| [x] | `(student)/student/results/layout.tsx` | 0 | — |
+| [x] | `(student)/student/results/page.tsx` | 1 | — |
+| [x] | `(student)/student/routine/layout.tsx` | 0 | — |
+| [x] | `(student)/student/routine/page.tsx` | 1 | — |
+| [x] | `(student)/student/subjects/layout.tsx` | 0 | — |
+| [x] | `(student)/student/subjects/page.tsx` | 1 | — |
+| [x] | `(student)/student/tc/layout.tsx` | 0 | — |
+| [x] | `(student)/student/tc/page.tsx` | 1 | — |
+| [x] | `(student)/student/testimonial/layout.tsx` | 0 | — |
+| [x] | `(student)/student/testimonial/page.tsx` | 1 | — |
+
+### `src/app/[domain]/(teacher)/` (62 files)
+
+| Checked | File | Direct `fetch()` Calls | `AbortController` |
+| :---: | --- | :---: | :---: |
+| [x] | `(teacher)/teacher/academic-head/admissions/page.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/academic-head/announcements/layout.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/academic-head/announcements/page.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/academic-head/classrooms/page.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/academic-head/enrollment/page.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/academic-head/exams/page.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/academic-head/page.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/academic-head/payments/page.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/academic-head/results/page.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/academic-head/routines/page.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/academic-head/students/page.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/assignments/[id]/layout.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/assignments/[id]/page.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/assignments/layout.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/assignments/page.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/attendance/layout.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/attendance/page.tsx` | 2 | — |
+| [x] | `(teacher)/teacher/attendance/record/layout.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/attendance/record/page.tsx` | 3 | — |
+| [x] | `(teacher)/teacher/classrooms/[id]/layout.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/classrooms/[id]/page.tsx` | 3 | — |
+| [x] | `(teacher)/teacher/classrooms/layout.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/classrooms/page.tsx` | 1 | — |
+| [x] | `(teacher)/teacher/clubs/layout.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/clubs/members/layout.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/clubs/members/page.tsx` | 1 | — |
+| [x] | `(teacher)/teacher/clubs/news/layout.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/clubs/news/page.tsx` | 2 | — |
+| [x] | `(teacher)/teacher/clubs/notice/layout.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/clubs/notice/page.tsx` | 2 | — |
+| [x] | `(teacher)/teacher/clubs/page.tsx` | 1 | — |
+| [x] | `(teacher)/teacher/course-chat/page.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/course-contents/page.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/courses/[id]/page.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/courses/page.tsx` | 1 | — |
+| [x] | `(teacher)/teacher/exams/layout.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/exams/page.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/hostels/page.tsx` | 6 | — |
+| [x] | `(teacher)/teacher/id-card/layout.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/id-card/page.tsx` | 1 | — |
+| [x] | `(teacher)/teacher/layout.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/leaves/layout.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/leaves/page.tsx` | 1 | — |
+| [x] | `(teacher)/teacher/lessons/layout.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/lessons/page.tsx` | 1 | — |
+| [x] | `(teacher)/teacher/library/layout.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/library/page.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/live-classes/page.tsx` | 1 | — |
+| [x] | `(teacher)/teacher/marks/layout.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/marks/page.tsx` | 2 | — |
+| [x] | `(teacher)/teacher/materials/layout.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/materials/page.tsx` | 1 | — |
+| [x] | `(teacher)/teacher/notices/page.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/page.tsx` | 2 | — |
+| [x] | `(teacher)/teacher/profile/layout.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/profile/page.tsx` | 2 | — |
+| [x] | `(teacher)/teacher/salary/layout.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/salary/page.tsx` | 1 | — |
+| [x] | `(teacher)/teacher/schedule/layout.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/schedule/page.tsx` | 1 | — |
+| [x] | `(teacher)/teacher/subjects/layout.tsx` | 0 | — |
+| [x] | `(teacher)/teacher/subjects/page.tsx` | 1 | — |
+

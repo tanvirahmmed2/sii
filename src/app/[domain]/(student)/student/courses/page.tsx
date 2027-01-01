@@ -15,20 +15,24 @@ export default function StudentCoursesPage() {
   const [enrollments, setEnrollments] = useState<any[]>([]);
 
   useEffect(() => {
+    const controller = new AbortController();
     const loadEnrolled = async () => {
       try {
         setLoading(true);
-        const res = await fetch(getApiEndpoint('student/courses'));
+        const res = await fetch(getApiEndpoint('student/courses'), { signal: controller.signal });
         const data = await res.json();
+        if (controller.signal.aborted) return;
         if (!res.ok) throw new Error(data.error || 'Failed to load student courses.');
         setEnrollments(data.enrollments || []);
       } catch (err: any) {
+        if (err?.name === 'AbortError') return;
         toast.error(err.message || 'Failed to load student courses.');
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
     loadEnrolled();
+    return () => controller.abort();
   }, [getApiEndpoint]);
 
   return (

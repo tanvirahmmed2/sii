@@ -57,6 +57,8 @@ const FINANCE_CATEGORIES = [
   },
 ];
 
+const sharedOfficerMeInFlight = new Map<string, Promise<any>>();
+
 export default function OfficerSidebar({ isOpen, onClose }: any) {
   const { t } = useTranslation('common');
   const pathname = usePathname();
@@ -67,19 +69,26 @@ export default function OfficerSidebar({ isOpen, onClose }: any) {
   const [openCat, setOpenCat] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
-    async function loadOfficerSession() {
-      try {
-        const res = await fetch(getApiEndpoint('officer/me'));
-        if (res.ok) {
-          const data = await res.json();
-          setOfficer(data.officer || data.payload?.officer);
-          setPermissions(data.permissions || data.payload?.permissions || {});
-        }
-      } catch (err: any) {
-        console.warn('Failed to load officer permissions in Sidebar:', err);
-      }
+    let cancelled = false;
+    const url = getApiEndpoint('officer/me');
+    let p = sharedOfficerMeInFlight.get(url);
+    if (!p) {
+      p = fetch(url)
+        .then(async (res) => (res.ok ? res.json() : null))
+        .catch(() => null)
+        .finally(() => {
+          sharedOfficerMeInFlight.delete(url);
+        });
+      sharedOfficerMeInFlight.set(url, p);
     }
-    loadOfficerSession();
+    p.then((data) => {
+      if (cancelled || !data) return;
+      setOfficer(data.officer || data.payload?.officer);
+      setPermissions(data.permissions || data.payload?.permissions || {});
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [getApiEndpoint]);
 
   const allowedPkgList = Array.isArray(website?.allowed_control_modules)

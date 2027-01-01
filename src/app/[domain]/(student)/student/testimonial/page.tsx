@@ -26,10 +26,10 @@ const StudentTestimonialPage = () => {
     const [isExporting, setIsExporting] = useState<any>(false);
     const [feedback, setFeedback] = useState<any>(null);
     const docRef = useRef<any>(null);
-    const fetchTestimonials = async () => {
+    const fetchTestimonials = async (signal?: AbortSignal) => {
         try {
-            const res = await fetch(getApiEndpoint('student/testimonial'));
-            if (res.ok) {
+            const res = await fetch(getApiEndpoint('student/testimonial'), signal ? { signal } : undefined);
+            if (res.ok && !signal?.aborted) {
                 const data = await res.json();
                 const payload = data.payload || data || {};
                 setStudent(payload.student || data.student || null);
@@ -42,14 +42,16 @@ const StudentTestimonialPage = () => {
             }
         }
         catch (error: any) {
-            console.error('Error fetching testimonials:', error);
+            if (error?.name !== 'AbortError') console.error('Error fetching testimonials:', error);
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
     useEffect(() => {
-        fetchTestimonials();
+        const controller = new AbortController();
+        fetchTestimonials(controller.signal);
+        return () => controller.abort();
     }, [getApiEndpoint]);
     const handleApplySubmit = async (e: any) => {
         e.preventDefault();

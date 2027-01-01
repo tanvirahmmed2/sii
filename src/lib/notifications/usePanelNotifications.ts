@@ -31,6 +31,7 @@ export interface UsePanelNotificationsOptions {
 
 const sharedShownPopupKeys = new Set<string>();
 const sharedSeenIdsByStorage = new Map<string, Set<string>>();
+const sharedNotifInFlight = new Map<string, Promise<any>>();
 
 export function getDeviceNotificationPermission(): DevicePermissionState {
   if (typeof window === 'undefined' || typeof window.Notification === 'undefined') {
@@ -123,9 +124,17 @@ export function usePanelNotifications(options: UsePanelNotificationsOptions) {
       if (!apiUrl) return;
       if (!silent) setLoading(true);
       try {
-        const res = await fetch(`${apiUrl}${apiUrl.includes('?') ? '&' : '?'}limit=60`);
-        if (!res.ok) return;
-        const json = await res.json();
+        const reqUrl = `${apiUrl}${apiUrl.includes('?') ? '&' : '?'}limit=60`;
+        let reqPromise = sharedNotifInFlight.get(reqUrl);
+        if (!reqPromise) {
+          reqPromise = fetch(reqUrl)
+            .then(async (res) => (res.ok ? res.json() : null))
+            .finally(() => {
+              sharedNotifInFlight.delete(reqUrl);
+            });
+          sharedNotifInFlight.set(reqUrl, reqPromise);
+        }
+        const json = await reqPromise;
         if (!json?.success) return;
         const list: PanelNotificationItem[] = Array.isArray(json.notifications) ? json.notifications : [];
         const seenSet = getSeenSet(storageKey);

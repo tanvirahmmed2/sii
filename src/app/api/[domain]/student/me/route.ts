@@ -4,6 +4,8 @@ import { resolveWebsiteFromRequest } from 'src/lib/middleware/creator';
 import { getStudentSession, comparePassword, hashPassword } from 'src/lib/middleware/students';
 import { getWebsiteAcademicConfig } from 'src/lib/modules/academicConfig';
 import { uploadProfilePhoto300x300, cleanupReplacedCloudinaryAsset, CLOUDINARY_FOLDERS } from 'src/lib/database/cloudinary';
+import { fetchApiRedisCache, invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
+import { invalidateDocumentsCache } from 'src/lib/redis/redisClient';
 export async function GET(request: any, context: any) {
     try {
         const website = await resolveWebsiteFromRequest(request, context);
@@ -14,7 +16,13 @@ export async function GET(request: any, context: any) {
         if (!session || !session.isActive || !session.isVerified) {
             return NextResponse.json({ success: false, error: 'Unauthorized: Active verified student session required.' }, { status: 401 });
         }
-        const studentRes = await queryDb(`SELECT s.id, s.website_id,
+        if (session.website_id && String(session.website_id) !== String(website.id)) {
+            return NextResponse.json({ success: false, error: 'Forbidden: Cross-tenant access denied.' }, { status: 403 });
+        }
+        const responsePayload = await fetchApiRedisCache(
+            `api:actor_student:${website.id}:${session.id}:profile`,
+            async () => {
+                const studentRes = await queryDb(`SELECT s.id, s.website_id,
               COALESCE(s.registration_no, i.student_unique_id, i.data->>'registration_no', i.data->>'registration_number') AS registration_no,
               s.roll_no, s.is_completed, s.department_id, s.class_id, s.section_id, s.session_id,
               s.created_at, s.updated_at,
@@ -48,50 +56,54 @@ export async function GET(request: any, context: any) {
        LEFT JOIN website_student_exits wse ON wse.student_id = s.id AND wse.website_id = s.website_id
        WHERE s.id = $1 AND s.website_id = $2
        LIMIT 1`, [session.id, website.id]);
-        if (studentRes.rows.length === 0) {
+                if (studentRes.rows.length === 0) return null;
+                const academicConfig = await getWebsiteAcademicConfig(website);
+                const student = studentRes.rows[0];
+                const [addrRes, guardRes, picRes, sigRes] = await Promise.all([
+                    queryDb(`SELECT * FROM website_student_addresses WHERE student_id = $1 LIMIT 1`, [student.id]).catch(() => ({ rows: [] })),
+                    queryDb(`SELECT * FROM website_student_guardians WHERE student_id = $1 LIMIT 1`, [student.id]).catch(() => ({ rows: [] })),
+                    queryDb(`SELECT * FROM website_student_pictures WHERE student_id = $1 ORDER BY is_primary DESC, id DESC LIMIT 1`, [student.id]).catch(() => ({ rows: [] })),
+                    queryDb(`SELECT * FROM website_student_signatures WHERE student_id = $1 LIMIT 1`, [student.id]).catch(() => ({ rows: [] })),
+                ]);
+                const address = addrRes.rows[0] ? { ...addrRes.rows[0], ...(addrRes.rows[0].data || {}) } : null;
+                const guardian = guardRes.rows[0] ? { ...guardRes.rows[0], ...(guardRes.rows[0].data || {}) } : null;
+                const picture = picRes.rows[0] || null;
+                const signature = sigRes.rows[0] || null;
+                const enrichedStudent = {
+                    ...student,
+                    registration_number: student.registration_no || student.student_unique_id || 'N/A',
+                    registration_no: student.registration_no || student.student_unique_id || 'N/A',
+                    class_name: student.class_name || 'General Enrollment',
+                    roll: student.roll_no,
+                    phone: student.number,
+                    address: address?.present_address || '',
+                    present_address: address?.present_address || '',
+                    permanent_address: address?.permanent_address || '',
+                    father_name: guardian?.father_name || '',
+                    father_phone: guardian?.father_phone || '',
+                    mother_name: guardian?.mother_name || '',
+                    mother_phone: guardian?.mother_phone || '',
+                    photo_url: picture?.image_url || null,
+                    signature_url: signature?.signature_url || null,
+                };
+                return {
+                    student: enrichedStudent,
+                    academicConfig,
+                    address,
+                    guardian,
+                    picture,
+                    signature,
+                };
+            },
+            180
+        );
+        if (!responsePayload) {
             return NextResponse.json({ success: false, error: 'Student not found.' }, { status: 404 });
         }
-        const academicConfig = await getWebsiteAcademicConfig(website);
-        const student = studentRes.rows[0];
-        const [addrRes, guardRes, picRes, sigRes] = await Promise.all([
-            queryDb(`SELECT * FROM website_student_addresses WHERE student_id = $1 LIMIT 1`, [student.id]).catch(() => ({ rows: [] })),
-            queryDb(`SELECT * FROM website_student_guardians WHERE student_id = $1 LIMIT 1`, [student.id]).catch(() => ({ rows: [] })),
-            queryDb(`SELECT * FROM website_student_pictures WHERE student_id = $1 ORDER BY is_primary DESC, id DESC LIMIT 1`, [student.id]).catch(() => ({ rows: [] })),
-            queryDb(`SELECT * FROM website_student_signatures WHERE student_id = $1 LIMIT 1`, [student.id]).catch(() => ({ rows: [] })),
-        ]);
-        const address = addrRes.rows[0] ? { ...addrRes.rows[0], ...(addrRes.rows[0].data || {}) } : null;
-        const guardian = guardRes.rows[0] ? { ...guardRes.rows[0], ...(guardRes.rows[0].data || {}) } : null;
-        const picture = picRes.rows[0] || null;
-        const signature = sigRes.rows[0] || null;
-        const enrichedStudent = {
-            ...student,
-            registration_number: student.registration_no || student.student_unique_id || 'N/A',
-            registration_no: student.registration_no || student.student_unique_id || 'N/A',
-            class_name: student.class_name || 'General Enrollment',
-            roll: student.roll_no,
-            phone: student.number,
-            address: address?.present_address || '',
-            present_address: address?.present_address || '',
-            permanent_address: address?.permanent_address || '',
-            father_name: guardian?.father_name || '',
-            father_phone: guardian?.father_phone || '',
-            mother_name: guardian?.mother_name || '',
-            mother_phone: guardian?.mother_phone || '',
-            photo_url: picture?.image_url || null,
-            signature_url: signature?.signature_url || null,
-        };
-        const responsePayload = {
-            student: enrichedStudent,
-            academicConfig,
-            address,
-            guardian,
-            picture,
-            signature,
-        };
         return NextResponse.json({
             success: true,
-            student: enrichedStudent,
-            academicConfig,
+            student: responsePayload.student,
+            academicConfig: responsePayload.academicConfig,
             payload: responsePayload,
             paylod: responsePayload,
         });
@@ -111,6 +123,9 @@ export async function PUT(request: any, context: any) {
         const session = await getStudentSession(request);
         if (!session || !session.isActive || !session.isVerified) {
             return NextResponse.json({ success: false, error: 'Unauthorized: Active verified student session required.' }, { status: 401 });
+        }
+        if (session.website_id && String(session.website_id) !== String(website.id)) {
+            return NextResponse.json({ success: false, error: 'Forbidden: Cross-tenant access denied.' }, { status: 403 });
         }
         const body = await request.json().catch(() => ({}));
         const studentRes = await queryDb(`SELECT s.id, i.password, i.name, i.number, i.email, i.data AS info_data
@@ -275,6 +290,12 @@ export async function PUT(request: any, context: any) {
          ON CONFLICT (student_id) DO UPDATE
          SET signature_url = EXCLUDED.signature_url, updated_at = CURRENT_TIMESTAMP`, [website.id, session.id, signatureUrl]);
         }
+        await Promise.all([
+            invalidateApiRedisNamespace('actor_student', `${website.id}:${session.id}`),
+            invalidateApiRedisNamespace('student_profile', `${website.id}:${session.id}`),
+            invalidateApiRedisNamespace('student_dashboard', `${website.id}:${session.id}`),
+            invalidateDocumentsCache(website.id),
+        ]);
         return NextResponse.json({
             success: true,
             message: 'Student profile updated successfully!',

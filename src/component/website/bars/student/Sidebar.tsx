@@ -7,23 +7,7 @@ import { TenantWebsiteContext } from 'src/component/helper/WebsiteContext';
 const Sidebar = () => {
     const { t } = useTranslation('common');
     const pathname = usePathname();
-    const { studentSidebar, setStudentSidebar, tenantUrl, getApiEndpoint } = useContext<any>(TenantWebsiteContext);
-    const [isClubMember, setIsClubMember] = useState<any>(false);
-    useEffect(() => {
-        async function checkClubMember() {
-            try {
-                const res = await fetch(getApiEndpoint('student/clubs'));
-                const data = await res.json();
-                if (data?.success && (data?.payload?.isClubMember || data?.paylod?.isClubMember)) {
-                    setIsClubMember(true);
-                }
-            }
-            catch (err: any) {
-                console.error('Error checking club membership status:', err);
-            }
-        }
-        checkClubMember();
-    }, [getApiEndpoint]);
+    const { studentSidebar, setStudentSidebar, tenantUrl } = useContext<any>(TenantWebsiteContext);
     const studentLinks = [
         { label: 'Dashboard', href: '/student' },
         { label: 'Classrooms', href: '/student/classrooms' },

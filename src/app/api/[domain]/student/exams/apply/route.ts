@@ -5,6 +5,7 @@ import { getStudentSession } from 'src/lib/middleware/students';
 import { getWebsiteAcademicConfig } from 'src/lib/modules/academicConfig';
 import { notifyAdminAllowed } from 'src/lib/notifications/service';
 import { invalidateExamsCache } from 'src/lib/redis/redisClient';
+import { invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 import {
   dispatchExamNotification,
   isStudentEligibleForExam,
@@ -25,6 +26,12 @@ export async function POST(request: any, context: any) {
       return NextResponse.json(
         { success: false, error: 'Unauthorized: Active verified student session required.' },
         { status: 401 }
+      );
+    }
+    if (session.website_id && String(session.website_id) !== String(website.id)) {
+      return NextResponse.json(
+        { success: false, error: 'Forbidden: Access denied to foreign institution resources.' },
+        { status: 403 }
       );
     }
 
@@ -154,6 +161,8 @@ export async function POST(request: any, context: any) {
         referenceId: reg.candidate?.id,
       }).catch(() => {}),
       invalidateExamsCache(website.id),
+      invalidateApiRedisNamespace('student_exams', `${website.id}:${session.id}`),
+      invalidateApiRedisNamespace('student_admit_cards', `${website.id}:${session.id}`),
     ]);
 
     return NextResponse.json({

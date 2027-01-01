@@ -15,10 +15,11 @@ export default function StudentAssignmentsPage() {
     const [submissionText, setSubmissionText] = useState<any>('');
     const [submissionUrl, setSubmissionUrl] = useState<any>('');
     const [submitting, setSubmitting] = useState<any>(false);
-    const fetchAssignments = async () => {
+    const fetchAssignments = async (signal?: AbortSignal) => {
         setLoading(true);
         try {
-            const res = await studentFetch(getApiEndpoint, 'student/assignments');
+            const res = await studentFetch(getApiEndpoint, 'student/assignments', signal ? { signal } : undefined);
+            if (signal?.aborted) return;
             if (res.ok) {
                 const data = await res.json();
                 setAssignments(data.assignments || data.payload?.assignments || []);
@@ -28,15 +29,18 @@ export default function StudentAssignmentsPage() {
             }
         }
         catch (err: any) {
+            if (err?.name === 'AbortError') return;
             console.error(err);
             toast.error('Network error loading assignments.');
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
     useEffect(() => {
-        fetchAssignments();
+        const controller = new AbortController();
+        fetchAssignments(controller.signal);
+        return () => controller.abort();
     }, [getApiEndpoint]);
     const openSubmitModal = (assign: any) => {
         setSelectedAssignment(assign);
@@ -108,7 +112,7 @@ export default function StudentAssignmentsPage() {
             {t("Review assignment deadlines, upload solutions, and track grading feedback.")}</p>
         </div>
 
-        <button type="button" onClick={fetchAssignments} className="magic-btn-secondary text-xs py-1.5 cursor-pointer self-start sm:self-auto">
+        <button type="button" onClick={() => fetchAssignments()} className="magic-btn-secondary text-xs py-1.5 cursor-pointer self-start sm:self-auto">
           {t("Refresh Roster")}</button>
       </div>
 

@@ -15,23 +15,25 @@ const RoutinePage = () => {
         return daysOfWeek.includes(today) ? today : 'Sunday';
     });
     useEffect(() => {
+        const controller = new AbortController();
         const fetchRoutine = async () => {
             try {
-                const res = await fetch(getApiEndpoint('student/routine'));
-                if (res.ok) {
+                const res = await fetch(getApiEndpoint('student/routine'), { signal: controller.signal });
+                if (res.ok && !controller.signal.aborted) {
                     const data = await res.json();
                     const list = data.payload?.routine || data.paylod?.routine || data.routine || [];
                     setRoutine(list);
                 }
             }
             catch (error: any) {
-                console.error('Error fetching routine:', error);
+                if (error?.name !== 'AbortError') console.error('Error fetching routine:', error);
             }
             finally {
-                setLoading(false);
+                if (!controller.signal.aborted) setLoading(false);
             }
         };
         fetchRoutine();
+        return () => controller.abort();
     }, [getApiEndpoint]);
     if (loading) {
         return <TenantLoader fullScreen={false}/>;

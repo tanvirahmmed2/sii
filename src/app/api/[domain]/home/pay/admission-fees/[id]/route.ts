@@ -52,6 +52,7 @@ export async function GET(request: any, context: any) {
         const appRes = await queryDb(`
       SELECT a.id, a.application_no, a.applicant_name, a.email, a.phone,
              a.status, a.admission_id, adm.title AS circular_title,
+             adm.department_id, adm.class_id, adm.session_id, adm.semester_id,
              COALESCE(af.amount, 0) AS fee_amount,
              COALESCE(af.currency, 'BDT') AS fee_currency
       FROM website_admission_applicants a
@@ -71,6 +72,12 @@ export async function GET(request: any, context: any) {
             }, { status: 404 });
         }
         const row = appRes.rows[0];
+        const scopedAdmGateways = await fetchAssignedGatewaysForPurpose(website.id, 'admission_fees', {
+            departmentId: row.department_id ? Number(row.department_id) : null,
+            classId: row.class_id ? Number(row.class_id) : null,
+            sessionId: row.session_id ? Number(row.session_id) : null,
+            semesterId: row.semester_id ? Number(row.semester_id) : null,
+        });
         const applicant = {
             id: row.id,
             application_no: row.application_no,
@@ -126,7 +133,7 @@ export async function GET(request: any, context: any) {
                 total_due_amount: ['paid', 'completed'].includes(String(invoice.payment_status || '').toLowerCase()) ? 0 : invoice.net_due,
                 currency: applicant.fee_currency || 'BDT'
             },
-            available_gateways: sanitizedGateways
+            available_gateways: scopedAdmGateways
         });
     }
     catch (error: any) {
@@ -165,10 +172,12 @@ export async function POST(request: any, context: any) {
         }
         const appRes = await queryDb(`
           SELECT a.id, a.application_no, a.applicant_name, a.email, a.phone, a.status,
+                 adm.department_id, adm.class_id, adm.session_id, adm.semester_id,
                  COALESCE(af.amount, 0) AS fee_amount,
                  COALESCE(af.currency, 'BDT') AS fee_currency,
                  p.invoice_no, p.payment_status
           FROM website_admission_applicants a
+          LEFT JOIN website_admissions adm ON adm.id = a.admission_id AND adm.website_id = a.website_id
           LEFT JOIN website_admission_fees af ON af.admission_id = a.admission_id AND af.status = 'active'
           LEFT JOIN website_admission_fee_payments p ON p.applicant_id = a.id
           WHERE a.website_id = $1 AND (CAST(a.id AS TEXT) = $2 OR a.application_no = $2)
@@ -197,6 +206,10 @@ export async function POST(request: any, context: any) {
             payerName: app.applicant_name,
             payerEmail: app.email,
             payerPhone: payment_details.phone || app.phone,
+            departmentId: app.department_id ? Number(app.department_id) : null,
+            classId: app.class_id ? Number(app.class_id) : null,
+            sessionId: app.session_id ? Number(app.session_id) : null,
+            semesterId: app.semester_id ? Number(app.semester_id) : null,
             preferredGateway: gw,
             gatewayAccountId: gateway_account_id ? Number(gateway_account_id) : null,
             isPublicCheckout: true,

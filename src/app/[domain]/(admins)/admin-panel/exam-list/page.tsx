@@ -125,7 +125,7 @@ export default function ExamListPage() {
         }
         loadMeta();
     }, [domain]);
-    const fetchExams = useCallback(async (page: any = 1) => {
+    const fetchExams = useCallback(async (page: any = 1, signal?: AbortSignal) => {
         setLoading(true);
         try {
             const qParams = new URLSearchParams({
@@ -150,7 +150,7 @@ export default function ExamListPage() {
                 qParams.append('exam_type', selectedTypeFilter as any);
             if (selectedStatus !== 'all')
                 qParams.append('status', selectedStatus as any);
-            const res = await fetch(`/api/${domain}/admin-panel/exams?${qParams.toString()}`);
+            const res = await fetch(`/api/${domain}/admin-panel/exams?${qParams.toString()}`, { signal });
             if (res.ok) {
                 const data = await res.json();
                 if (data.academic_config) {
@@ -163,17 +163,22 @@ export default function ExamListPage() {
             }
         }
         catch (err: any) {
+            if (err?.name === 'AbortError') return;
             console.error('Error fetching exams:', err);
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     }, [domain, searchTerm, selectedDepartment, selectedClass, selectedSession, selectedSemester, selectedSection, selectedCategory, selectedTypeFilter, selectedStatus]);
     useEffect(() => {
+        const controller = new AbortController();
         const timer = setTimeout(() => {
-            fetchExams(1);
+            fetchExams(1, controller.signal);
         }, 250);
-        return () => clearTimeout(timer);
+        return () => {
+            clearTimeout(timer);
+            controller.abort();
+        };
     }, [fetchExams]);
     const handleOpenCreate = () => {
         setEditingExam(null);

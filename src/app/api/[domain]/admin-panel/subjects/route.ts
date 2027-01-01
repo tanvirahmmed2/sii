@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { getAdminModuleActionPermissions, verifyAdminModuleAccess } from 'src/lib/middleware/admin';
 import { getWebsiteAcademicConfig } from 'src/lib/modules/academicConfig';
+import { buildApiCacheKey, fetchApiRedisCache, invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 
 const SUBJECT_MODULES = ['subjects', 'academic-subject', 'class-routine', 'routine'];
 async function verifyAdminAccess(request: any, context: any, action: any = 'view') {
@@ -15,9 +16,12 @@ export async function GET(request: any, context: any) {
             return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
         }
 
-        const [result, academicConfig] = await Promise.all([
-            queryDb(
-                `SELECT s.id,
+        const cached = await fetchApiRedisCache(
+            buildApiCacheKey('subjects', auth.website.id, request.url),
+            async () => {
+                const [result, academicConfig] = await Promise.all([
+                    queryDb(
+                        `SELECT s.id,
                         s.website_id,
                         s.name,
                         s.code,
@@ -29,18 +33,22 @@ export async function GET(request: any, context: any) {
                  FROM website_subjects s
                  WHERE s.website_id = $1
                  ORDER BY s.name ASC`,
-                [auth.website.id]
-            ),
-            getWebsiteAcademicConfig(auth.website),
-        ]);
+                        [auth.website.id]
+                    ),
+                    getWebsiteAcademicConfig(auth.website),
+                ]);
+                return { subjects: result.rows, academicConfig };
+            },
+            180
+        );
 
         return NextResponse.json({
             success: true,
-            academicConfig,
+            academicConfig: cached.academicConfig,
             permissions: getAdminModuleActionPermissions(auth, SUBJECT_MODULES),
-            subjects: result.rows,
+            subjects: cached.subjects,
             payload: {
-                subjects: result.rows,
+                subjects: cached.subjects,
             },
         });
     } catch (error: any) {
@@ -82,6 +90,11 @@ export async function POST(request: any, context: any) {
             ]
         );
 
+        await Promise.all([
+            invalidateApiRedisNamespace('subjects', auth.website.id),
+            invalidateApiRedisNamespace('student_subjects', auth.website.id),
+            invalidateApiRedisNamespace('teacher_subjects', auth.website.id),
+        ]);
         return NextResponse.json({
             success: true,
             subject: insertRes.rows[0],
@@ -141,6 +154,11 @@ export async function PUT(request: any, context: any) {
             [id, auth.website.id]
         );
 
+        await Promise.all([
+            invalidateApiRedisNamespace('subjects', auth.website.id),
+            invalidateApiRedisNamespace('student_subjects', auth.website.id),
+            invalidateApiRedisNamespace('teacher_subjects', auth.website.id),
+        ]);
         return NextResponse.json({
             success: true,
             subject: {
@@ -178,6 +196,11 @@ export async function DELETE(request: any, context: any) {
             return NextResponse.json({ success: false, error: 'Subject not found.' }, { status: 404 });
         }
 
+        await Promise.all([
+            invalidateApiRedisNamespace('subjects', auth.website.id),
+            invalidateApiRedisNamespace('student_subjects', auth.website.id),
+            invalidateApiRedisNamespace('teacher_subjects', auth.website.id),
+        ]);
         return NextResponse.json({
             success: true,
             message: `Subject "${delRes.rows[0].name}" deleted successfully.`,

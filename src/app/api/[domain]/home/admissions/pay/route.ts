@@ -219,6 +219,7 @@ export async function POST(request: any, context: any) {
 
         const appRes = await client.query(`
           SELECT a.id, a.admission_id, a.application_no, a.applicant_name, a.email, a.phone,
+                 c.department_id, c.class_id, c.session_id, c.semester_id,
                  COALESCE(af.amount, 0) AS fee_amount,
                  COALESCE(af.currency, 'BDT') AS fee_currency,
                  p.invoice_no, p.payment_status
@@ -251,6 +252,10 @@ export async function POST(request: any, context: any) {
             payerName: applicant.applicant_name,
             payerEmail: applicant.email,
             payerPhone: payment_details.phone || applicant.phone,
+            departmentId: applicant.department_id ? Number(applicant.department_id) : null,
+            classId: applicant.class_id ? Number(applicant.class_id) : null,
+            sessionId: applicant.session_id ? Number(applicant.session_id) : null,
+            semesterId: applicant.semester_id ? Number(applicant.semester_id) : null,
             preferredGateway: gw || null,
             gatewayAccountId: gateway_account_id ? Number(gateway_account_id) : null,
             isPublicCheckout: true,

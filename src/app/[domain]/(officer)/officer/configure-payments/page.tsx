@@ -16,6 +16,7 @@ import {
   FiActivity,
 } from 'react-icons/fi';
 import useTranslation from 'next-translate/useTranslation';
+import ScopedGatewayAllocationPanels from '@/component/payments/ScopedGatewayAllocationPanels';
 
 const GATEWAY_NAMES: Record<string, string> = {
   cash_counter: 'Institutional Cash Counter / Fund',
@@ -108,6 +109,11 @@ export default function ConfigurePaymentsPage() {
   const [universalFallbackId, setUniversalFallbackId] = useState('');
   const [pendingRouteAccountByPurpose, setPendingRouteAccountByPurpose] = useState<Record<string, string>>({});
   const [savingRoute, setSavingRoute] = useState<string | null>(null);
+  const [scopeOptions, setScopeOptions] = useState<any>({
+    hostels: [],
+    departments: [],
+    funds: [],
+  });
 
   // Checkout lifecycle simulator (Create -> Check -> Verify)
   const [simTask, setSimTask] = useState('education_fees');
@@ -137,6 +143,11 @@ export default function ConfigurePaymentsPage() {
     setFeePurposes(data.feePurposes || data.fee_purposes || []);
     setPortalCurrencies(data.currencies || []);
     setMetrics(data.metrics || {});
+    setScopeOptions({
+      hostels: data.hostels || [],
+      departments: data.departments || [],
+      funds: data.funds || [],
+    });
 
     const universalMatch = allAssignments.find((a: any) => a.purpose === 'all_fees' && a.is_primary) ||
       allAssignments.find((a: any) => a.purpose === 'all_fees');
@@ -404,7 +415,16 @@ export default function ConfigurePaymentsPage() {
     }
     setSavingRoute(purposeCode);
     try {
-      const existingForPurpose = assignments.filter((a: any) => a.purpose === purposeCode && !a.hostel_id);
+      const existingForPurpose = assignments.filter(
+        (a: any) =>
+          a.purpose === purposeCode &&
+          !a.hostel_id &&
+          !a.department_id &&
+          !a.class_id &&
+          !a.session_id &&
+          !a.semester_id &&
+          !a.section_id
+      );
       const res = await fetch(`/api/${domain}/officer/configure/payments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1267,7 +1287,17 @@ export default function ConfigurePaymentsPage() {
             {feePurposes
               .filter((fp) => fp.code !== 'all_fees')
               .map((fp) => {
-                const purposeRoutes = assignments.filter((a) => a.purpose === fp.code && !a.hostel_id && a.gateway_account_id);
+                const purposeRoutes = assignments.filter(
+                  (a) =>
+                    a.purpose === fp.code &&
+                    !a.hostel_id &&
+                    !a.department_id &&
+                    !a.class_id &&
+                    !a.session_id &&
+                    !a.semester_id &&
+                    !a.section_id &&
+                    a.gateway_account_id
+                );
                 const assignedIds = new Set(purposeRoutes.map((r) => Number(r.gateway_account_id)));
                 const availableToAdd = accounts.filter((a) => a.is_active && !assignedIds.has(Number(a.id)));
                 const isSaving = savingRoute === fp.code;
@@ -1360,6 +1390,20 @@ export default function ConfigurePaymentsPage() {
                 );
               })}
           </div>
+
+          <ScopedGatewayAllocationPanels
+            domain={domain}
+            apiBasePath="officer"
+            accounts={accounts}
+            assignments={assignments}
+            hostels={scopeOptions.hostels || []}
+            departments={scopeOptions.departments || []}
+            funds={scopeOptions.funds || []}
+            websiteCurrency={websiteCurrency}
+            onChanged={loadData}
+            onToast={setToast}
+            t={__t}
+          />
         </div>
       )}
 

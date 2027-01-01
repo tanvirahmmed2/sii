@@ -141,9 +141,13 @@ export const ContextProvider = ({ children }: any) => {
         setCurrencyState(initialStored);
         setCurrencySymbol(CURRENCY_SYMBOL_MAP[initialStored] || '৳');
 
+        if (isTenantScope(pathnameRef.current || '')) {
+            return;
+        }
+        const controller = new AbortController();
         async function loadCurrencies() {
             try {
-                const res = await fetch('/api/home/currencies');
+                const res = await fetch('/api/home/currencies', { signal: controller.signal });
                 const data = await res.json();
                 if (data.success && Array.isArray(data.currencies) && data.currencies.length > 0) {
                     const activeList = data.currencies.filter((c: any) => String(c.code || '').trim());
@@ -159,12 +163,14 @@ export const ContextProvider = ({ children }: any) => {
                         } catch (_: any) {}
                     }
                 }
-            } catch (_: any) {
+            } catch (err: any) {
+                if (err?.name === 'AbortError') return;
                 setCurrencyState(initialStored);
                 setCurrencySymbol(CURRENCY_SYMBOL_MAP[initialStored] || '৳');
             }
         }
         loadCurrencies();
+        return () => controller.abort();
     }, []);
     useEffect(() => {
         try {

@@ -42,14 +42,12 @@ function ExamAdmitCardsContent() {
         remarks: '',
         auto_generate_admit: false
     });
+    const [studentsLoaded, setStudentsLoaded] = useState(false);
     useEffect(() => {
         if (!domain) return;
         async function loadMeta() {
             try {
-                const [res, stuRes] = await Promise.all([
-                    fetch(`/api/${domain}/admin-panel/exams/meta`),
-                    fetch(`/api/${domain}/admin-panel/students?limit=200`).catch(() => null),
-                ]);
+                const res = await fetch(`/api/${domain}/admin-panel/exams/meta`);
                 if (res.ok) {
                     const data = await res.json();
                     setMeta({
@@ -61,10 +59,6 @@ function ExamAdmitCardsContent() {
                         setRegExamId(String(data.exams[0].id));
                     }
                 }
-                if (stuRes && stuRes.ok) {
-                    const stuData = await stuRes.json();
-                    setStudentsList(stuData.students || stuData.data || []);
-                }
             }
             catch (err: any) {
                 console.error('Failed to load metadata:', err);
@@ -72,6 +66,23 @@ function ExamAdmitCardsContent() {
         }
         loadMeta();
     }, [domain]);
+
+    useEffect(() => {
+        if (!domain || !regPanelOpen || regMode !== 'single' || studentsLoaded) return;
+        const controller = new AbortController();
+        fetch(`/api/${domain}/admin-panel/students?limit=200`, { signal: controller.signal })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((stuData) => {
+                if (stuData) {
+                    setStudentsList(stuData.students || stuData.data || []);
+                    setStudentsLoaded(true);
+                }
+            })
+            .catch((err: any) => {
+                if (err?.name !== 'AbortError') console.error('Failed to load students:', err);
+            });
+        return () => controller.abort();
+    }, [domain, regPanelOpen, regMode, studentsLoaded]);
 
     useEffect(() => {
         if (!regExamId) {

@@ -26,25 +26,27 @@ export default function StudentExamsPage() {
   const [submittingExam, setSubmittingExam] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
 
-  const fetchStudentExams = useCallback(async () => {
+  const fetchStudentExams = useCallback(async (signal?: AbortSignal) => {
     try {
-      const res = await fetch(getApiEndpoint('student/exams'));
-      if (res.ok) {
+      const res = await fetch(getApiEndpoint('student/exams'), signal ? { signal } : undefined);
+      if (res.ok && !signal?.aborted) {
         const data = await res.json();
         setExams(data.exams || []);
         setRoutines(data.routines || []);
         setOnlinePapers(data.online_papers || []);
         setStudent(data.student || null);
       }
-    } catch (error) {
-      console.error('Error fetching student exams:', error);
+    } catch (error: any) {
+      if (error?.name !== 'AbortError') console.error('Error fetching student exams:', error);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getApiEndpoint]);
 
   useEffect(() => {
-    fetchStudentExams();
+    const controller = new AbortController();
+    fetchStudentExams(controller.signal);
+    return () => controller.abort();
   }, [fetchStudentExams]);
 
   useEffect(() => {

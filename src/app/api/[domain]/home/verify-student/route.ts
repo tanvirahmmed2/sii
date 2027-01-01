@@ -39,7 +39,11 @@ export async function GET(request: any, context: any) {
           `SELECT s.id,
                   s.registration_no AS registration_number,
                   s.roll_no,
-                  s.status,
+                  CASE
+                    WHEN EXISTS (SELECT 1 FROM website_student_exits ex WHERE ex.student_id = s.id AND ex.website_id = s.website_id) THEN 'exited'
+                    WHEN COALESCE(s.is_completed, TRUE) THEN 'active'
+                    ELSE 'pending'
+                  END AS status,
                   i.student_unique_id,
                   COALESCE(i.name, i.data->>'name', 'Student') AS name,
                   c.name AS class_name,

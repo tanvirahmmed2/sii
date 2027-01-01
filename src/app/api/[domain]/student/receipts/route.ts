@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { resolveWebsiteFromRequest } from 'src/lib/middleware/creator';
 import { getStudentSession } from 'src/lib/middleware/students';
+import { fetchDocumentsCache } from 'src/lib/redis/redisClient';
 export async function GET(request: any, context: any) {
     try {
         const website = await resolveWebsiteFromRequest(request, context);
@@ -11,6 +12,9 @@ export async function GET(request: any, context: any) {
         const session = await getStudentSession(request);
         if (!session || !session.isActive || !session.isVerified) {
             return NextResponse.json({ success: false, error: 'Unauthorized: Active verified student session required.' }, { status: 401 });
+        }
+        if (session.website_id && String(session.website_id) !== String(website.id)) {
+            return NextResponse.json({ success: false, error: 'Forbidden: Access denied to foreign institution resources.' }, { status: 403 });
         }
         const studentRes = await queryDb(`SELECT s.id, s.website_id, s.registration_no, s.roll_no, s.department_id, s.class_id, s.section_id,
               COALESCE(i.name, i.data->>'name') AS name,
@@ -91,34 +95,32 @@ export async function GET(request: any, context: any) {
         }
         let template = null;
         try {
-            const tplRes = await queryDb(`SELECT wt.id, wt.name,
-                COALESCE(wt.custom_puck_data, st.puck_data) AS puck_data,
-                COALESCE(wt.custom_puck_back_data, st.puck_back_data) AS puck_back_data,
-                wt.custom_puck_data, wt.custom_puck_back_data,
-                COALESCE(wt.custom_html, st.html_content) AS html_content,
-                COALESCE(wt.custom_html_back, st.html_back_content) AS html_back_content,
-                COALESCE(wt.custom_css, st.css_content) AS css_content,
-                COALESCE(wt.dimension_width, st.dimension_width) AS dimension_width,
-                COALESCE(wt.dimension_height, st.dimension_height) AS dimension_height,
-                COALESCE(wt.dimension_unit, st.dimension_unit) AS dimension_unit
-         FROM website_payment_receipt_templates wt
-         LEFT JOIN system_payment_receipt_templates st ON wt.system_template_id = st.id
-         WHERE wt.website_id = $1 AND wt.is_default = TRUE
-         LIMIT 1`, [website.id]);
-            if (tplRes.rows.length > 0) {
-                template = tplRes.rows[0];
-            }
-            if (!template) {
-                const sysTplRes = await queryDb(`SELECT id, name, puck_data, puck_back_data, html_content, html_back_content, css_content,
-                  dimension_width, dimension_height, dimension_unit
-           FROM system_payment_receipt_templates
-           WHERE is_active = TRUE
-           ORDER BY is_system_default DESC, id ASC
-           LIMIT 1`);
-                if (sysTplRes.rows.length > 0) {
-                    template = sysTplRes.rows[0];
+            template = await fetchDocumentsCache(website.id, 'payment_receipt_template:default', async () => {
+                const tplRes = await queryDb(`SELECT wt.id, wt.name,
+                    COALESCE(wt.custom_puck_data, st.puck_data) AS puck_data,
+                    COALESCE(wt.custom_puck_back_data, st.puck_back_data) AS puck_back_data,
+                    wt.custom_puck_data, wt.custom_puck_back_data,
+                    COALESCE(wt.custom_html, st.html_content) AS html_content,
+                    COALESCE(wt.custom_html_back, st.html_back_content) AS html_back_content,
+                    COALESCE(wt.custom_css, st.css_content) AS css_content,
+                    COALESCE(wt.dimension_width, st.dimension_width) AS dimension_width,
+                    COALESCE(wt.dimension_height, st.dimension_height) AS dimension_height,
+                    COALESCE(wt.dimension_unit, st.dimension_unit) AS dimension_unit
+             FROM website_payment_receipt_templates wt
+             LEFT JOIN system_payment_receipt_templates st ON wt.system_template_id = st.id
+             WHERE wt.website_id = $1 AND wt.is_default = TRUE
+             LIMIT 1`, [website.id]);
+                if (tplRes.rows.length > 0) {
+                    return tplRes.rows[0];
                 }
-            }
+                const sysTplRes = await queryDb(`SELECT id, name, puck_data, puck_back_data, html_content, html_back_content, css_content,
+                      dimension_width, dimension_height, dimension_unit
+               FROM system_payment_receipt_templates
+               WHERE is_active = TRUE
+               ORDER BY is_system_default DESC, id ASC
+               LIMIT 1`);
+                return sysTplRes.rows[0] || null;
+            }, 300);
         }
         catch (e: any) {
             console.warn('Error fetching payment receipt template:', e);

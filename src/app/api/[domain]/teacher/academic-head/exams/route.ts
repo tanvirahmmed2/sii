@@ -143,7 +143,7 @@ export async function GET(request: any, context: any) {
              FROM website_students s
              LEFT JOIN website_student_info info ON info.student_id = s.id AND info.website_id = s.website_id
              WHERE s.website_id = $1
-               AND COALESCE(s.is_active, TRUE) = TRUE
+               AND COALESCE(info.is_active, TRUE) = TRUE
                AND (s.${scopeCol} = ANY($2::bigint[]) OR $3 = TRUE)
              ORDER BY s.roll_no ASC NULLS LAST, s.id ASC
              LIMIT 300`,

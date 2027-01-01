@@ -8,6 +8,7 @@ import {
   evaluatePaperSubmission,
   syncAttemptScoreToMarks,
 } from 'src/lib/exams/examHelpers';
+import { invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 
 async function fetchPaperQuestionsWithOptions(websiteId: number | string, paperId: number | string) {
   const qRes = await queryDb(
@@ -48,6 +49,9 @@ export async function GET(request: any, context: any) {
     const session = await getStudentSession(request);
     if (!session || !session.isActive || !session.isVerified) {
       return NextResponse.json({ success: false, error: 'Unauthorized student session.' }, { status: 401 });
+    }
+    if (session.website_id && String(session.website_id) !== String(website.id)) {
+      return NextResponse.json({ success: false, error: 'Forbidden: Cross-tenant access denied.' }, { status: 403 });
     }
     const { searchParams } = new URL(request.url);
     const paperId = searchParams.get('paper_id');
@@ -168,6 +172,9 @@ export async function POST(request: any, context: any) {
     if (!session || !session.isActive || !session.isVerified) {
       return NextResponse.json({ success: false, error: 'Unauthorized student session.' }, { status: 401 });
     }
+    if (session.website_id && String(session.website_id) !== String(website.id)) {
+      return NextResponse.json({ success: false, error: 'Forbidden: Cross-tenant access denied.' }, { status: 403 });
+    }
     const body = await request.json();
     const { action = 'submit', paper_id, answers = {}, violation_type, details = {} } = body;
 
@@ -185,6 +192,21 @@ export async function POST(request: any, context: any) {
     const paper = paperRes.rows[0];
     if (paper.visibility !== 'public' || paper.exam_category !== 'online') {
       return NextResponse.json({ success: false, error: 'Only public online papers accept submissions.' }, { status: 403 });
+    }
+    const academicConfig = await getWebsiteAcademicConfig(website);
+    const stuScopeRes = await queryDb(
+      `SELECT id, department_id, session_id, semester_id, class_id, section_id
+       FROM website_students WHERE id = $1 AND website_id = $2 LIMIT 1`,
+      [session.id, website.id]
+    );
+    if (stuScopeRes.rows.length === 0) {
+      return NextResponse.json({ success: false, error: 'Student not found.' }, { status: 404 });
+    }
+    if (!isStudentMatchingAcademicScope(paper, stuScopeRes.rows[0], academicConfig)) {
+      return NextResponse.json(
+        { success: false, error: 'You are not enrolled in the academic scope for this exam paper.' },
+        { status: 403 }
+      );
     }
 
     let attemptRes = await queryDb(
@@ -265,6 +287,10 @@ export async function POST(request: any, context: any) {
     );
 
     const syncedMark = await syncAttemptScoreToMarks(website.id, attempt.id);
+    await Promise.all([
+      invalidateApiRedisNamespace('student_exams', `${website.id}:${session.id}`),
+      invalidateApiRedisNamespace('student_results', `${website.id}:${session.id}`),
+    ]);
 
     return NextResponse.json({
       success: true,

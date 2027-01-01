@@ -5,6 +5,7 @@ import { getStudentSession } from 'src/lib/middleware/students';
 import { getWebsiteAcademicConfig } from 'src/lib/modules/academicConfig';
 import { buildStudentScopeSql } from 'src/lib/exams/examHelpers';
 import { loadExamScopesMap, isStudentEligibleForExam, computeExamFeeBreakdown } from 'src/lib/exams/examEngine';
+import { fetchApiRedisCache } from 'src/lib/redis/apiCache';
 
 export async function GET(request: any, context: any) {
   try {
@@ -19,7 +20,16 @@ export async function GET(request: any, context: any) {
         { status: 401 }
       );
     }
+    if (session.website_id && String(session.website_id) !== String(website.id)) {
+      return NextResponse.json(
+        { success: false, error: 'Forbidden: Access denied to foreign institution resources.' },
+        { status: 403 }
+      );
+    }
 
+    const cachedPayload = await fetchApiRedisCache(
+      `api:student_exams:${website.id}:${session.id}:default`,
+      async () => {
     const academicConfig = await getWebsiteAcademicConfig(website);
     const studentRes = await queryDb(
       `SELECT s.id, s.website_id, s.registration_no, s.roll_no,
@@ -41,7 +51,7 @@ export async function GET(request: any, context: any) {
       [session.id, website.id]
     );
     if (studentRes.rows.length === 0) {
-      return NextResponse.json({ success: false, error: 'Student record not found.' }, { status: 404 });
+      return null;
     }
     const student = studentRes.rows[0];
 
@@ -194,7 +204,7 @@ export async function GET(request: any, context: any) {
       paperParams
     );
 
-    return NextResponse.json({
+    return {
       success: true,
       academic_config: academicConfig,
       student,
@@ -215,7 +225,15 @@ export async function GET(request: any, context: any) {
         full_marks: rt.full_marks,
         pass_marks: rt.pass_marks,
       })),
-    });
+    };
+      },
+      60
+    );
+
+    if (!cachedPayload) {
+      return NextResponse.json({ success: false, error: 'Student record not found.' }, { status: 404 });
+    }
+    return NextResponse.json(cachedPayload);
   } catch (error: any) {
     console.error('Error fetching student exams:', error);
     return NextResponse.json(

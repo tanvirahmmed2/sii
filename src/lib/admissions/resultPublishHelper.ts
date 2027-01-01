@@ -1,6 +1,6 @@
 import { queryDb } from 'src/lib/database/db';
 import { getWebsiteAcademicConfig } from 'src/lib/modules/academicConfig';
-import { invalidateAdmissionsCache } from 'src/lib/redis/redisClient';
+import { invalidateAdmissionsCache, fetchFromRedisServer } from 'src/lib/redis/redisClient';
 
 export async function enrollSelectedApplicant({ websiteId, circular, applicant, meritPosition }: any) {
     try {
@@ -150,15 +150,19 @@ export async function enrollSelectedApplicant({ websiteId, circular, applicant, 
 
 export async function autoPublishDueResults(websiteId: any) {
     try {
-        const dueRes = await queryDb(
-            `SELECT a.id, a.title, a.department_id, a.class_id, a.session_id
-             FROM website_admissions a
-             WHERE a.website_id = $1
-               AND a.result_date IS NOT NULL
-               AND a.result_date <= CURRENT_DATE
-               AND a.is_result_published = FALSE`,
-            [websiteId]
-        );
+        // Throttle via Aiven Redis (once per 60s per tenant) so GET /applicants stays fast.
+        await fetchFromRedisServer(
+            `website:${websiteId}:adm:auto_publish_check`,
+            async () => {
+                const dueRes = await queryDb(
+                    `SELECT a.id, a.title, a.department_id, a.class_id, a.session_id
+                     FROM website_admissions a
+                     WHERE a.website_id = $1
+                       AND a.result_date IS NOT NULL
+                       AND a.result_date <= CURRENT_DATE
+                       AND a.is_result_published = FALSE`,
+                    [websiteId]
+                );
         for (const circ of dueRes.rows) {
             const selRes = await queryDb(
                 `SELECT a.id, a.application_no, a.exam_roll, a.applicant_name, a.score,
@@ -220,9 +224,13 @@ export async function autoPublishDueResults(websiteId: any) {
                 [circ.id, websiteId]
             );
         }
-        if (dueRes.rows.length > 0) {
-            await invalidateAdmissionsCache(websiteId).catch(() => {});
-        }
+                if (dueRes.rows.length > 0) {
+                    await invalidateAdmissionsCache(websiteId).catch(() => {});
+                }
+                return { checked: true, published: dueRes.rows.length };
+            },
+            60
+        );
     } catch (err: any) {
         console.error('Error auto-publishing due results:', err);
     }

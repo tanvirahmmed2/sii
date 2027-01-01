@@ -21,7 +21,7 @@ export async function GET(request: any, context: any) {
             return NextResponse.json({ success: false, error: auth.error, locked: Boolean(auth.locked) }, { status: auth.status });
         const result = await queryDb(`
       SELECT c.*,
-             COALESCE((SELECT COUNT(*) FROM website_academic_subjects was WHERE was.class_id = c.id AND was.website_id = c.website_id), 0)::int AS subject_count,
+             COALESCE((SELECT COUNT(*) FROM website_academic_subject was WHERE was.class_id = c.id AND was.website_id = c.website_id), 0)::int AS subject_count,
              EXISTS(SELECT 1 FROM website_class_information ci WHERE ci.class_id = c.id AND ci.website_id = c.website_id) AS has_information
       FROM website_classes c
       WHERE c.website_id = $1

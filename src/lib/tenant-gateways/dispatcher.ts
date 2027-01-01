@@ -105,68 +105,92 @@ export async function resolveTenantGatewayForTask(
 
   if (gatewayAccountId) {
     const reqAccId = Number(gatewayAccountId);
-    const explicitRes = await db.query(
-      `SELECT ga.id AS gateway_account_id, ga.id AS account_id, ga.gateway_code, ga.account_name,
-              ga.account_number, ga.environment, ga.currency AS account_currency,
-              ga.credentials, ga.payout_details, ga.is_active,
-              (
-                SELECT pa.fund_id FROM website_payment_purpose_assignments pa
-                WHERE pa.website_id = $1 AND pa.is_active = TRUE
-                  AND pa.purpose IN ($3, 'all_fees')
-                  AND (pa.gateway_account_id = ga.id OR pa.fallback_gateway_account_id = ga.id)
-                ORDER BY CASE WHEN pa.purpose = $3 THEN 1 ELSE 2 END, pa.id ASC LIMIT 1
-              ) AS fund_id
-       FROM website_payment_gateway_accounts ga
-       WHERE ga.website_id = $1
-         AND ga.id = $2
-         AND ga.is_active = TRUE
-         AND (
-           $6::boolean = TRUE
-           OR EXISTS (
-             SELECT 1
-             FROM website_payment_purpose_assignments pa
-             WHERE pa.website_id = $1
-               AND pa.is_active = TRUE
-               AND pa.purpose IN ($3, 'all_fees')
-               AND ($4::bigint IS NULL OR pa.hostel_id = $4 OR pa.hostel_id IS NULL)
-               AND ($7::bigint IS NULL OR pa.department_id = $7 OR pa.department_id IS NULL)
-               AND ($8::bigint IS NULL OR pa.class_id = $8 OR pa.class_id IS NULL)
-               AND ($9::bigint IS NULL OR pa.session_id = $9 OR pa.session_id IS NULL)
-               AND ($10::bigint IS NULL OR pa.semester_id = $10 OR pa.semester_id IS NULL)
-               AND ($11::bigint IS NULL OR pa.section_id = $11 OR pa.section_id IS NULL)
-               ${visibilityClause}
-               AND (pa.gateway_account_id = ga.id OR pa.fallback_gateway_account_id = ga.id)
-           )
-           OR (
-             $5 = 'course_fees'
-             AND EXISTS (
-               SELECT 1
-               FROM website_courses c
-               WHERE c.website_id = $1
-                 AND c.payment_gateway_account_id = ga.id
-             )
-           )
-         )
-       LIMIT 1`,
-      [
-        websiteId,
-        reqAccId,
-        normalizedPurpose,
-        scopeHostelId,
-        normalizedPurpose,
-        Boolean(allowUnassignedDefault),
-        scopeDeptId,
-        scopeClassId,
-        scopeSessionId,
-        scopeSemesterId,
-        scopeSectionId,
-      ]
-    );
-    if (explicitRes.rows.length > 0) {
-      const row = explicitRes.rows[0];
-      return { ...row, credentials: decryptCredentials(row.credentials) };
+    let isAllowedInScope = Boolean(allowUnassignedDefault);
+    let matchedFundId: number | null = null;
+
+    if (!isAllowedInScope) {
+      const tierRes = await db.query(
+        `SELECT pa.gateway_account_id, pa.fallback_gateway_account_id, pa.fund_id, pa.purpose,
+                (
+                  (CASE WHEN $3::bigint IS NOT NULL AND pa.hostel_id = $3 THEN 32 ELSE 0 END) +
+                  (CASE WHEN $4::bigint IS NOT NULL AND pa.department_id = $4 THEN 16 ELSE 0 END) +
+                  (CASE WHEN $5::bigint IS NOT NULL AND pa.class_id = $5 THEN 8 ELSE 0 END) +
+                  (CASE WHEN $6::bigint IS NOT NULL AND pa.session_id = $6 THEN 4 ELSE 0 END) +
+                  (CASE WHEN $7::bigint IS NOT NULL AND pa.semester_id = $7 THEN 2 ELSE 0 END) +
+                  (CASE WHEN $8::bigint IS NOT NULL AND pa.section_id = $8 THEN 1 ELSE 0 END)
+                ) AS scope_score
+         FROM website_payment_purpose_assignments pa
+         LEFT JOIN website_payment_gateway_accounts ga ON ga.id = pa.gateway_account_id
+         LEFT JOIN website_payment_gateway_accounts fga ON fga.id = pa.fallback_gateway_account_id
+         WHERE pa.website_id = $1
+           AND pa.is_active = TRUE
+           AND (ga.is_active = TRUE OR fga.is_active = TRUE)
+           AND pa.purpose IN ($2, 'all_fees')
+           AND (pa.hostel_id IS NULL OR ($3::bigint IS NOT NULL AND pa.hostel_id = $3))
+           AND (pa.department_id IS NULL OR ($4::bigint IS NOT NULL AND pa.department_id = $4))
+           AND (pa.class_id IS NULL OR ($5::bigint IS NOT NULL AND pa.class_id = $5))
+           AND (pa.session_id IS NULL OR ($6::bigint IS NOT NULL AND pa.session_id = $6))
+           AND (pa.semester_id IS NULL OR ($7::bigint IS NOT NULL AND pa.semester_id = $7))
+           AND (pa.section_id IS NULL OR ($8::bigint IS NOT NULL AND pa.section_id = $8))
+           ${visibilityClause}
+         ORDER BY scope_score DESC, CASE WHEN pa.purpose = $2 THEN 1 ELSE 2 END, pa.is_primary DESC, pa.priority ASC, pa.id ASC`,
+        [
+          websiteId,
+          normalizedPurpose,
+          scopeHostelId,
+          scopeDeptId,
+          scopeClassId,
+          scopeSessionId,
+          scopeSemesterId,
+          scopeSectionId,
+        ]
+      );
+
+      if (tierRes.rows.length > 0) {
+        const maxScore = Math.max(...tierRes.rows.map((r: any) => Number(r.scope_score || 0)));
+        const topScoreRows = tierRes.rows.filter((r: any) => Number(r.scope_score || 0) === maxScore);
+        const exactPurposeRows = topScoreRows.filter((r: any) => r.purpose === normalizedPurpose);
+        const effectiveRows = exactPurposeRows.length > 0 ? exactPurposeRows : topScoreRows;
+        const matched = effectiveRows.find(
+          (r: any) =>
+            Number(r.gateway_account_id) === reqAccId ||
+            Number(r.fallback_gateway_account_id) === reqAccId
+        );
+        if (matched) {
+          isAllowedInScope = true;
+          matchedFundId = matched.fund_id ? Number(matched.fund_id) : null;
+        }
+      }
+
+      if (!isAllowedInScope && normalizedPurpose === 'course_fees') {
+        const crsCheck = await db.query(
+          `SELECT 1 FROM website_courses WHERE website_id = $1 AND payment_gateway_account_id = $2 LIMIT 1`,
+          [websiteId, reqAccId]
+        );
+        if (crsCheck.rows.length > 0) isAllowedInScope = true;
+      }
     }
-    throw new Error('Selected payment gateway account is not assigned for this fee purpose. Please contact campus authority.');
+
+    if (isAllowedInScope) {
+      const explicitRes = await db.query(
+        `SELECT ga.id AS gateway_account_id, ga.id AS account_id, ga.gateway_code, ga.account_name,
+                ga.account_number, ga.environment, ga.currency AS account_currency,
+                ga.credentials, ga.payout_details, ga.is_active
+         FROM website_payment_gateway_accounts ga
+         WHERE ga.website_id = $1 AND ga.id = $2 AND ga.is_active = TRUE
+         LIMIT 1`,
+        [websiteId, reqAccId]
+      );
+      if (explicitRes.rows.length > 0) {
+        const row = explicitRes.rows[0];
+        return {
+          ...row,
+          fund_id: matchedFundId,
+          credentials: decryptCredentials(row.credentials),
+        };
+      }
+    }
+    throw new Error('Selected payment gateway account is not assigned for this hostel/department fee scope. Please contact campus authority.');
   }
 
   const routeRes = await db.query(
@@ -191,12 +215,12 @@ export async function resolveTenantGatewayForTask(
        AND pa.is_active = TRUE
        AND (ga.is_active = TRUE OR fga.is_active = TRUE)
        AND pa.purpose IN ($2, 'all_fees')
-       AND ($3::bigint IS NULL OR pa.hostel_id = $3 OR pa.hostel_id IS NULL)
-       AND ($5::bigint IS NULL OR pa.department_id = $5 OR pa.department_id IS NULL)
-       AND ($6::bigint IS NULL OR pa.class_id = $6 OR pa.class_id IS NULL)
-       AND ($7::bigint IS NULL OR pa.session_id = $7 OR pa.session_id IS NULL)
-       AND ($8::bigint IS NULL OR pa.semester_id = $8 OR pa.semester_id IS NULL)
-       AND ($9::bigint IS NULL OR pa.section_id = $9 OR pa.section_id IS NULL)
+       AND (pa.hostel_id IS NULL OR ($3::bigint IS NOT NULL AND pa.hostel_id = $3))
+       AND (pa.department_id IS NULL OR ($5::bigint IS NOT NULL AND pa.department_id = $5))
+       AND (pa.class_id IS NULL OR ($6::bigint IS NOT NULL AND pa.class_id = $6))
+       AND (pa.session_id IS NULL OR ($7::bigint IS NOT NULL AND pa.session_id = $7))
+       AND (pa.semester_id IS NULL OR ($8::bigint IS NOT NULL AND pa.semester_id = $8))
+       AND (pa.section_id IS NULL OR ($9::bigint IS NOT NULL AND pa.section_id = $9))
        ${visibilityClause}
        AND (
          $4::varchar IS NULL
@@ -204,12 +228,12 @@ export async function resolveTenantGatewayForTask(
        )
      ORDER BY
        (
-         (CASE WHEN pa.hostel_id = $3 THEN 32 ELSE 0 END) +
-         (CASE WHEN pa.department_id = $5 THEN 16 ELSE 0 END) +
-         (CASE WHEN pa.class_id = $6 THEN 8 ELSE 0 END) +
-         (CASE WHEN pa.session_id = $7 THEN 4 ELSE 0 END) +
-         (CASE WHEN pa.semester_id = $8 THEN 2 ELSE 0 END) +
-         (CASE WHEN pa.section_id = $9 THEN 1 ELSE 0 END)
+         (CASE WHEN $3::bigint IS NOT NULL AND pa.hostel_id = $3 THEN 32 ELSE 0 END) +
+         (CASE WHEN $5::bigint IS NOT NULL AND pa.department_id = $5 THEN 16 ELSE 0 END) +
+         (CASE WHEN $6::bigint IS NOT NULL AND pa.class_id = $6 THEN 8 ELSE 0 END) +
+         (CASE WHEN $7::bigint IS NOT NULL AND pa.session_id = $7 THEN 4 ELSE 0 END) +
+         (CASE WHEN $8::bigint IS NOT NULL AND pa.semester_id = $8 THEN 2 ELSE 0 END) +
+         (CASE WHEN $9::bigint IS NOT NULL AND pa.section_id = $9 THEN 1 ELSE 0 END)
        ) DESC,
        CASE WHEN pa.purpose = $2 THEN 1 ELSE 2 END,
        COALESCE(pa.is_primary, FALSE) DESC,
@@ -320,7 +344,8 @@ export async function initiatePayment({
   const pkgRes = await db.query(
     `SELECT COALESCE(p.is_payment_gateway_allowed, TRUE) AS is_payment_gateway_allowed
      FROM websites w
-     LEFT JOIN packages p ON p.id = w.package_id
+     LEFT JOIN subscriptions s ON s.id = w.subscription_id
+     LEFT JOIN packages p ON p.id = s.package_id
      WHERE w.id = $1
      LIMIT 1`,
     [websiteId]

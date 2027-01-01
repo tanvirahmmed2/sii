@@ -19,10 +19,11 @@ export default function StudentIDCardPage() {
     const cardFrontRef = useRef<any>(null);
     const cardBackRef = useRef<any>(null);
     useEffect(() => {
+        const controller = new AbortController();
         const fetchIDCard = async () => {
             try {
-                const res = await fetch(getApiEndpoint('student/id-card'));
-                if (res.ok) {
+                const res = await fetch(getApiEndpoint('student/id-card'), { signal: controller.signal });
+                if (res.ok && !controller.signal.aborted) {
                     const data = await res.json();
                     const payload = data.payload || data || {};
                     const cardData = payload.idCard || payload.card || data.card || null;
@@ -35,13 +36,14 @@ export default function StudentIDCardPage() {
                 }
             }
             catch (error: any) {
-                console.error('Error fetching ID card:', error);
+                if (error?.name !== 'AbortError') console.error('Error fetching ID card:', error);
             }
             finally {
-                setLoading(false);
+                if (!controller.signal.aborted) setLoading(false);
             }
         };
         fetchIDCard();
+        return () => controller.abort();
     }, [getApiEndpoint]);
     if (loading) {
         return <TenantLoader fullScreen={false}/>;

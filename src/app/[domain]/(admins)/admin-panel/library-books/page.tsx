@@ -29,32 +29,46 @@ export default function LibraryBooksPage() {
     const [stockForm, setStockForm] = useState<any>({ total_copies: 1, available_copies: 1, is_available: true });
     const [deleteTarget, setDeleteTarget] = useState<any>(null);
     const [submitting, setSubmitting] = useState<any>(false);
+    const [modalLookupsLoaded, setModalLookupsLoaded] = useState(false);
     const loadLookups = useCallback(async () => {
+        if (!domain) return;
         try {
-            const [catRes, wriRes, pubRes, shelfRes] = await Promise.all([
+            const [catRes, shelfRes] = await Promise.all([
                 fetch(`/api/${domain}/admin-panel/library/categories?status=active`).then((r: any) => r.json()),
-                fetch(`/api/${domain}/admin-panel/library/writers?status=active`).then((r: any) => r.json()),
-                fetch(`/api/${domain}/admin-panel/library/publishers?status=active`).then((r: any) => r.json()),
                 fetch(`/api/${domain}/admin-panel/library/shelves?status=active`).then((r: any) => r.json()),
             ]);
             if (catRes.success)
                 setCategories(catRes.categories || []);
-            if (wriRes.success)
-                setWriters(wriRes.writers || []);
-            if (pubRes.success)
-                setPublishers(pubRes.publishers || []);
             if (shelfRes.success)
                 setShelves(shelfRes.shelves || []);
         }
         catch (err: any) {
             console.error('Error fetching lookups:', err);
         }
-    }, []);
-    const loadBooks = useCallback(async () => {
+    }, [domain]);
+    const loadModalLookups = useCallback(async () => {
+        if (!domain || modalLookupsLoaded) return;
+        try {
+            const [wriRes, pubRes] = await Promise.all([
+                fetch(`/api/${domain}/admin-panel/library/writers?status=active`).then((r: any) => r.json()),
+                fetch(`/api/${domain}/admin-panel/library/publishers?status=active`).then((r: any) => r.json()),
+            ]);
+            if (wriRes.success)
+                setWriters(wriRes.writers || []);
+            if (pubRes.success)
+                setPublishers(pubRes.publishers || []);
+            setModalLookupsLoaded(true);
+        }
+        catch (err: any) {
+            console.error('Error fetching modal lookups:', err);
+        }
+    }, [domain, modalLookupsLoaded]);
+    const loadBooks = useCallback(async (signal?: AbortSignal) => {
+        if (!domain) return;
         setLoading(true);
         try {
             const url = `/api/${domain}/admin-panel/library/books?search=${encodeURIComponent(searchTerm)}&category_id=${selectedCategory}&shelf_id=${selectedShelf}&availability=${selectedAvailability}&limit=500`;
-            const res = await fetch(url);
+            const res = await fetch(url, { signal });
             const data = await res.json();
             if (data.success) {
                 setBooks(data.books || []);
@@ -65,18 +79,26 @@ export default function LibraryBooksPage() {
                 setFeedback({ type: 'error', message: data.error || 'Failed to load books.' });
             }
         }
-        catch {
+        catch (err: any) {
+            if (err?.name === 'AbortError') return;
             setFeedback({ type: 'error', message: 'Network error while fetching books.' });
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
-    }, [searchTerm, selectedCategory, selectedShelf, selectedAvailability]);
+    }, [domain, searchTerm, selectedCategory, selectedShelf, selectedAvailability]);
     useEffect(() => {
         loadLookups();
     }, [loadLookups]);
     useEffect(() => {
-        loadBooks();
+        const controller = new AbortController();
+        const timer = setTimeout(() => {
+            loadBooks(controller.signal);
+        }, 200);
+        return () => {
+            clearTimeout(timer);
+            controller.abort();
+        };
     }, [loadBooks]);
     useEffect(() => {
         setCurrentPage(1);
@@ -88,6 +110,7 @@ export default function LibraryBooksPage() {
         return books.slice(start, start + pageSize);
     }, [books, currentPage, pageSize]);
     const handleOpenAdd = () => {
+        loadModalLookups();
         setBookModalMode('add');
         setCurrentBook(null);
         setBookForm({
@@ -109,6 +132,7 @@ export default function LibraryBooksPage() {
         setBookModalOpen(true);
     };
     const handleOpenEdit = (b: any) => {
+        loadModalLookups();
         setBookModalMode('edit');
         setCurrentBook(b);
         setBookForm({
@@ -326,7 +350,7 @@ export default function LibraryBooksPage() {
               <option value="disabled">Unavailable (Disabled)</option>
             </select>
 
-            <button onClick={loadBooks} className="px-2.5 py-1.5 rounded text-xs font-medium border border-border text-fg-muted hover:bg-bg-subtle hover:bg-surface-hover cursor-pointer">
+            <button onClick={() => loadBooks()} className="px-2.5 py-1.5 rounded text-xs font-medium border border-border text-fg-muted hover:bg-bg-subtle hover:bg-surface-hover cursor-pointer">
               {t("Refresh")}</button>
           </div>
         </div>

@@ -40,20 +40,31 @@ async function resolveAuthoritativeApplicantDueAmount(
   invoiceRef: string | null,
   applicantAccountId: number,
   applicantEmail: string
-): Promise<{ found: boolean; amount: number; currency: string; error?: string }> {
+): Promise<{
+  found: boolean;
+  amount: number;
+  currency: string;
+  departmentId: number | null;
+  classId: number | null;
+  sessionId: number | null;
+  semesterId: number | null;
+  error?: string;
+}> {
   const refs = String(invoiceRef || '')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
 
   if (refs.length === 0) {
-    return { found: false, amount: 0, currency: 'BDT', error: 'Admission invoice or application reference is required.' };
+    return { found: false, amount: 0, currency: 'BDT', departmentId: null, classId: null, sessionId: null, semesterId: null, error: 'Admission invoice or application reference is required.' };
   }
 
   const payRes = await pool.query(
-    `SELECT p.id, p.amount, p.paid_amount, p.currency, p.payment_status
+    `SELECT p.id, p.amount, p.paid_amount, p.currency, p.payment_status,
+            adm.department_id, adm.class_id, adm.session_id, adm.semester_id
      FROM website_admission_fee_payments p
      JOIN website_admission_applicants a ON a.id = p.applicant_id AND a.website_id = p.website_id
+     LEFT JOIN website_admissions adm ON adm.id = p.admission_id AND adm.website_id = p.website_id
      WHERE p.website_id = $1
        AND (a.applicant_account_id = $3 OR ($4 <> '' AND LOWER(COALESCE(a.email, '')) = LOWER($4)))
        AND (p.invoice_no = ANY($2::text[]) OR p.applicant_id::text = ANY($2::text[]) OR a.application_no = ANY($2::text[]))
@@ -65,13 +76,23 @@ async function resolveAuthoritativeApplicantDueAmount(
   if (payRes.rows.length > 0) {
     const r = payRes.rows[0];
     const due = Math.max(0, Number(r.amount || 0) - Number(r.paid_amount || 0));
-    return { found: true, amount: due, currency: r.currency || 'BDT' };
+    return {
+      found: true,
+      amount: due,
+      currency: r.currency || 'BDT',
+      departmentId: r.department_id ? Number(r.department_id) : null,
+      classId: r.class_id ? Number(r.class_id) : null,
+      sessionId: r.session_id ? Number(r.session_id) : null,
+      semesterId: r.semester_id ? Number(r.semester_id) : null,
+    };
   }
 
   const appRes = await pool.query(
     `SELECT a.id, COALESCE(af.amount, 0) AS fee_amount, COALESCE(af.late_fee, 0) AS late_fee,
-            COALESCE(af.currency, 'BDT') AS currency, a.status
+            COALESCE(af.currency, 'BDT') AS currency, a.status,
+            adm.department_id, adm.class_id, adm.session_id, adm.semester_id
      FROM website_admission_applicants a
+     LEFT JOIN website_admissions adm ON adm.id = a.admission_id AND adm.website_id = a.website_id
      LEFT JOIN website_admission_fees af ON af.admission_id = a.admission_id AND af.website_id = a.website_id AND af.status = 'active'
      WHERE a.website_id = $1
        AND (a.applicant_account_id = $3 OR ($4 <> '' AND LOWER(COALESCE(a.email, '')) = LOWER($4)))
@@ -81,14 +102,22 @@ async function resolveAuthoritativeApplicantDueAmount(
     [websiteId, refs, applicantAccountId, applicantEmail || '']
   );
   if (appRes.rows.length === 0) {
-    return { found: false, amount: 0, currency: 'BDT', error: 'Admission applicant invoice not found or belongs to another account.' };
+    return { found: false, amount: 0, currency: 'BDT', departmentId: null, classId: null, sessionId: null, semesterId: null, error: 'Admission applicant invoice not found or belongs to another account.' };
   }
   const appRow = appRes.rows[0];
   if (['paid', 'completed', 'selected', 'enrolled'].includes(String(appRow.status || '').toLowerCase())) {
-    return { found: false, amount: 0, currency: 'BDT', error: 'Admission application fee is already settled.' };
+    return { found: false, amount: 0, currency: 'BDT', departmentId: null, classId: null, sessionId: null, semesterId: null, error: 'Admission application fee is already settled.' };
   }
   const due = Math.max(0, Number(appRow.fee_amount || 0) + Number(appRow.late_fee || 0));
-  return { found: true, amount: due, currency: appRow.currency || 'BDT' };
+  return {
+    found: true,
+    amount: due,
+    currency: appRow.currency || 'BDT',
+    departmentId: appRow.department_id ? Number(appRow.department_id) : null,
+    classId: appRow.class_id ? Number(appRow.class_id) : null,
+    sessionId: appRow.session_id ? Number(appRow.session_id) : null,
+    semesterId: appRow.semester_id ? Number(appRow.semester_id) : null,
+  };
 }
 
 export async function POST(request: any, context: any) {
@@ -190,6 +219,10 @@ export async function POST(request: any, context: any) {
       payerEmail: payerEmail || applicantSession.email || '',
       payerPhone: payerPhone || applicantSession.phone || '',
       hostelId: null,
+      departmentId: resolvedDue.departmentId,
+      classId: resolvedDue.classId,
+      sessionId: resolvedDue.sessionId,
+      semesterId: resolvedDue.semesterId,
       preferredGateway: preferredGateway || gateway || null,
       gatewayAccountId: gatewayAccountId ? Number(gatewayAccountId) : null,
       isPublicCheckout: true,

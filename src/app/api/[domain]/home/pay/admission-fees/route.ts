@@ -58,6 +58,7 @@ export async function GET(request: any, context: any) {
         const appRes = await queryDb(`
       SELECT a.id, a.application_no, a.applicant_name, a.email, a.phone,
              a.status, a.admission_id, adm.title AS circular_title,
+             adm.department_id, adm.class_id, adm.session_id, adm.semester_id,
              COALESCE(af.amount, 0) AS fee_amount,
              COALESCE(af.currency, 'BDT') AS fee_currency
       FROM website_admission_applicants a
@@ -80,6 +81,12 @@ export async function GET(request: any, context: any) {
             }, { status: 404 });
         }
         const row = appRes.rows[0];
+        const scopedAdmGateways = await fetchAssignedGatewaysForPurpose(website.id, 'admission_fees', {
+            departmentId: row.department_id ? Number(row.department_id) : null,
+            classId: row.class_id ? Number(row.class_id) : null,
+            sessionId: row.session_id ? Number(row.session_id) : null,
+            semesterId: row.semester_id ? Number(row.semester_id) : null,
+        });
         const applicant = {
             id: row.id,
             application_no: row.application_no,
@@ -108,7 +115,8 @@ export async function GET(request: any, context: any) {
             category: 'admission_fees',
             category_label: 'Admission Application Fee',
             amount: parseFloat(r.amount),
-            net_due: parseFloat(r.net_due)
+            net_due: parseFloat(r.net_due),
+            assigned_gateways: scopedAdmGateways
         }));
         const totalDue = admissionDues.reduce((acc: any, curr: any) => acc + (curr.net_due || 0), 0);
         return NextResponse.json({
@@ -120,7 +128,7 @@ export async function GET(request: any, context: any) {
                 total_due_amount: totalDue,
                 currency: applicant.fee_currency || 'BDT'
             },
-            available_gateways: sanitizedGateways
+            available_gateways: scopedAdmGateways
         });
     }
     catch (error: any) {
@@ -160,9 +168,11 @@ export async function POST(request: any, context: any) {
             }, { status: 403 });
         }
         const invRes = await queryDb(`
-          SELECT p.*, a.application_no, a.applicant_name, a.email, a.phone
+          SELECT p.*, a.application_no, a.applicant_name, a.email, a.phone,
+                 adm.department_id, adm.class_id, adm.session_id, adm.semester_id
           FROM website_admission_fee_payments p
           JOIN website_admission_applicants a ON a.id = p.applicant_id
+          LEFT JOIN website_admissions adm ON adm.id = p.admission_id AND adm.website_id = p.website_id
           WHERE p.id = $1 AND p.website_id = $2
           LIMIT 1
         `, [invoice_id, website.id]);
@@ -186,6 +196,10 @@ export async function POST(request: any, context: any) {
             payerName: inv.applicant_name,
             payerEmail: inv.email,
             payerPhone: payment_details.phone || inv.phone,
+            departmentId: inv.department_id ? Number(inv.department_id) : null,
+            classId: inv.class_id ? Number(inv.class_id) : null,
+            sessionId: inv.session_id ? Number(inv.session_id) : null,
+            semesterId: inv.semester_id ? Number(inv.semester_id) : null,
             preferredGateway: gw,
             gatewayAccountId: gateway_account_id ? Number(gateway_account_id) : null,
             isPublicCheckout: true,

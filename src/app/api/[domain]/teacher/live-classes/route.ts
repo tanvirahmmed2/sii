@@ -29,9 +29,7 @@ async function fetchAssignedTeacherClassrooms(websiteId: number | string, teache
      LEFT JOIN website_sections wsec ON wsec.id = COALESCE(cr.section_id, was.section_id)
      WHERE cr.website_id = $1
        AND cr.is_active = TRUE
-       AND (
-         cr.created_by_teacher_id = $2
-         OR EXISTS (
+       AND EXISTS (
            SELECT 1 FROM website_teacher_academics wta
            WHERE wta.website_id = cr.website_id
              AND wta.teacher_id = $2
@@ -48,7 +46,6 @@ async function fetchAssignedTeacherClassrooms(websiteId: number | string, teache
                )
              )
          )
-       )
      ORDER BY ws.name ASC NULLS LAST, cr.name ASC`,
     [websiteId, teacherId]
   );
@@ -264,7 +261,7 @@ export async function POST(request: any, context: any) {
       ]);
       await queryDb(
         `INSERT INTO website_classroom_topics (
-           website_id, classroom_id, subject_id, topic_order, title, description, links, is_published, created_by_teacher_id
+           website_id, classroom_id, subject_id, topic_order, title, content, links, is_published, created_by_teacher_id
          ) VALUES ($1, $2, $3, 0, $4, $5, $6::jsonb, TRUE, $7)`,
         [
           website.id,

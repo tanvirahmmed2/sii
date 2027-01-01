@@ -9,6 +9,7 @@ import {
     invalidateTeachersCache,
     invalidateClassroomsCache,
 } from 'src/lib/redis/redisClient';
+import { invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 import { ensureClassroomForAcademicSubject } from 'src/lib/classrooms/classroomHelpers';
 
 const ACADEMIC_SUBJECT_MODULES = ['subjects', 'academic-subject', 'class-routine', 'routine', 'class-setup'];
@@ -435,6 +436,8 @@ export async function POST(request: Request, context: any) {
             invalidateAcademicSubjectCache(websiteId),
             invalidateAcademicHeadsCache(websiteId),
             invalidateTeachersCache(websiteId),
+            invalidateApiRedisNamespace('student_subjects', websiteId),
+            invalidateApiRedisNamespace('teacher_subjects', websiteId),
         ]);
 
         return NextResponse.json({
@@ -587,6 +590,8 @@ export async function PUT(request: Request, context: any) {
             invalidateAcademicSubjectCache(websiteId),
             invalidateAcademicHeadsCache(websiteId),
             invalidateTeachersCache(websiteId),
+            invalidateApiRedisNamespace('student_subjects', websiteId),
+            invalidateApiRedisNamespace('teacher_subjects', websiteId),
         ]);
 
         return NextResponse.json({
@@ -628,6 +633,8 @@ export async function DELETE(request: Request, context: any) {
             invalidateAcademicHeadsCache(auth.website.id),
             invalidateTeachersCache(auth.website.id),
             invalidateClassroomsCache(auth.website.id),
+            invalidateApiRedisNamespace('student_subjects', auth.website.id),
+            invalidateApiRedisNamespace('teacher_subjects', auth.website.id),
         ]);
 
         return NextResponse.json({

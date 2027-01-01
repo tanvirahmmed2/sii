@@ -5,20 +5,31 @@ import { getStudentSession } from 'src/lib/middleware/students';
 import { fetchAssignedGatewaysForPurpose } from 'src/lib/database/paymentGateways';
 import { syncAutoEducationFees } from 'src/lib/fees/educationFeeEngine';
 import { generateHostelRecurringBills } from 'src/lib/hostels/hostelEngine';
+import { fetchFromRedisServer } from 'src/lib/redis/redisClient';
 export async function GET(request: any, context: any) {
     try {
         const website = await resolveWebsiteFromRequest(request, context);
         if (!website) {
             return NextResponse.json({ success: false, error: 'Institution portal not found.' }, { status: 404 });
         }
-        await Promise.all([
-            syncAutoEducationFees(website.id).catch(() => {}),
-            generateHostelRecurringBills({ websiteId: website.id }).catch(() => {}),
-        ]);
         const session = await getStudentSession(request);
         if (!session || !session.isActive || !session.isVerified) {
             return NextResponse.json({ success: false, error: 'Unauthorized: Active verified student session required.' }, { status: 401 });
         }
+        if (session.website_id && String(session.website_id) !== String(website.id)) {
+            return NextResponse.json({ success: false, error: 'Forbidden: Cross-tenant access denied.' }, { status: 403 });
+        }
+        await fetchFromRedisServer(
+            `website:${website.id}:fees:auto_sync`,
+            async () => {
+                await Promise.all([
+                    syncAutoEducationFees(website.id).catch(() => {}),
+                    generateHostelRecurringBills({ websiteId: website.id }).catch(() => {}),
+                ]);
+                return { synced: true };
+            },
+            120
+        ).catch(() => {});
         const studentRes = await queryDb(`SELECT s.id, s.website_id, s.registration_no, s.roll_no,
               s.department_id, s.session_id, s.semester_id, s.class_id, s.section_id,
               COALESCE(i.name, i.data->>'name') AS name,
@@ -40,6 +51,9 @@ export async function GET(request: any, context: any) {
               p.website_id,
               p.education_fee_id,
               p.student_id,
+              p.department_id,
+              p.session_id,
+              p.semester_id,
               p.class_id,
               p.section_id,
               p.invoice_no,
@@ -81,6 +95,11 @@ export async function GET(request: any, context: any) {
               'exam' AS fee_type,
               e.name AS exam_name,
               e.term AS exam_term,
+              e.department_id AS exam_department_id,
+              e.class_id AS exam_class_id,
+              e.session_id AS exam_session_id,
+              e.semester_id AS exam_semester_id,
+              e.section_id AS exam_section_id,
               'Exam Fee' AS type
        FROM website_exam_fee_payments p
        LEFT JOIN website_exams e ON e.id = p.exam_id AND e.website_id = p.website_id
@@ -112,8 +131,33 @@ export async function GET(request: any, context: any) {
        WHERE p.student_id = $1 AND p.website_id = $2
        ORDER BY p.id DESC`, [student.id, website.id])
         ]);
-        const allFees = [
-            ...eduFeesRes.rows.map((item: any) => ({
+        const gwScopeCache = new Map<string, any[]>();
+        const resolveScopedGws = async (purpose: string, opts: any) => {
+            const key = `${purpose}:${opts.hostelId || 0}:${opts.departmentId || 0}:${opts.classId || 0}:${opts.sessionId || 0}:${opts.semesterId || 0}:${opts.sectionId || 0}`;
+            if (!gwScopeCache.has(key)) {
+                gwScopeCache.set(key, await fetchAssignedGatewaysForPurpose(website.id, purpose, {
+                    isStudentPortal: true,
+                    ...opts,
+                }).catch(() => []));
+            }
+            return gwScopeCache.get(key)!;
+        };
+        const baseStudentScope = {
+            departmentId: student.department_id || null,
+            classId: student.class_id || null,
+            sessionId: student.session_id || null,
+            semesterId: student.semester_id || null,
+            sectionId: student.section_id || null,
+        };
+        const eduFeesMapped = await Promise.all(eduFeesRes.rows.map(async (item: any) => {
+            const assigned = await resolveScopedGws('education_fees', {
+                departmentId: item.department_id || baseStudentScope.departmentId,
+                classId: item.class_id || baseStudentScope.classId,
+                sessionId: item.session_id || baseStudentScope.sessionId,
+                semesterId: item.semester_id || baseStudentScope.semesterId,
+                sectionId: item.section_id || baseStudentScope.sectionId,
+            });
+            return {
                 id: item.id,
                 payment_id: item.id,
                 title: item.title,
@@ -132,8 +176,18 @@ export async function GET(request: any, context: any) {
                 class_name: item.class_name,
                 type: 'Education Fee',
                 can_pay_online: item.status === 'unpaid' || item.status === 'partially_paid' || item.status === 'failed',
-            })),
-            ...examPaymentsRes.rows.map((item: any) => ({
+                assigned_gateways: assigned,
+            };
+        }));
+        const examFeesMapped = await Promise.all(examPaymentsRes.rows.map(async (item: any) => {
+            const assigned = await resolveScopedGws('exam_fees', {
+                departmentId: item.exam_department_id || baseStudentScope.departmentId,
+                classId: item.exam_class_id || baseStudentScope.classId,
+                sessionId: item.exam_session_id || baseStudentScope.sessionId,
+                semesterId: item.exam_semester_id || baseStudentScope.semesterId,
+                sectionId: item.exam_section_id || baseStudentScope.sectionId,
+            });
+            return {
                 id: `exam-${item.id}`,
                 payment_id: item.id,
                 title: item.title,
@@ -153,8 +207,15 @@ export async function GET(request: any, context: any) {
                 exam_term: item.exam_term,
                 type: 'Exam Fee',
                 can_pay_online: item.status === 'pending' || item.status === 'unpaid' || item.status === 'partially_paid' || item.status === 'failed',
-            })),
-            ...hostelPaymentsRes.rows.map((item: any) => ({
+                assigned_gateways: assigned,
+            };
+        }));
+        const hostelFeesMapped = await Promise.all(hostelPaymentsRes.rows.map(async (item: any) => {
+            const assigned = await resolveScopedGws('hostel_fees', {
+                hostelId: item.hostel_id || null,
+                ...baseStudentScope,
+            });
+            return {
                 id: `hostel-${item.id}`,
                 payment_id: item.id,
                 title: item.title,
@@ -175,8 +236,10 @@ export async function GET(request: any, context: any) {
                 hostel_name: item.hostel_name,
                 type: item.fee_category === 'admission_fee' ? 'Hostel Admission Fee' : 'Hostel Fee',
                 can_pay_online: item.status === 'unpaid' || item.status === 'partially_paid' || item.status === 'failed',
-            })),
-        ];
+                assigned_gateways: assigned,
+            };
+        }));
+        const allFees = [...eduFeesMapped, ...examFeesMapped, ...hostelFeesMapped];
         const totalOutstanding = allFees
             .filter((f: any) => f.status !== 'paid' && f.status !== 'waived')
             .reduce((sum: any, f: any) => sum + (f.amount + f.fine_amount - f.paid_amount), 0);
@@ -204,20 +267,29 @@ export async function GET(request: any, context: any) {
                 semesterId: student.semester_id || null,
                 sectionId: student.section_id || null,
             };
+            const uniqueHostelId = hostelPaymentsRes.rows.find((h: any) => h.hostel_id && h.status !== 'paid')?.hostel_id || hostelPaymentsRes.rows.find((h: any) => h.hostel_id)?.hostel_id || null;
             const [eduGw, examGw, hostelGw, crsGw] = await Promise.all([
                 fetchAssignedGatewaysForPurpose(website.id, 'education_fees', scopeOpts),
                 fetchAssignedGatewaysForPurpose(website.id, 'exam_fees', scopeOpts),
-                fetchAssignedGatewaysForPurpose(website.id, 'hostel_fees', scopeOpts),
+                fetchAssignedGatewaysForPurpose(website.id, 'hostel_fees', { ...scopeOpts, hostelId: uniqueHostelId }),
                 fetchAssignedGatewaysForPurpose(website.id, 'course_fees', scopeOpts),
             ]);
+            const mergedHostelByMap = new Map<any, any>();
+            for (const h of hostelFeesMapped) {
+                for (const g of h.assigned_gateways || []) {
+                    const key = g.gateway_account_id || g.id;
+                    if (key && !mergedHostelByMap.has(key)) mergedHostelByMap.set(key, g);
+                }
+            }
+            const effectiveHostelGw = mergedHostelByMap.size > 0 ? Array.from(mergedHostelByMap.values()) : hostelGw;
             gatewaysByPurpose = {
                 education_fees: eduGw,
                 exam_fees: examGw,
-                hostel_fees: hostelGw,
+                hostel_fees: effectiveHostelGw,
                 course_fees: crsGw,
             };
             const merged = new Map<any, any>();
-            for (const g of [...eduGw, ...examGw, ...hostelGw, ...crsGw]) {
+            for (const g of [...eduGw, ...examGw, ...effectiveHostelGw, ...crsGw]) {
                 const key = g.gateway_account_id || g.id;
                 if (key && !merged.has(key)) merged.set(key, g);
             }

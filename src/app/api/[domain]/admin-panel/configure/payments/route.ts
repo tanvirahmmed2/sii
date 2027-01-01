@@ -558,7 +558,13 @@ export async function POST(request: any, context: any) {
         const cleanPurposes = purposes.map((p: any) => String(p).trim()).filter(Boolean);
         await client.query(
           `DELETE FROM website_payment_purpose_assignments
-           WHERE website_id = $1 AND gateway_account_id = $2 AND hostel_id IS NULL`,
+           WHERE website_id = $1 AND gateway_account_id = $2
+             AND hostel_id IS NULL
+             AND department_id IS NULL
+             AND class_id IS NULL
+             AND session_id IS NULL
+             AND semester_id IS NULL
+             AND section_id IS NULL`,
           [website.id, Number(accountId)]
         );
         for (const p of cleanPurposes) {
@@ -647,15 +653,69 @@ export async function POST(request: any, context: any) {
           throw new Error("Fallback payment gateway account does not belong to this institution.");
         }
       }
+      let autoScopeHostelName: string | null = null;
+      let autoScopeDeptName: string | null = null;
       if (hostelId) {
         const hostelCheck = await client.query(
-          `SELECT id FROM website_hostels WHERE id = $1 AND website_id = $2 LIMIT 1`,
+          `SELECT id, name FROM website_hostels WHERE id = $1 AND website_id = $2 LIMIT 1`,
           [Number(hostelId), website.id]
         );
         if (hostelCheck.rows.length === 0) {
           throw new Error("Selected hostel does not belong to this institution.");
         }
+        autoScopeHostelName = hostelCheck.rows[0].name;
       }
+      if (departmentId) {
+        const deptCheck = await client.query(
+          `SELECT id, name FROM website_departments WHERE id = $1 AND website_id = $2 LIMIT 1`,
+          [Number(departmentId), website.id]
+        );
+        if (deptCheck.rows.length === 0) {
+          throw new Error("Selected department does not belong to this institution.");
+        }
+        autoScopeDeptName = deptCheck.rows[0].name;
+      }
+      if (classId) {
+        const clsCheck = await client.query(
+          `SELECT id FROM website_classes WHERE id = $1 AND website_id = $2 LIMIT 1`,
+          [Number(classId), website.id]
+        );
+        if (clsCheck.rows.length === 0) throw new Error("Selected class does not belong to this institution.");
+      }
+      if (sessionId) {
+        const sesCheck = await client.query(
+          `SELECT id FROM website_sessions WHERE id = $1 AND website_id = $2 LIMIT 1`,
+          [Number(sessionId), website.id]
+        );
+        if (sesCheck.rows.length === 0) throw new Error("Selected session does not belong to this institution.");
+      }
+      if (semesterId) {
+        const semCheck = await client.query(
+          `SELECT id FROM website_semesters WHERE id = $1 AND website_id = $2 LIMIT 1`,
+          [Number(semesterId), website.id]
+        );
+        if (semCheck.rows.length === 0) throw new Error("Selected semester does not belong to this institution.");
+      }
+      if (sectionId) {
+        const secCheck = await client.query(
+          `SELECT id FROM website_sections WHERE id = $1 AND website_id = $2 LIMIT 1`,
+          [Number(sectionId), website.id]
+        );
+        if (secCheck.rows.length === 0) throw new Error("Selected section does not belong to this institution.");
+      }
+      if (fundId) {
+        const fCheck = await client.query(
+          `SELECT id FROM website_funds WHERE id = $1 AND website_id = $2 LIMIT 1`,
+          [Number(fundId), website.id]
+        );
+        if (fCheck.rows.length === 0) throw new Error("Selected fund does not belong to this institution.");
+      }
+      const scopeSuffix = [autoScopeHostelName, autoScopeDeptName].filter(Boolean).join(" · ");
+      const computedTitle =
+        title ||
+        (scopeSuffix
+          ? `${String(purpose).replace(/_/g, " ").toUpperCase()} (${scopeSuffix})`
+          : null);
 
       const row = await upsertAccountPurposeRoute(client, {
         websiteId: website.id,
@@ -669,7 +729,7 @@ export async function POST(request: any, context: any) {
         semesterId: semesterId ? Number(semesterId) : null,
         sectionId: sectionId ? Number(sectionId) : null,
         fundId: fundId ? Number(fundId) : null,
-        title,
+        title: computedTitle,
         description,
         isActive: true,
         isPrimary: Boolean(isPrimary),

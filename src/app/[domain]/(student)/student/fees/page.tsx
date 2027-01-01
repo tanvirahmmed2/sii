@@ -30,10 +30,10 @@ const FeesPage = () => {
     setTimeout(() => setFeedback(null), 5000);
   };
 
-  const fetchFees = async () => {
+  const fetchFees = async (signal?: AbortSignal) => {
     try {
-      const res = await fetch(getApiEndpoint('student/fees'));
-      if (res.ok) {
+      const res = await fetch(getApiEndpoint('student/fees'), signal ? { signal } : undefined);
+      if (res.ok && !signal?.aborted) {
         const resData = await res.json();
         const payload = resData.payload || resData.paylod || resData;
         setData(payload || { fees: [], fines: [], student: {} });
@@ -43,23 +43,29 @@ const FeesPage = () => {
           setInstitutionCurrency(resData.currency || payload.currency || 'BDT');
         }
       }
-    } catch (error) {
+    } catch (error: any) {
+      if (error?.name === 'AbortError') return;
       console.error('Error fetching fees:', error);
       showFeedback('error', 'Network error fetching fees.');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchFees();
+    const controller = new AbortController();
+    fetchFees(controller.signal);
+    return () => controller.abort();
+  }, [getApiEndpoint]);
+
+  useEffect(() => {
     const payStatus = searchParams.get('payment') || searchParams.get('status');
     if (payStatus === 'cancelled') {
       showFeedback('error', 'Online payment was cancelled. Your dues remain unchanged.');
     } else if (payStatus === 'success') {
       showFeedback('success', 'Payment settled successfully.');
     }
-  }, [getApiEndpoint, searchParams]);
+  }, [searchParams]);
 
   const openGatewayCheckout = (fee: any, purpose: string) => {
     const netDue = Math.max(

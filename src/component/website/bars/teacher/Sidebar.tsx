@@ -4,6 +4,10 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import useTranslation from 'next-translate/useTranslation';
 import { TenantWebsiteContext } from 'src/component/helper/WebsiteContext';
+const sharedTeacherRoleInFlight = new Map<string, Promise<any>>();
+const sharedTeacherRoleCache = new Map<string, { data: any; ts: number }>();
+const TEACHER_ROLE_TTL_MS = 60_000;
+
 const Sidebar = () => {
     const { t } = useTranslation('common');
     const pathname = usePathname();
@@ -15,36 +19,59 @@ const Sidebar = () => {
     const [clubDropdownOpen, setClubDropdownOpen] = useState<any>(false);
     const [headDropdownOpen, setHeadDropdownOpen] = useState<boolean>(false);
     useEffect(() => {
-        async function checkRoles() {
-            try {
+        let cancelled = false;
+        const cacheKey = getApiEndpoint('teacher');
+        const apply = (roles: any) => {
+            if (cancelled || !roles) return;
+            setIsClubAdmin(Boolean(roles.isClubAdmin));
+            setIsHallProvost(Boolean(roles.isHallProvost));
+            setIsAcademicHead(Boolean(roles.isAcademicHead));
+            setAcademicHeadLabel(roles.academicHeadLabel || '');
+        };
+        const cached = sharedTeacherRoleCache.get(cacheKey);
+        if (cached && Date.now() - cached.ts < TEACHER_ROLE_TTL_MS) {
+            apply(cached.data);
+            return () => { cancelled = true; };
+        }
+        let promise = sharedTeacherRoleInFlight.get(cacheKey);
+        if (!promise) {
+            promise = (async () => {
                 const [clubRes, provostRes, headRes] = await Promise.all([
                     fetch(getApiEndpoint('teacher/clubs')).catch(() => null),
                     fetch(getApiEndpoint('teacher/hostels?check=1')).catch(() => null),
                     fetch(getApiEndpoint('teacher/me')).catch(() => null),
                 ]);
+                let nextClub = false;
+                let nextProvost = false;
+                let nextHead = false;
+                let nextLabel = '';
                 if (clubRes && clubRes.ok) {
                     const cData = await clubRes.json().catch(() => ({}));
                     if (cData?.success && (cData?.isClubAdmin || cData?.payload?.isClubAdmin || cData?.paylod?.isClubAdmin)) {
-                        setIsClubAdmin(true);
+                        nextClub = true;
                     }
                 }
                 if (provostRes && provostRes.ok) {
                     const pData = await provostRes.json().catch(() => ({}));
-                    if (pData?.isProvost) setIsHallProvost(true);
+                    if (pData?.isProvost) nextProvost = true;
                 }
                 if (headRes && headRes.ok) {
                     const hData = await headRes.json().catch(() => ({}));
                     if (hData?.isAcademicHead) {
-                        setIsAcademicHead(true);
-                        const lbl = hData?.academicHeadScope?.primaryLabel || '';
-                        setAcademicHeadLabel(lbl);
+                        nextHead = true;
+                        nextLabel = hData?.academicHeadScope?.primaryLabel || '';
                     }
                 }
-            } catch {
-                // Ignore background navigation role check errors
-            }
+                const roles = { isClubAdmin: nextClub, isHallProvost: nextProvost, isAcademicHead: nextHead, academicHeadLabel: nextLabel };
+                sharedTeacherRoleCache.set(cacheKey, { data: roles, ts: Date.now() });
+                return roles;
+            })().finally(() => {
+                sharedTeacherRoleInFlight.delete(cacheKey);
+            });
+            sharedTeacherRoleInFlight.set(cacheKey, promise);
         }
-        checkRoles();
+        promise.then(apply).catch(() => {});
+        return () => { cancelled = true; };
     }, [getApiEndpoint]);
     useEffect(() => {
         if (pathname.includes('/teacher/clubs')) {

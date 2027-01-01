@@ -24,6 +24,12 @@ export async function POST(request: any, context: any) {
         { status: 401 }
       );
     }
+    if (session.website_id && String(session.website_id) !== String(website.id)) {
+      return NextResponse.json(
+        { success: false, error: 'Forbidden: Cross-tenant access denied.' },
+        { status: 403 }
+      );
+    }
 
     const body = await request.json().catch(() => ({}));
     const {
@@ -53,10 +59,38 @@ export async function POST(request: any, context: any) {
         ? 'website_exam_fee_payments'
         : 'website_education_fee_payments';
 
-    const invRes = await queryDb(
-      `SELECT * FROM ${tableName} WHERE id = $1 AND student_id = $2 AND website_id = $3 LIMIT 1`,
-      [cleanPaymentId, session.id, website.id]
-    );
+    const invQuery = isHostelFee
+      ? `SELECT p.*,
+                s.department_id AS resolved_department_id,
+                s.class_id AS resolved_class_id,
+                s.session_id AS resolved_session_id,
+                s.semester_id AS resolved_semester_id,
+                s.section_id AS resolved_section_id
+         FROM website_hostel_fee_payments p
+         LEFT JOIN website_students s ON s.id = p.student_id AND s.website_id = p.website_id
+         WHERE p.id = $1 AND p.student_id = $2 AND p.website_id = $3 LIMIT 1`
+      : isExamFee
+        ? `SELECT p.*,
+                  COALESCE(e.department_id, s.department_id) AS resolved_department_id,
+                  COALESCE(e.class_id, s.class_id) AS resolved_class_id,
+                  COALESCE(e.session_id, s.session_id) AS resolved_session_id,
+                  COALESCE(e.semester_id, s.semester_id) AS resolved_semester_id,
+                  COALESCE(e.section_id, s.section_id) AS resolved_section_id
+           FROM website_exam_fee_payments p
+           LEFT JOIN website_exams e ON e.id = p.exam_id AND e.website_id = p.website_id
+           LEFT JOIN website_students s ON s.id = p.student_id AND s.website_id = p.website_id
+           WHERE p.id = $1 AND p.student_id = $2 AND p.website_id = $3 LIMIT 1`
+        : `SELECT p.*,
+                  COALESCE(p.department_id, s.department_id) AS resolved_department_id,
+                  COALESCE(p.class_id, s.class_id) AS resolved_class_id,
+                  COALESCE(p.session_id, s.session_id) AS resolved_session_id,
+                  COALESCE(p.semester_id, s.semester_id) AS resolved_semester_id,
+                  COALESCE(p.section_id, s.section_id) AS resolved_section_id
+           FROM website_education_fee_payments p
+           LEFT JOIN website_students s ON s.id = p.student_id AND s.website_id = p.website_id
+           WHERE p.id = $1 AND p.student_id = $2 AND p.website_id = $3 LIMIT 1`;
+
+    const invRes = await queryDb(invQuery, [cleanPaymentId, session.id, website.id]);
     if (invRes.rows.length === 0) {
       return NextResponse.json({ success: false, error: 'Fee invoice not found.' }, { status: 404 });
     }
@@ -93,7 +127,12 @@ export async function POST(request: any, context: any) {
       payerName: session.name || 'Student',
       payerEmail: session.email || '',
       payerPhone: session.number || '',
-      hostelId: isHostelFee ? inv.hostel_id || null : null,
+      hostelId: isHostelFee ? (inv.hostel_id ? Number(inv.hostel_id) : null) : null,
+      departmentId: inv.resolved_department_id ? Number(inv.resolved_department_id) : null,
+      classId: inv.resolved_class_id ? Number(inv.resolved_class_id) : null,
+      sessionId: inv.resolved_session_id ? Number(inv.resolved_session_id) : null,
+      semesterId: inv.resolved_semester_id ? Number(inv.resolved_semester_id) : null,
+      sectionId: inv.resolved_section_id ? Number(inv.resolved_section_id) : null,
       preferredGateway: payment_method || null,
       gatewayAccountId: gateway_account_id ? Number(gateway_account_id) : null,
       isStudentPortal: true,

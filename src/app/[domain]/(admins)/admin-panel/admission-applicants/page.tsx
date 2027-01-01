@@ -57,7 +57,9 @@ function ApplicantsContent() {
     const [rankInput, setRankInput] = useState<any>('');
     const [sortBy, setSortBy] = useState<any>('created_at');
     useEffect(() => {
-        fetch(`${apiBase}/admin-panel/admissions`)
+        if (!domain) return;
+        const controller = new AbortController();
+        fetch(`${apiBase}/admin-panel/admissions`, { signal: controller.signal })
             .then(async (res: any) => {
             if (!res.ok)
                 return { success: false };
@@ -78,12 +80,15 @@ function ApplicantsContent() {
                 }
             }
         })
-            .catch((err: any) => console.error('Error fetching circulars:', err));
-    }, [apiBase]);
+            .catch((err: any) => {
+            if (err?.name !== 'AbortError') console.error('Error fetching circulars:', err);
+        });
+        return () => controller.abort();
+    }, [apiBase, domain]);
     const selectedCircular = useMemo(() => {
         return circulars.find((c: any) => String(c.id) === String(selectedCircularId)) || null;
     }, [circulars, selectedCircularId]);
-    const fetchApplicants = useCallback(async (showLoader: any = false, searchOverride?: string) => {
+    const fetchApplicants = useCallback(async (showLoader: any = false, searchOverride?: string, signal?: AbortSignal) => {
         if (showLoader)
             setLoading(true);
         try {
@@ -95,7 +100,7 @@ function ApplicantsContent() {
             if (activeSearch.trim()) {
                 url += `&search=${encodeURIComponent(activeSearch.trim())}`;
             }
-            const res = await fetch(url);
+            const res = await fetch(url, { signal });
             if (!res.ok) {
                 throw new Error(`Server error (${res.status})`);
             }
@@ -130,15 +135,18 @@ function ApplicantsContent() {
             }
         }
         catch (err: any) {
+            if (err?.name === 'AbortError') return;
             console.error(err);
             toast.error('Network error loading applicants.');
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     }, [apiBase, statusFilter, selectedCircularId, appliedSearch, sortBy]);
     useEffect(() => {
-        fetchApplicants(true);
+        const controller = new AbortController();
+        fetchApplicants(true, undefined, controller.signal);
+        return () => controller.abort();
     }, [fetchApplicants]);
     const handleSearchSubmit = (e: any) => {
         e.preventDefault();
@@ -401,7 +409,7 @@ function ApplicantsContent() {
             {t("Manage")}{" →"}</span>
         </Link>
 
-        <Link href={tenantUrl('/admin-panel/admission-spams')} className="flex items-center justify-between p-3 rounded-lg border border-primary/30 dark:border-primary/40 bg-primary/5 dark:bg-primary/10 text-primary-dark dark:text-primary-light hover:bg-primary/10 transition group">
+        <Link href={tenantUrl('/admin-panel/admission-spam')} className="flex items-center justify-between p-3 rounded-lg border border-primary/30 dark:border-primary/40 bg-primary/5 dark:bg-primary/10 text-primary-dark dark:text-primary-light hover:bg-primary/10 transition group">
           <div className="flex items-center gap-2.5">
             <span className="w-2 h-2 rounded-full bg-primary animate-pulse"/>
             <div>
@@ -412,11 +420,11 @@ function ApplicantsContent() {
                 </span>
               </p>
               <p className="text-[11px] text-primary/80 dark:text-primary-light/80">
-                {t("Unpaid submissions isolated strictly in /admission-spams")}</p>
+                {t("Unpaid submissions isolated strictly in /admission-spam")}</p>
             </div>
           </div>
           <span className="text-xs font-semibold text-primary dark:text-primary-light group-hover:translate-x-0.5 transition-transform">
-            {t("Review Spams")}{" →"}</span>
+            {t("Review Spam")}{" →"}</span>
         </Link>
       </div>
 

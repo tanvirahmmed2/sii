@@ -4,6 +4,7 @@ import { resolveWebsiteFromRequest } from 'src/lib/middleware/creator';
 import { getTeacherSession, requireTeacher, comparePassword, hashPassword } from 'src/lib/middleware/teacher';
 import { getAcademicHeadScope } from 'src/lib/academic/academicHeadScope';
 import { uploadProfilePhoto300x300, cleanupReplacedCloudinaryAsset, CLOUDINARY_FOLDERS } from 'src/lib/database/cloudinary';
+import { fetchApiRedisCache, invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 export async function GET(request: any, context: any) {
     try {
         const website = await resolveWebsiteFromRequest(request, context);
@@ -14,7 +15,10 @@ export async function GET(request: any, context: any) {
         if (!session || !session.id) {
             return NextResponse.json({ success: false, error: 'Teacher authentication required.' }, { status: 401 });
         }
-        const teacherRes = await queryDb(`SELECT wt.id, wt.website_id, wt.designation_id, wt.name, wt.username, wt.email, wt.number,
+        const cachedProfile = await fetchApiRedisCache(
+            `api:actor_teacher:${website.id}:${session.id}:profile`,
+            async () => {
+                const teacherRes = await queryDb(`SELECT wt.id, wt.website_id, wt.designation_id, wt.name, wt.username, wt.email, wt.number,
               COALESCE(wt.phone, wt.number) AS phone, wt.emergency_contact, wt.gender, wt.blood_group, wt.date_of_birth, wt.religion,
               wt.address, wt.permanent_address, wt.joining_date, wt.salary, wt.photo_url,
               wt.photo_url AS image, wt.photo_id, wt.is_active, wt.is_registered, wt.is_two_factor_enabled, wt.created_at, wt.updated_at,
@@ -31,12 +35,10 @@ export async function GET(request: any, context: any) {
        LEFT JOIN website_teacher_designation wd ON wd.id = wt.designation_id
        WHERE wt.id = $1 AND wt.website_id = $2
        LIMIT 1`, [session.id, website.id]);
-        if (teacherRes.rows.length === 0) {
-            return NextResponse.json({ success: false, error: 'Teacher profile not found.' }, { status: 404 });
-        }
-        const teacher = teacherRes.rows[0];
-        const [statsRes, qualRes, expRes, acadRes, headScope] = await Promise.all([
-            queryDb(`SELECT 
+                if (teacherRes.rows.length === 0) return null;
+                const teacher = teacherRes.rows[0];
+                const [statsRes, qualRes, expRes, acadRes, headScope] = await Promise.all([
+                    queryDb(`SELECT 
            (SELECT COUNT(*)::int FROM website_teacher_academics WHERE website_id = $1 AND teacher_id = $2 AND subject_id IS NOT NULL) AS subjects_count,
            (SELECT COUNT(*)::int FROM website_routines wr
             JOIN website_academic_subject was ON was.id = wr.academic_subject_id
@@ -60,15 +62,15 @@ export async function GET(request: any, context: any) {
               )
             )) AS periods_count,
            (SELECT COUNT(*)::int FROM website_teacher_attendance WHERE website_id = $1 AND teacher_id = $2 AND status = 'present') AS days_present`, [website.id, teacher.id]),
-            queryDb(`SELECT id, degree, institute, institute AS institution, board, passing_year, result, certificate_url
+                    queryDb(`SELECT id, degree, institute, institute AS institution, board, passing_year, result, certificate_url
          FROM website_teacher_qualifications
          WHERE website_id = $1 AND teacher_id = $2
          ORDER BY passing_year DESC NULLS LAST`, [website.id, teacher.id]),
-            queryDb(`SELECT id, title, organization, start_date, end_date, is_current, description
+                    queryDb(`SELECT id, title, organization, start_date, end_date, is_current, description
          FROM website_teacher_experiences
          WHERE website_id = $1 AND teacher_id = $2
          ORDER BY is_current DESC, start_date DESC NULLS LAST, id DESC`, [website.id, teacher.id]).catch(() => ({ rows: [] })),
-            queryDb(`SELECT wta.*, wd.name AS department_name, wses.name AS session_name, wc.name AS class_name, wsec.name AS section_name, ws.name AS subject_name, ws.code AS subject_code
+                    queryDb(`SELECT wta.*, wd.name AS department_name, wses.name AS session_name, wc.name AS class_name, wsec.name AS section_name, ws.name AS subject_name, ws.code AS subject_code
          FROM website_teacher_academics wta
          LEFT JOIN website_departments wd ON wd.id = wta.department_id
          LEFT JOIN website_sessions wses ON wses.id = wta.session_id
@@ -77,31 +79,33 @@ export async function GET(request: any, context: any) {
          LEFT JOIN website_subjects ws ON ws.id = wta.subject_id
          WHERE wta.website_id = $1 AND wta.teacher_id = $2
          ORDER BY wta.is_primary DESC, ws.name ASC NULLS LAST`, [website.id, teacher.id]),
-            getAcademicHeadScope(website.id, teacher.id).catch(() => null),
-        ]);
-        const stats = statsRes.rows[0] || {};
-        teacher.qualifications = qualRes.rows || [];
-        teacher.experiences = expRes.rows || [];
-        teacher.academics = acadRes.rows || [];
-        teacher.stats = stats;
-        teacher.designation = teacher.designation_title || 'Faculty Member';
+                    getAcademicHeadScope(website.id, teacher.id).catch(() => null),
+                ]);
+                const stats = statsRes.rows[0] || {};
+                teacher.qualifications = qualRes.rows || [];
+                teacher.experiences = expRes.rows || [];
+                teacher.academics = acadRes.rows || [];
+                teacher.stats = stats;
+                teacher.designation = teacher.designation_title || 'Faculty Member';
+                return {
+                    teacher,
+                    stats,
+                    isAcademicHead: Boolean(headScope?.isAcademicHead),
+                    academicHeadScope: headScope,
+                };
+            },
+            180
+        );
+        if (!cachedProfile) {
+            return NextResponse.json({ success: false, error: 'Teacher profile not found.' }, { status: 404 });
+        }
         return NextResponse.json({
             success: true,
-            teacher,
-            isAcademicHead: Boolean(headScope?.isAcademicHead),
-            academicHeadScope: headScope,
-            payload: {
-                teacher,
-                stats,
-                isAcademicHead: Boolean(headScope?.isAcademicHead),
-                academicHeadScope: headScope,
-            },
-            paylod: {
-                teacher,
-                stats,
-                isAcademicHead: Boolean(headScope?.isAcademicHead),
-                academicHeadScope: headScope,
-            },
+            teacher: cachedProfile.teacher,
+            isAcademicHead: cachedProfile.isAcademicHead,
+            academicHeadScope: cachedProfile.academicHeadScope,
+            payload: cachedProfile,
+            paylod: cachedProfile,
         });
     }
     catch (error: any) {
@@ -211,6 +215,7 @@ export async function PUT(request: any, context: any) {
             await cleanupReplacedCloudinaryAsset(previousPhotoId, uploadedPhotoId);
         }
         const updated = updateRes.rows[0];
+        await invalidateApiRedisNamespace('actor_teacher', `${website.id}:${teacherId}`);
         return NextResponse.json({
             success: true,
             teacher: updated,

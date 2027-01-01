@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { resolveWebsiteFromRequest } from 'src/lib/middleware/creator';
 import { getStudentSession } from 'src/lib/middleware/students';
+import { fetchApiRedisCache } from 'src/lib/redis/apiCache';
 export async function GET(request: any, context: any) {
     try {
         const website = await resolveWebsiteFromRequest(request, context);
@@ -12,6 +13,9 @@ export async function GET(request: any, context: any) {
         if (!session || !session.isActive || !session.isVerified) {
             return NextResponse.json({ success: false, error: 'Unauthorized: Active verified student session required.' }, { status: 401 });
         }
+        if (session.website_id && String(session.website_id) !== String(website.id)) {
+            return NextResponse.json({ success: false, error: 'Forbidden: Cross-tenant access denied.' }, { status: 403 });
+        }
         const studentId = session.id;
         const studentRes = await queryDb(`SELECT department_id, session_id, semester_id, class_id, section_id FROM website_students WHERE id = $1 AND website_id = $2 LIMIT 1`, [studentId, website.id]);
         if (studentRes.rows.length === 0) {
@@ -21,7 +25,11 @@ export async function GET(request: any, context: any) {
         if (!st.department_id && !st.session_id && !st.semester_id && !st.class_id && !st.section_id) {
             return NextResponse.json({ success: true, routine: [], payload: { routine: [] }, paylod: { routine: [] } });
         }
-        const routineRes = await queryDb(`SELECT wr.id,
+        const scopeKey = `${st.department_id || 0}_${st.session_id || 0}_${st.semester_id || 0}_${st.class_id || 0}_${st.section_id || 0}`;
+        const routine = await fetchApiRedisCache(
+            `api:student_routine:${website.id}:${scopeKey}:default`,
+            async () => {
+                const routineRes = await queryDb(`SELECT wr.id,
               d.name AS day_of_week,
               d.name AS day_name,
               p.name AS period_name,
@@ -82,7 +90,10 @@ export async function GET(request: any, context: any) {
          AND (was.class_id IS NULL OR $5::bigint IS NULL OR was.class_id = $5)
          AND (was.section_id IS NULL OR $6::bigint IS NULL OR was.section_id = $6)
        ORDER BY d.day_order ASC, p.start_time ASC`, [website.id, st.department_id || null, st.session_id || null, st.semester_id || null, st.class_id || null, st.section_id || null]);
-        const routine = routineRes.rows;
+                return routineRes.rows;
+            },
+            300
+        );
         return NextResponse.json({
             success: true,
             routine,

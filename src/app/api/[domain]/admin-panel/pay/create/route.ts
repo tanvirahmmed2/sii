@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import pool from '@/lib/database/db';
 import { resolveWebsiteFromRequest } from '@/lib/middleware/creator';
-import { verifyAdminPaymentAccess } from '@/lib/database/paymentGateways';
+import { verifyAdminPaymentAccess, resolveAuthoritativeInvoiceScope } from '@/lib/database/paymentGateways';
 import { initiatePayment } from '@/lib/tenant-gateways/dispatcher';
 
 export const dynamic = 'force-dynamic';
@@ -213,7 +213,8 @@ export async function POST(request: any, context: any) {
       cancelUrl = null,
     } = body;
 
-    const resolvedDue = await resolveAuthoritativeDueAmount(
+    const resolvedDue = await resolveAuthoritativeInvoiceScope(
+      pool,
       website.id,
       String(purpose || 'education_fees'),
       invoiceRef ? String(invoiceRef) : null,
@@ -248,13 +249,18 @@ export async function POST(request: any, context: any) {
       domain: institutionDomain,
       purpose,
       invoiceRef,
-      studentId: studentId ? Number(studentId) : null,
+      studentId: resolvedDue.studentId || (studentId ? Number(studentId) : null),
       amount: resolvedDue.amount,
       currency: resolvedDue.currency,
       payerName,
       payerEmail,
       payerPhone,
-      hostelId: hostelId ? Number(hostelId) : null,
+      hostelId: resolvedDue.hostelId,
+      departmentId: resolvedDue.departmentId,
+      classId: resolvedDue.classId,
+      sessionId: resolvedDue.sessionId,
+      semesterId: resolvedDue.semesterId,
+      sectionId: resolvedDue.sectionId,
       preferredGateway: preferredGateway || gateway || null,
       gatewayAccountId: gatewayAccountId ? Number(gatewayAccountId) : null,
       isPublicCheckout: false,

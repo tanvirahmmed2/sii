@@ -3,6 +3,8 @@ import { queryDb } from 'src/lib/database/db';
 import { resolveWebsiteFromRequest } from 'src/lib/middleware/creator';
 import { getStudentSession, comparePassword, hashPassword } from 'src/lib/middleware/students';
 import { uploadProfilePhoto300x300, cleanupReplacedCloudinaryAsset, CLOUDINARY_FOLDERS } from 'src/lib/database/cloudinary';
+import { fetchApiRedisCache, invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
+import { invalidateDocumentsCache } from 'src/lib/redis/redisClient';
 export async function GET(request: any, context: any) {
     try {
         const website = await resolveWebsiteFromRequest(request, context);
@@ -13,6 +15,12 @@ export async function GET(request: any, context: any) {
         if (!session || !session.isActive || !session.isVerified) {
             return NextResponse.json({ success: false, error: 'Unauthorized: Active verified student session required.' }, { status: 401 });
         }
+        if (session.website_id && String(session.website_id) !== String(website.id)) {
+            return NextResponse.json({ success: false, error: 'Forbidden: Cross-tenant access denied.' }, { status: 403 });
+        }
+        const responseData = await fetchApiRedisCache(
+            `api:student_profile:${website.id}:${session.id}:default`,
+            async () => {
         const studentRes = await queryDb(`SELECT s.id, s.website_id, s.registration_no, s.roll_no,
               s.class_id, s.section_id, s.session_id, s.department_id, s.is_completed,
               s.created_at, s.updated_at,
@@ -46,7 +54,7 @@ export async function GET(request: any, context: any) {
        WHERE s.id = $1 AND s.website_id = $2
        LIMIT 1`, [session.id, website.id]);
         if (studentRes.rows.length === 0) {
-            return NextResponse.json({ success: false, error: 'Student record not found.' }, { status: 404 });
+            return null;
         }
         const student = studentRes.rows[0];
         const [addrRes, guardRes, picRes, sigRes] = await Promise.all([
@@ -99,7 +107,7 @@ export async function GET(request: any, context: any) {
             picture,
             signature,
         };
-        return NextResponse.json({
+        return {
             success: true,
             payload,
             paylod: payload,
@@ -108,7 +116,14 @@ export async function GET(request: any, context: any) {
             guardian,
             picture,
             signature,
-        });
+        };
+            },
+            120
+        );
+        if (!responseData) {
+            return NextResponse.json({ success: false, error: 'Student record not found.' }, { status: 404 });
+        }
+        return NextResponse.json(responseData);
     }
     catch (error: any) {
         console.error('Error fetching student profile:', error);
@@ -124,6 +139,9 @@ export async function PUT(request: any, context: any) {
         const session = await getStudentSession(request);
         if (!session || !session.isActive || !session.isVerified) {
             return NextResponse.json({ success: false, error: 'Unauthorized: Active verified student session required.' }, { status: 401 });
+        }
+        if (session.website_id && String(session.website_id) !== String(website.id)) {
+            return NextResponse.json({ success: false, error: 'Forbidden: Cross-tenant access denied.' }, { status: 403 });
         }
         const body = await request.json().catch(() => ({}));
         const studentRes = await queryDb(`SELECT s.id, i.password, i.name, i.number, i.email, i.data AS info_data
@@ -288,6 +306,12 @@ export async function PUT(request: any, context: any) {
          ON CONFLICT (student_id) DO UPDATE
          SET signature_url = EXCLUDED.signature_url, updated_at = CURRENT_TIMESTAMP`, [website.id, session.id, signatureUrl]);
         }
+        await Promise.all([
+            invalidateApiRedisNamespace('actor_student', `${website.id}:${session.id}`),
+            invalidateApiRedisNamespace('student_profile', `${website.id}:${session.id}`),
+            invalidateApiRedisNamespace('student_dashboard', `${website.id}:${session.id}`),
+            invalidateDocumentsCache(website.id),
+        ]);
         return NextResponse.json({
             success: true,
             message: 'Student profile updated successfully!',

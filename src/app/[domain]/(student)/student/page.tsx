@@ -14,7 +14,7 @@ import { studentFetch } from './api';
 
 export default function StudentHomePage() {
   const { t } = useTranslation('common');
-  const { website, tenantUrl } = useTenantWebsite();
+  const { website, tenantUrl, getApiEndpoint } = useTenantWebsite();
   const [profile, setProfile] = useState<any>(null);
   const [idCard, setIdCard] = useState<any>(null);
   const [template, setTemplate] = useState<any>(null);
@@ -25,17 +25,16 @@ export default function StudentHomePage() {
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const cardRef = useRef<HTMLDivElement | null>(null);
 
-  const { getApiEndpoint } = useTenantWebsite();
-
   useEffect(() => {
-    let isMounted = true;
+    const controller = new AbortController();
     const load = async () => {
       try {
         const [dashRes, cardRes] = await Promise.allSettled([
-          studentFetch(getApiEndpoint, 'student/dashboard'),
-          studentFetch(getApiEndpoint, 'student/id-card'),
+          studentFetch(getApiEndpoint, 'student/dashboard', { signal: controller.signal }),
+          studentFetch(getApiEndpoint, 'student/id-card', { signal: controller.signal }),
         ]);
-        if (isMounted && dashRes.status === 'fulfilled' && dashRes.value.ok) {
+        if (controller.signal.aborted) return;
+        if (dashRes.status === 'fulfilled' && dashRes.value.ok) {
           const dashData = await dashRes.value.json();
           const payload = dashData.payload || dashData.paylod || dashData;
           setTodayRoutine(payload?.todayRoutine || dashData?.todayRoutine || []);
@@ -45,22 +44,24 @@ export default function StudentHomePage() {
             setProfile(payload?.student || dashData?.student);
           }
         }
-        if (isMounted && cardRes.status === 'fulfilled' && cardRes.value.ok) {
+        if (cardRes.status === 'fulfilled' && cardRes.value.ok) {
           const cardData = await cardRes.value.json();
           const cp = cardData.payload || cardData;
           if (cp?.student) setProfile((prev: any) => ({ ...prev, ...cp.student }));
           setIdCard(cp?.idCard || cp?.card || null);
           setTemplate(cp?.template || null);
         }
-      } catch (err) {
-        console.error('Error loading student home:', err);
+      } catch (err: any) {
+        if (err?.name !== 'AbortError') {
+          console.error('Error loading student home:', err);
+        }
       } finally {
-        if (isMounted) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
     load();
     return () => {
-      isMounted = false;
+      controller.abort();
     };
   }, [getApiEndpoint]);
 

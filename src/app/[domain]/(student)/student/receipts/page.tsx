@@ -17,10 +17,11 @@ export default function StudentReceiptsPage() {
     const [isExporting, setIsExporting] = useState<any>(false);
     const receiptRef = useRef<any>(null);
     useEffect(() => {
+        const controller = new AbortController();
         const fetchReceipts = async () => {
             try {
-                const res = await fetch(getApiEndpoint('student/receipts'));
-                if (res.ok) {
+                const res = await fetch(getApiEndpoint('student/receipts'), { signal: controller.signal });
+                if (res.ok && !controller.signal.aborted) {
                     const data = await res.json();
                     if (data.success) {
                         setStudent(data.student || null);
@@ -33,13 +34,14 @@ export default function StudentReceiptsPage() {
                 }
             }
             catch (error: any) {
-                console.error('Error fetching student receipts:', error);
+                if (error?.name !== 'AbortError') console.error('Error fetching student receipts:', error);
             }
             finally {
-                setLoading(false);
+                if (!controller.signal.aborted) setLoading(false);
             }
         };
         fetchReceipts();
+        return () => controller.abort();
     }, [getApiEndpoint]);
     if (loading) {
         return <TenantLoader fullScreen={false}/>;

@@ -62,7 +62,7 @@ export async function GET(request: any, context: any) {
              COALESCE(i.name, i.data->>'name', 'Student') AS name,
              COALESCE(i.email, i.data->>'email') AS raw_email,
              COALESCE(i.number, i.phone, i.data->>'phone', i.data->>'number') AS raw_phone,
-             c.name AS class_name, c.id AS class_id
+             c.name AS class_name, s.class_id, s.department_id, s.session_id, s.semester_id, s.section_id
       FROM website_students s
       LEFT JOIN website_student_info i ON i.student_id = s.id
       LEFT JOIN website_classes c ON c.id = s.class_id
@@ -101,21 +101,56 @@ export async function GET(request: any, context: any) {
         const feeRes = await queryDb(`
       SELECT id, invoice_no, title, fee_type, month_name, amount, fine_amount, paid_amount,
              currency, due_date, apply_from, last_day, payment_status,
+             department_id, class_id, session_id, semester_id, section_id,
              (amount + fine_amount - paid_amount) AS net_due
       FROM website_education_fee_payments
       WHERE website_id = $1 AND student_id = $2
         AND payment_status IN ('unpaid', 'partially_paid')
       ORDER BY id ASC
     `, [website.id, student.id]);
-        const educationDues = feeRes.rows.map((r: any) => ({
+        const gwCache = new Map<string, any[]>();
+        const getScopedEduGws = async (invRow: any) => {
+            const deptId = invRow.department_id || row.department_id || null;
+            const clsId = invRow.class_id || row.class_id || null;
+            const sesId = invRow.session_id || row.session_id || null;
+            const semId = invRow.semester_id || row.semester_id || null;
+            const secId = invRow.section_id || row.section_id || null;
+            const key = `${deptId || 0}:${clsId || 0}:${sesId || 0}:${semId || 0}:${secId || 0}`;
+            if (!gwCache.has(key)) {
+                gwCache.set(key, await fetchAssignedGatewaysForPurpose(website.id, 'education_fees', {
+                    departmentId: deptId,
+                    classId: clsId,
+                    sessionId: sesId,
+                    semesterId: semId,
+                    sectionId: secId,
+                }));
+            }
+            return gwCache.get(key)!;
+        };
+        const educationDues = await Promise.all(feeRes.rows.map(async (r: any) => ({
             ...r,
             category: 'education_fees',
             category_label: 'Education & Tuition Fee',
             amount: parseFloat(r.amount),
             fine_amount: parseFloat(r.fine_amount || 0),
             paid_amount: parseFloat(r.paid_amount || 0),
-            net_due: parseFloat(r.net_due)
-        }));
+            net_due: parseFloat(r.net_due),
+            assigned_gateways: await getScopedEduGws(r)
+        })));
+        const fallbackStudentEduGws = await fetchAssignedGatewaysForPurpose(website.id, 'education_fees', {
+            departmentId: row.department_id || null,
+            classId: row.class_id || null,
+            sessionId: row.session_id || null,
+            semesterId: row.semester_id || null,
+            sectionId: row.section_id || null,
+        });
+        const mergedEduGws = new Map<any, any>();
+        for (const d of educationDues) {
+            for (const gw of d.assigned_gateways || []) {
+                const k = gw.gateway_account_id || gw.id;
+                if (k && !mergedEduGws.has(k)) mergedEduGws.set(k, gw);
+            }
+        }
         const totalDue = educationDues.reduce((acc: any, curr: any) => acc + (curr.net_due || 0), 0);
         return NextResponse.json({
             success: true,
@@ -126,7 +161,7 @@ export async function GET(request: any, context: any) {
                 total_due_amount: totalDue,
                 currency: 'BDT'
             },
-            available_gateways: sanitizedGateways
+            available_gateways: mergedEduGws.size > 0 ? Array.from(mergedEduGws.values()) : fallbackStudentEduGws
         });
     }
     catch (error: any) {
@@ -168,7 +203,12 @@ export async function POST(request: any, context: any) {
         const invRes = await queryDb(`
           SELECT p.*, COALESCE(i.name, i.data->>'name', 'Student') AS full_name,
                  COALESCE(i.email, i.data->>'email') AS email,
-                 COALESCE(i.phone, i.number, i.data->>'number') AS mobile_number
+                 COALESCE(i.phone, i.number, i.data->>'number') AS mobile_number,
+                 COALESCE(p.department_id, s.department_id) AS resolved_department_id,
+                 COALESCE(p.class_id, s.class_id) AS resolved_class_id,
+                 COALESCE(p.session_id, s.session_id) AS resolved_session_id,
+                 COALESCE(p.semester_id, s.semester_id) AS resolved_semester_id,
+                 COALESCE(p.section_id, s.section_id) AS resolved_section_id
           FROM website_education_fee_payments p
           JOIN website_students s ON s.id = p.student_id
           LEFT JOIN website_student_info i ON i.student_id = s.id
@@ -196,6 +236,11 @@ export async function POST(request: any, context: any) {
             payerName: inv.full_name,
             payerEmail: inv.email,
             payerPhone: payment_details.phone || inv.mobile_number,
+            departmentId: inv.resolved_department_id ? Number(inv.resolved_department_id) : null,
+            classId: inv.resolved_class_id ? Number(inv.resolved_class_id) : null,
+            sessionId: inv.resolved_session_id ? Number(inv.resolved_session_id) : null,
+            semesterId: inv.resolved_semester_id ? Number(inv.resolved_semester_id) : null,
+            sectionId: inv.resolved_section_id ? Number(inv.resolved_section_id) : null,
             preferredGateway: gw,
             gatewayAccountId: gateway_account_id ? Number(gateway_account_id) : null,
             isPublicCheckout: true,

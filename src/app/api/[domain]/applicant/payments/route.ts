@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { requireApplicant } from 'src/lib/middleware/applicant';
+import { fetchAssignedGatewaysForPurpose } from 'src/lib/database/paymentGateways';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,11 +13,12 @@ export async function GET(request: any, context: any) {
     }
     const websiteId = auth.website.id;
 
-    const [appFeeRes, stuAdmFeeRes, gwRes] = await Promise.all([
+    const [appFeeRes, stuAdmFeeRes, defaultAdmGw, defaultEduGw] = await Promise.all([
       queryDb(
         `SELECT p.*,
                 ap.application_no, ap.applicant_name, ap.status AS applicant_status,
                 a.title AS circular_title,
+                a.department_id, a.class_id, a.session_id, a.semester_id,
                 COALESCE(af.fee_title, 'Admission Application Fee') AS fee_title
          FROM website_admission_fee_payments p
          JOIN website_admission_applicants ap ON ap.id = p.applicant_id
@@ -29,6 +31,11 @@ export async function GET(request: any, context: any) {
       ),
       queryDb(
         `SELECT ef.*, st.registration_no,
+                COALESCE(ef.department_id, st.department_id) AS resolved_department_id,
+                COALESCE(ef.class_id, st.class_id) AS resolved_class_id,
+                COALESCE(ef.session_id, st.session_id) AS resolved_session_id,
+                COALESCE(ef.semester_id, st.semester_id) AS resolved_semester_id,
+                COALESCE(ef.section_id, st.section_id) AS resolved_section_id,
                 COALESCE(si.name, si.data->>'name', ap.applicant_name) AS student_name,
                 st.admission_fee_paid
          FROM website_education_fee_payments ef
@@ -41,36 +48,49 @@ export async function GET(request: any, context: any) {
          ORDER BY ef.created_at DESC`,
         [websiteId, auth.applicant.id, auth.applicant.email]
       ).catch(() => ({ rows: [] })),
-      queryDb(
-        `SELECT id, gateway_code, account_name, environment, currency, is_default,
-                COALESCE(assigned_purposes, '[]'::jsonb) AS assigned_purposes
-         FROM (
-           SELECT ga.id, ga.gateway_code, ga.account_name, ga.environment, ga.currency, ga.is_default,
-                  (SELECT jsonb_agg(pga.purpose) FROM website_payment_purpose_assignments pga
-                   WHERE pga.gateway_account_id = ga.id AND pga.website_id = ga.website_id AND pga.is_active = TRUE) AS assigned_purposes
-           FROM website_payment_gateway_accounts ga
-           WHERE ga.website_id = $1 AND ga.is_active = TRUE
-         ) t`,
-        [websiteId]
-      ).catch(() => ({ rows: [] })),
+      fetchAssignedGatewaysForPurpose(websiteId, 'admission_fees').catch(() => []),
+      fetchAssignedGatewaysForPurpose(websiteId, 'education_fees').catch(() => []),
     ]);
 
-    const gateways = gwRes.rows || [];
-    const filterPurpose = (purpose: string) => {
-      const assigned = gateways.filter((g: any) => Array.isArray(g.assigned_purposes) && g.assigned_purposes.includes(purpose));
-      return assigned.length > 0 ? assigned : [];
-    };
+    const admGwCache = new Map<string, any[]>();
+    const applicationFeeInvoices = await Promise.all(appFeeRes.rows.map(async (r: any) => {
+      const key = `${r.department_id || 0}:${r.class_id || 0}:${r.session_id || 0}:${r.semester_id || 0}`;
+      if (!admGwCache.has(key)) {
+        admGwCache.set(key, await fetchAssignedGatewaysForPurpose(websiteId, 'admission_fees', {
+          departmentId: r.department_id || null,
+          classId: r.class_id || null,
+          sessionId: r.session_id || null,
+          semesterId: r.semester_id || null,
+        }).catch(() => defaultAdmGw));
+      }
+      return { ...r, assigned_gateways: admGwCache.get(key) || defaultAdmGw };
+    }));
 
-    const admissionAppGateways = filterPurpose('admission_fees');
-    const enrollmentFeeGateways = filterPurpose('education_fees');
+    const eduGwCache = new Map<string, any[]>();
+    const studentAdmInvoices = await Promise.all(stuAdmFeeRes.rows.map(async (r: any) => {
+      const key = `${r.resolved_department_id || 0}:${r.resolved_class_id || 0}:${r.resolved_session_id || 0}:${r.resolved_semester_id || 0}:${r.resolved_section_id || 0}`;
+      if (!eduGwCache.has(key)) {
+        eduGwCache.set(key, await fetchAssignedGatewaysForPurpose(websiteId, 'education_fees', {
+          departmentId: r.resolved_department_id || null,
+          classId: r.resolved_class_id || null,
+          sessionId: r.resolved_session_id || null,
+          semesterId: r.resolved_semester_id || null,
+          sectionId: r.resolved_section_id || null,
+        }).catch(() => defaultEduGw));
+      }
+      return { ...r, assigned_gateways: eduGwCache.get(key) || defaultEduGw };
+    }));
+
+    const firstAdmGws = applicationFeeInvoices[0]?.assigned_gateways || defaultAdmGw;
+    const firstEduGws = studentAdmInvoices[0]?.assigned_gateways || defaultEduGw;
 
     return NextResponse.json({
       success: true,
-      application_fee_invoices: appFeeRes.rows,
-      student_admission_fee_invoices: stuAdmFeeRes.rows,
+      application_fee_invoices: applicationFeeInvoices,
+      student_admission_fee_invoices: studentAdmInvoices,
       gateways: {
-        admission_fees: admissionAppGateways,
-        education_fees: enrollmentFeeGateways.length > 0 ? enrollmentFeeGateways : admissionAppGateways,
+        admission_fees: firstAdmGws,
+        education_fees: firstEduGws.length > 0 ? firstEduGws : firstAdmGws,
       },
       contact_campus: {
         name: auth.website.name,

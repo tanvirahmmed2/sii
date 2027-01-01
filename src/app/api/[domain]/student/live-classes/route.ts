@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { queryDb } from '@/lib/database/db';
 import { verifyStudentClassroomAccess } from '@/lib/middleware/classroom_auth';
 import { isStudentMatchingAcademicScope } from '@/lib/exams/examHelpers';
+import { fetchApiRedisCache } from '@/lib/redis/apiCache';
 
 export async function GET(request: any, context: any) {
   try {
@@ -12,6 +13,9 @@ export async function GET(request: any, context: any) {
 
     const { student, website, academicConfig } = auth;
 
+    const combined = await fetchApiRedisCache(
+      `api:student_live_classes:${website.id}:${student.id}:default`,
+      async () => {
     const [classroomLiveRes, courseLiveRes, coursePeriodsRes] = await Promise.all([
       queryDb(
         `SELECT lc.id, lc.target_type, lc.classroom_id, lc.course_id, lc.title, lc.provider,
@@ -103,6 +107,11 @@ export async function GET(request: any, context: any) {
         combined.push(item);
       }
     }
+
+    return combined;
+      },
+      45
+    );
 
     return NextResponse.json({
       success: true,

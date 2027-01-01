@@ -5,7 +5,7 @@ import { getAdminSession } from 'src/lib/middleware/admin';
 import { getOfficerSession } from 'src/lib/middleware/officer';
 import { getStudentSession } from 'src/lib/middleware/students';
 import { authenticateApplicant } from 'src/lib/middleware/applicant';
-import { resolveGatewayRouteForTask, initiatePaymentForPurpose } from 'src/lib/database/paymentGateways';
+import { resolveGatewayRouteForTask, initiatePaymentForPurpose, resolveAuthoritativeInvoiceScope } from 'src/lib/database/paymentGateways';
 
 function isSafeReturnUrl(urlStr: string, origin: string): boolean {
     if (!urlStr) return true;
@@ -46,7 +46,7 @@ export async function POST(request: any, context: any) {
         }
 
         const body = await request.json().catch(() => ({}));
-        const { purpose = 'education_fees', hostel_id, gateway_account_id, amount, currency, invoice_ref, student_id, payer = {}, return_url } = body;
+        const { purpose = 'education_fees', hostel_id, department_id, class_id, session_id, semester_id, section_id, gateway_account_id, amount, currency, invoice_ref, student_id, payer = {}, return_url } = body;
 
         const reqOrigin = new URL(request.url).origin;
         if (return_url && !isSafeReturnUrl(String(return_url), reqOrigin)) {
@@ -57,52 +57,40 @@ export async function POST(request: any, context: any) {
             ? parseFloat(String(amount))
             : 0;
         let authoritativeCurrency = String(currency || website.currency || 'BDT').toUpperCase().trim();
-        const scopedStudentId = student ? student.id : (student_id || null);
+        let scopedStudentId = student ? student.id : (student_id || null);
+        let scopedHostelId: number | null = isPrivilegeActor && hostel_id ? parseInt(String(hostel_id), 10) : null;
+        let scopedDeptId: number | null = isPrivilegeActor && department_id ? parseInt(String(department_id), 10) : null;
+        let scopedClassId: number | null = isPrivilegeActor && class_id ? parseInt(String(class_id), 10) : null;
+        let scopedSessionId: number | null = isPrivilegeActor && session_id ? parseInt(String(session_id), 10) : null;
+        let scopedSemesterId: number | null = isPrivilegeActor && semester_id ? parseInt(String(semester_id), 10) : null;
+        let scopedSectionId: number | null = isPrivilegeActor && section_id ? parseInt(String(section_id), 10) : null;
 
-        if (!isPrivilegeActor || (invoice_ref && (!Number.isFinite(authoritativeAmount) || authoritativeAmount <= 0))) {
-            const ref = String(invoice_ref || '').trim();
-            if (!ref) {
-                return NextResponse.json({ success: false, error: 'Invoice reference is required for checkout.' }, { status: 400 });
+        if (invoice_ref) {
+            const scopeRes = await resolveAuthoritativeInvoiceScope(
+                null,
+                website.id,
+                purpose,
+                String(invoice_ref),
+                scopedStudentId ? Number(scopedStudentId) : null
+            );
+            if (!isPrivilegeActor || !Number.isFinite(authoritativeAmount) || authoritativeAmount <= 0) {
+                if (!scopeRes.found) {
+                    return NextResponse.json({ success: false, error: scopeRes.error || 'Invoice not found or already paid.' }, { status: 400 });
+                }
+                authoritativeAmount = scopeRes.amount;
+                authoritativeCurrency = scopeRes.currency || authoritativeCurrency;
             }
-            const tableMap: Record<string, { table: string; unpaid: string }> = {
-                education_fees: { table: 'website_education_fee_payments', unpaid: `('unpaid', 'partially_paid', 'failed')` },
-                exam_fees: { table: 'website_exam_fee_payments', unpaid: `('pending', 'unpaid', 'partially_paid', 'failed')` },
-                hostel_fees: { table: 'website_hostel_fee_payments', unpaid: `('unpaid', 'partially_paid', 'failed')` },
-                other_fees: { table: 'website_other_fee_payments', unpaid: `('unpaid', 'partially_paid', 'failed')` },
-            };
-            if (tableMap[purpose]) {
-                const cfg = tableMap[purpose];
-                const invRes = await queryDb(
-                    `SELECT COALESCE(SUM(GREATEST(0, COALESCE(amount,0) + COALESCE(fine_amount,0) - COALESCE(paid_amount,0))), 0) AS due, MAX(currency) AS cur
-                     FROM ${cfg.table}
-                     WHERE website_id = $1 AND ($2::bigint IS NULL OR student_id = $2)
-                       AND (invoice_no = $3 OR id::text = $3)
-                       AND payment_status IN ${cfg.unpaid}`,
-                    [website.id, scopedStudentId, ref]
-                );
-                authoritativeAmount = Number(invRes.rows[0]?.due || 0);
-                authoritativeCurrency = invRes.rows[0]?.cur || authoritativeCurrency;
-            } else if (purpose === 'admission_fees') {
-                const invRes = await queryDb(
-                    `SELECT COALESCE(SUM(GREATEST(0, COALESCE(amount,0) - COALESCE(paid_amount,0))), 0) AS due, MAX(currency) AS cur
-                     FROM website_admission_fee_payments
-                     WHERE website_id = $1 AND (invoice_no = $2 OR applicant_id::text = $2)
-                       AND payment_status IN ('pending', 'unpaid', 'failed')`,
-                    [website.id, ref]
-                );
-                authoritativeAmount = Number(invRes.rows[0]?.due || 0);
-                authoritativeCurrency = invRes.rows[0]?.cur || authoritativeCurrency;
-            } else if (purpose === 'course_fees') {
-                const invRes = await queryDb(
-                    `SELECT COALESCE(SUM(GREATEST(0, COALESCE(net_amount,0) - COALESCE(paid_amount,0))), 0) AS due, MAX(currency_code) AS cur
-                     FROM website_course_payments
-                     WHERE website_id = $1 AND (invoice_no = $2 OR id::text = $2)
-                       AND payment_status IN ('unpaid', 'partially_paid')`,
-                    [website.id, ref]
-                );
-                authoritativeAmount = Number(invRes.rows[0]?.due || 0);
-                authoritativeCurrency = invRes.rows[0]?.cur || authoritativeCurrency;
+            if (scopeRes.found) {
+                scopedStudentId = scopeRes.studentId || scopedStudentId;
+                scopedHostelId = scopeRes.hostelId ?? scopedHostelId;
+                scopedDeptId = scopeRes.departmentId ?? scopedDeptId;
+                scopedClassId = scopeRes.classId ?? scopedClassId;
+                scopedSessionId = scopeRes.sessionId ?? scopedSessionId;
+                scopedSemesterId = scopeRes.semesterId ?? scopedSemesterId;
+                scopedSectionId = scopeRes.sectionId ?? scopedSectionId;
             }
+        } else if (!isPrivilegeActor) {
+            return NextResponse.json({ success: false, error: 'Invoice reference is required for checkout.' }, { status: 400 });
         }
 
         if (isNaN(authoritativeAmount) || authoritativeAmount <= 0) {
@@ -118,7 +106,12 @@ export async function POST(request: any, context: any) {
             websiteId: website.id,
             domain: institutionDomain,
             purpose,
-            hostelId: hostel_id ? parseInt(hostel_id, 10) : null,
+            hostelId: scopedHostelId,
+            departmentId: scopedDeptId,
+            classId: scopedClassId,
+            sessionId: scopedSessionId,
+            semesterId: scopedSemesterId,
+            sectionId: scopedSectionId,
             gatewayAccountId: isPrivilegeActor && gateway_account_id ? parseInt(gateway_account_id, 10) : null,
             amount: authoritativeAmount,
             currency: authoritativeCurrency,
@@ -177,7 +170,19 @@ export async function GET(request: any, context: any) {
         const { searchParams } = new URL(request.url);
         const purpose = searchParams.get('purpose') || 'education_fees';
         const hostelId = searchParams.get('hostel_id') ? parseInt(searchParams.get('hostel_id') || '', 10) : null;
-        const route = await resolveGatewayRouteForTask(website.id, purpose, { hostelId });
+        const departmentId = searchParams.get('department_id') ? parseInt(searchParams.get('department_id') || '', 10) : null;
+        const classId = searchParams.get('class_id') ? parseInt(searchParams.get('class_id') || '', 10) : null;
+        const sessionId = searchParams.get('session_id') ? parseInt(searchParams.get('session_id') || '', 10) : null;
+        const semesterId = searchParams.get('semester_id') ? parseInt(searchParams.get('semester_id') || '', 10) : null;
+        const sectionId = searchParams.get('section_id') ? parseInt(searchParams.get('section_id') || '', 10) : null;
+        const route = await resolveGatewayRouteForTask(website.id, purpose, {
+            hostelId,
+            departmentId,
+            classId,
+            sessionId,
+            semesterId,
+            sectionId,
+        });
         if (!route) {
             return NextResponse.json({
                 success: false,

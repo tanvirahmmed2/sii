@@ -21,10 +21,11 @@ export default function StudentCertificatesPage() {
     const [isExporting, setIsExporting] = useState<any>(false);
     const certDocRef = useRef<any>(null);
     useEffect(() => {
+        const controller = new AbortController();
         const fetchCertificates = async () => {
             try {
-                const res = await studentFetch(getApiEndpoint, 'student/certificates');
-                if (res.ok) {
+                const res = await studentFetch(getApiEndpoint, 'student/certificates', { signal: controller.signal });
+                if (res.ok && !controller.signal.aborted) {
                     const data = await res.json();
                     if (data.success) {
                         setStudent(data.student || null);
@@ -40,13 +41,14 @@ export default function StudentCertificatesPage() {
                 }
             }
             catch (error: any) {
-                console.error('Error fetching certificates:', error);
+                if (error?.name !== 'AbortError') console.error('Error fetching certificates:', error);
             }
             finally {
-                setLoading(false);
+                if (!controller.signal.aborted) setLoading(false);
             }
         };
         fetchCertificates();
+        return () => controller.abort();
     }, [getApiEndpoint]);
     if (loading) {
         return <TenantLoader fullScreen={false}/>;

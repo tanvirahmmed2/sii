@@ -41,11 +41,12 @@ export default function StudentClassroomsPage() {
   const [loadingMaterials, setLoadingMaterials] = useState<boolean>(false);
 
   const fetchClassroomMaterials = useCallback(
-    async (classroomId: number | string) => {
+    async (classroomId: number | string, signal?: AbortSignal) => {
       setLoadingMaterials(true);
       try {
-        const res = await studentFetch(getApiEndpoint, `student/classrooms/${classroomId}`);
+        const res = await studentFetch(getApiEndpoint, `student/classrooms/${classroomId}`, signal ? { signal } : undefined);
         const data = await res.json();
+        if (signal?.aborted) return;
         if (data.success) {
           setTopics(data.topics || []);
           setSyllabus(data.syllabus || []);
@@ -55,36 +56,39 @@ export default function StudentClassroomsPage() {
           setLiveClasses(data.live_classes || []);
         }
       } catch (err: any) {
-        console.error('Error fetching student classroom materials:', err);
+        if (err?.name !== 'AbortError') console.error('Error fetching student classroom materials:', err);
       } finally {
-        setLoadingMaterials(false);
+        if (!signal?.aborted) setLoadingMaterials(false);
       }
     },
     [getApiEndpoint]
   );
 
-  const fetchClassrooms = useCallback(async () => {
+  const fetchClassrooms = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
-      const res = await studentFetch(getApiEndpoint, 'student/classrooms');
+      const res = await studentFetch(getApiEndpoint, 'student/classrooms', signal ? { signal } : undefined);
       const data = await res.json();
+      if (signal?.aborted) return;
       if (data.success) {
         const list = data.classrooms || [];
         setClassrooms(list);
         if (list.length > 0) {
           setSelectedClassroom(list[0]);
-          fetchClassroomMaterials(list[0].id);
+          fetchClassroomMaterials(list[0].id, signal);
         }
       }
     } catch (err: any) {
-      console.error('Error fetching student classrooms:', err);
+      if (err?.name !== 'AbortError') console.error('Error fetching student classrooms:', err);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getApiEndpoint, fetchClassroomMaterials]);
 
   useEffect(() => {
-    fetchClassrooms();
+    const controller = new AbortController();
+    fetchClassrooms(controller.signal);
+    return () => controller.abort();
   }, [fetchClassrooms]);
 
   const handleSelectClassroom = (cr: any) => {
