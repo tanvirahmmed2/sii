@@ -3,7 +3,6 @@ import { queryDb } from '../database/db';
 import { buildStyledEmail, sendEmail } from '../database/mailer';
 import { getCurrentYearMonth } from '../database/usageLimiter';
 import { getRedisClient, isRedisConnected, invalidateCache } from './redisClient';
-import { renderEmailWithTheme } from '../communications/themeRenderer';
 
 export type EmailAudience = 'creators' | 'subscribers' | 'developers' | 'leads';
 
@@ -309,7 +308,6 @@ export interface DispatchAudienceEmailParams {
   purpose?: string;
   ctaLabel?: string | null;
   ctaUrl?: string | null;
-  emailThemeId?: number | null;
   createdBy?: string;
   ip?: string | null;
 }
@@ -322,7 +320,6 @@ export async function dispatchAudienceEmailCampaign({
   purpose = 'broadcast',
   ctaLabel = null,
   ctaUrl = null,
-  emailThemeId = null,
   createdBy = 'Developer',
   ip = null,
 }: DispatchAudienceEmailParams): Promise<{
@@ -410,37 +407,8 @@ export async function dispatchAudienceEmailCampaign({
     .map((line) => line.trim())
     .filter(Boolean);
 
-  let selectedTheme: any = null;
-  try {
-    if (emailThemeId) {
-      const tRes = await queryDb(`SELECT * FROM platform_email_themes WHERE id = $1 AND is_active = TRUE LIMIT 1`, [emailThemeId]);
-      selectedTheme = tRes.rows[0] || null;
-    }
-    if (!selectedTheme) {
-      const tRes = await queryDb(
-        `SELECT * FROM platform_email_themes
-         WHERE is_active = TRUE AND audience_scope IN ($1, 'all')
-         ORDER BY CASE WHEN audience_scope = $1 THEN 0 ELSE 1 END, is_default DESC, id ASC
-         LIMIT 1`,
-        [audience]
-      );
-      selectedTheme = tRes.rows[0] || null;
-    }
-  } catch {}
-
-  const renderForRecipient = (recipientName: string) => {
-    if (selectedTheme) {
-      return renderEmailWithTheme({
-        theme: selectedTheme,
-        institutionName: 'Cricen Platform',
-        subject: subject.trim(),
-        recipientName,
-        bodyParagraphs: paragraphs.length > 0 ? paragraphs : [message.trim()],
-        actionUrl: ctaUrl ? ctaUrl.trim() : null,
-        actionText: ctaLabel ? ctaLabel.trim() : null,
-      }).html;
-    }
-    return buildStyledEmail({
+  const renderForRecipient = (recipientName: string) =>
+    buildStyledEmail({
       title: subject.trim(),
       recipientName,
       bodyParagraphs: paragraphs.length > 0 ? paragraphs : [message.trim()],
@@ -448,7 +416,6 @@ export async function dispatchAudienceEmailCampaign({
       actionText: ctaLabel ? ctaLabel.trim() : null,
       footerNote: `Dispatched via Platform ${audience.charAt(0).toUpperCase() + audience.slice(1)} Communications`,
     });
-  };
 
   let sentCount = 0;
   let failedCount = 0;
@@ -469,13 +436,12 @@ export async function dispatchAudienceEmailCampaign({
       const target = await popNextRecipient();
       if (!target) break;
       try {
-        const html = renderForRecipient(target.name);
+        const plainMessage = renderForRecipient(target.name);
         await sendEmail({
           to: target.email,
           toName: target.name,
           subject: subject.trim(),
-          html,
-          text: message.trim(),
+          text: plainMessage,
           recipientType: userType,
           recipientId: target.id,
           purpose,
@@ -504,13 +470,12 @@ export async function dispatchAudienceEmailCampaign({
   } else {
     for (const target of dedupedRecipients) {
       try {
-        const html = renderForRecipient(target.name);
+        const plainMessage = renderForRecipient(target.name);
         await sendEmail({
           to: target.email,
           toName: target.name,
           subject: subject.trim(),
-          html,
-          text: message.trim(),
+          text: plainMessage,
           recipientType: userType,
           recipientId: target.id,
           purpose,

@@ -155,10 +155,6 @@ export default function MailBalancePage() {
             <input id="mail-month-picker" type="month" value={selectedMonth} onChange={handleMonthChange} className="text-xs font-semibold text-fg bg-transparent outline-none cursor-pointer"/>
           </div>
 
-          <Link href={tenantUrl('/admin-panel/communication-themes')} className="px-3 py-1.5 rounded-md border border-border bg-surface hover:bg-surface-hover text-fg text-xs font-medium transition-colors">
-            Email Themes
-          </Link>
-
           <button onClick={() => fetchBalanceData()} disabled={loading} className="px-3 py-1.5 rounded-md bg-surface-muted hover:bg-surface-muted bg-surface-hover text-fg-muted text-fg text-xs font-medium transition-colors">
             {loading ? 'Syncing...' : 'Refresh'}
           </button>

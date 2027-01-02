@@ -1,7 +1,6 @@
 import { sendSms, normalizePhoneNumber } from '../database/smsSender';
 import { sendEmail, buildStyledEmail } from '../database/mailer';
 import { getWebsiteMonthlyUsageAndLimits } from '../database/usageLimiter';
-import { getActiveWebsiteCommunicationThemes, renderEmailWithTheme } from '../communications/themeRenderer';
 import { ZENDSMS_API_KEY } from '../database/secret';
 
 export interface SmartNotifyParams {
@@ -109,63 +108,26 @@ export async function notifyRecipientWithSmsFallback(
 
   if (cleanEmail && cleanEmail.includes('@')) {
     try {
-      let html = emailHtml || '';
-      let renderedText = emailParagraphs.map((p) => p.replace(/<[^>]+>/g, '')).join('\n\n');
-      if (!html) {
-        try {
-          const commThemes = await getActiveWebsiteCommunicationThemes(websiteId);
-          if (commThemes?.email_theme) {
-            const extraParagraphs: string[] = [...emailParagraphs];
-            if (code) {
-              extraParagraphs.push(`<strong>${codeLabel || 'Verification Code'}:</strong> <code style="font-family:monospace;font-size:16px;font-weight:700;">${code}</code>`);
-            }
-            if (Array.isArray(steps) && steps.length > 0) {
-              extraParagraphs.push(`<strong>Instructions:</strong><br/>${steps.map((s, i) => `${i + 1}. ${s}`).join('<br/>')}`);
-            }
-            if (expiryText) {
-              extraParagraphs.push(`<em>Time Limit: ${expiryText}</em>`);
-            }
-            const rendered = renderEmailWithTheme({
-              theme: commThemes.email_theme,
-              institutionName: commThemes.website_name || websiteName,
-              logoUrl: commThemes.website_logo_url,
-              subject: emailSubject,
-              recipientName: recipientName || 'Student / Applicant',
-              bodyParagraphs: extraParagraphs,
-              actionUrl,
-              actionText,
-              customHeader: commThemes.custom_email_header,
-              customFooter: commThemes.custom_email_footer,
-            });
-            html = rendered.html;
-            renderedText = rendered.text;
-          }
-        } catch {
-          html = '';
-        }
-      }
-      if (!html) {
-        html = buildStyledEmail({
-          title: emailSubject,
-          subtitle: websiteName,
-          institutionName: websiteName,
-          recipientName: recipientName || 'Student / Applicant',
-          bodyParagraphs: emailParagraphs,
-          steps,
-          code,
-          codeLabel,
-          expiryText,
-          actionUrl,
-          actionText,
-          footerNote: `Sent automatically by ${websiteName}.`,
-        });
-      }
+      const plainText = buildStyledEmail({
+        title: emailSubject,
+        subtitle: websiteName,
+        institutionName: websiteName,
+        recipientName: recipientName || 'Student / Applicant',
+        bodyParagraphs: emailParagraphs,
+        bodyHtml: emailHtml || undefined,
+        steps,
+        code,
+        codeLabel,
+        expiryText,
+        actionUrl,
+        actionText,
+        footerNote: `Sent automatically by ${websiteName}.`,
+      });
       await sendEmail({
         to: cleanEmail,
         toName: recipientName || cleanEmail,
         subject: emailSubject,
-        html,
-        text: renderedText,
+        text: plainText,
         websiteId,
         recipientType,
         recipientId,

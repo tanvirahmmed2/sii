@@ -234,7 +234,6 @@ export const MODULE_GROUP_SLUGS: Record<string, string[]> = {
     'page-builder',
   ],
   communications: [
-    'communication-themes',
     'sms-balance',
     'mail-balance',
     'contacts',

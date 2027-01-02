@@ -5,7 +5,7 @@ import { getCurrentYearMonth } from 'src/lib/database/usageLimiter';
 import { getMonthlySmsAnalytics } from 'src/lib/redis/redisClient';
 import { sendWebsiteSms } from 'src/lib/database/smsSender';
 import { notifyRecipientWithSmsFallback } from 'src/lib/notifications/dispatchChannel';
-import { enqueueWebsiteNotificationJob, dequeueWebsiteNotificationJob } from 'src/lib/communications/themeRenderer';
+import { enqueueWebsiteNotificationJob, dequeueWebsiteNotificationJob } from 'src/lib/communications/notificationQueue';
 export const dynamic = 'force-dynamic';
 export async function GET(request: any, context: any) {
     try {

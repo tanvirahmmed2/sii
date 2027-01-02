@@ -7,16 +7,24 @@ import {
 } from './secret';
 import { checkMailQuota } from './usageLimiter';
 import { recordSentMail } from '../redis/redisClient';
-import { getActiveWebsiteCommunicationThemes, renderEmailWithTheme } from '../communications/themeRenderer';
 import { sanitizeSafeUrl } from '../themes/validation';
 
-function escapeEmailHtml(val: string): string {
-  return String(val || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+function stripHtmlToPlainText(val: string | null | undefined): string {
+  if (!val) return '';
+  return String(val)
+    .replace(/<\s*br\s*\/?>/gi, '\n')
+    .replace(/<\/\s*(p|div|li|tr|h[1-6]|blockquote)\s*>/gi, '\n\n')
+    .replace(/<\s*li[^>]*>/gi, '- ')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
 function isValidHttpUrl(url: string | null | undefined): string {
@@ -67,7 +75,6 @@ export function buildStyledEmail({
   expiryText,
   code,
   codeLabel,
-  previewText = '',
   bodyHtml = '',
   bodyContent = '',
   actionUrl = null,
@@ -79,151 +86,66 @@ export function buildStyledEmail({
   senderName = null,
   websiteName = null
 }: BuildStyledEmailParams): string {
-  const rawBrand = institutionName || senderName || websiteName || BREVO_SENDER_NAME || 'Cricen Ltd';
-  const brandName = escapeEmailHtml(rawBrand);
-  const safeTitle = title ? escapeEmailHtml(title) : '';
-  const safeSubtitle = subtitle ? escapeEmailHtml(subtitle) : '';
-  const safeRecipient = recipientName ? escapeEmailHtml(recipientName) : '';
-  const safeCode = code ? escapeEmailHtml(code) : '';
-  const safeCodeLabel = escapeEmailHtml(codeLabel || 'Security Verification Code');
-  const safeExpiry = expiryText ? escapeEmailHtml(expiryText) : '';
-  const safeFooterNote = footerNote ? escapeEmailHtml(footerNote) : '';
+  const brandName = String(institutionName || senderName || websiteName || BREVO_SENDER_NAME || 'Cricen Ltd').trim();
+  const lines: string[] = [];
 
-  const stepsHtml = Array.isArray(steps) && steps.length > 0
-    ? `
-      <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin: 20px 0; background-color: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px;">
-        <tr>
-          <td style="padding: 16px 20px;">
-            <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #2457E8; margin-bottom: 10px;">Step-by-Step Instructions</div>
-            <ol style="margin: 0; padding-left: 18px; color: #1e293b; font-size: 13px; line-height: 1.65;">
-              ${steps.filter((s) => String(s || '').trim().length > 0).map((s) => `<li style="margin-bottom: 6px;">${escapeEmailHtml(s)}</li>`).join('')}
-            </ol>
-          </td>
-        </tr>
-      </table>
-    `
-    : '';
+  if (title && String(title).trim()) {
+    lines.push(String(title).trim());
+  }
+  if (recipientName && String(recipientName).trim()) {
+    lines.push(`Hello ${String(recipientName).trim()},`);
+  }
+  if (subtitle && String(subtitle).trim()) {
+    lines.push(String(subtitle).trim());
+  }
 
-  const expiryBadgeHtml = safeExpiry
-    ? `
-      <div style="margin: 14px 0; padding: 10px 14px; background-color: #eff6ff; border-left: 4px solid #2457E8; border-radius: 4px; font-size: 12px; font-weight: 600; color: #101B3F;">
-        Time Limit: ${safeExpiry}
-      </div>
-    `
-    : '';
-
-  const codeBoxHtml = safeCode
-    ? `
-      <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin: 22px 0; background-color: #f1f5f9; border: 1px solid #94a3b8; border-radius: 10px;">
-        <tr>
-          <td align="center" style="padding: 20px 16px;">
-            <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #334155; margin-bottom: 8px;">${safeCodeLabel}</div>
-            <div style="font-family: 'Courier New', Courier, monospace; font-size: 30px; font-weight: 700; letter-spacing: 0.24em; color: #101B3F; background-color: #ffffff; display: inline-block; padding: 10px 18px; border: 1px solid #cbd5e1; border-radius: 6px;">${safeCode}</div>
-          </td>
-        </tr>
-      </table>
-    `
-    : '';
-
-  let computedHtml = bodyHtml || bodyContent;
-  if (!computedHtml) {
-    const parts: string[] = [];
-    if (safeRecipient) {
-      parts.push(`<p style="margin: 0 0 14px 0; color: #0f172a; font-weight: 600;">Hello ${safeRecipient},</p>`);
+  if (bodyParagraphs && bodyParagraphs.length > 0) {
+    for (const p of bodyParagraphs) {
+      const clean = stripHtmlToPlainText(p);
+      if (clean) lines.push(clean);
     }
-    if (safeSubtitle) {
-      parts.push(`<p style="margin: 0 0 14px 0; font-size: 13px; font-weight: 600; color: #475569;">${safeSubtitle}</p>`);
+  } else if (bodyHtml || bodyContent) {
+    const clean = stripHtmlToPlainText(bodyHtml || bodyContent);
+    if (clean) lines.push(clean);
+  }
+
+  if (code && String(code).trim()) {
+    const label = String(codeLabel || 'Security Verification Code').trim();
+    lines.push(`${label}: ${String(code).trim()}`);
+  }
+
+  if (Array.isArray(steps) && steps.length > 0) {
+    const stepLines = steps
+      .map((s) => stripHtmlToPlainText(s))
+      .filter(Boolean)
+      .map((s, idx) => `${idx + 1}. ${s}`);
+    if (stepLines.length > 0) {
+      lines.push(stepLines.join('\n'));
     }
-    if (bodyParagraphs && bodyParagraphs.length > 0) {
-      for (const p of bodyParagraphs) {
-        parts.push(`<p style="margin: 0 0 14px 0; color: #1e293b;">${p}</p>`);
-      }
-    }
-    computedHtml = parts.join('');
+  }
+
+  if (expiryText && String(expiryText).trim()) {
+    lines.push(`Time Limit: ${String(expiryText).trim()}`);
+  }
+
+  if (extraHtml && String(extraHtml).trim()) {
+    const cleanExtra = stripHtmlToPlainText(extraHtml);
+    if (cleanExtra) lines.push(cleanExtra);
   }
 
   const finalActionUrl = isValidHttpUrl(actionUrl || ctaButton?.url || null);
-  const finalActionText = actionText || ctaButton?.label || '';
-  const actionButton = finalActionUrl && finalActionText ? `
-    <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin: 24px 0 16px 0;">
-      <tr>
-        <td align="left">
-          <a href="${escapeEmailHtml(finalActionUrl)}" target="_blank" rel="noopener noreferrer" style="display: inline-block; background-color: #2457E8; color: #ffffff; text-decoration: none; padding: 13px 24px; border-radius: 8px; font-weight: 600; font-size: 14px; letter-spacing: 0.01em;">
-            ${escapeEmailHtml(finalActionText)}
-          </a>
-        </td>
-      </tr>
-      <tr>
-        <td style="padding-top: 10px; font-size: 11px; color: #475569; word-break: break-all;">
-          If the button does not open, copy and paste this verified link into your browser:<br />
-          <a href="${escapeEmailHtml(finalActionUrl)}" target="_blank" rel="noopener noreferrer" style="color: #2457E8; text-decoration: underline;">${escapeEmailHtml(finalActionUrl)}</a>
-        </td>
-      </tr>
-    </table>
-  ` : '';
+  const finalActionText = String(actionText || ctaButton?.label || '').trim();
+  if (finalActionUrl) {
+    lines.push(finalActionText ? `${finalActionText}: ${finalActionUrl}` : finalActionUrl);
+  }
 
-  const preheader = previewText ? `
-    <div style="display: none; max-height: 0px; overflow: hidden;">
-      ${escapeEmailHtml(previewText)}
-    </div>
-  ` : '';
+  if (footerNote && String(footerNote).trim()) {
+    lines.push(stripHtmlToPlainText(footerNote));
+  } else if (brandName) {
+    lines.push(`-- ${brandName}`);
+  }
 
-  const footer = safeFooterNote ? `
-    <p style="margin: 22px 0 0 0; font-size: 12px; color: #475569; line-height: 1.6; border-top: 1px solid #e2e8f0; padding-top: 16px;">
-      ${safeFooterNote}
-    </p>
-  ` : '';
-
-  return `
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${safeTitle || brandName}</title>
-</head>
-<body style="margin: 0; padding: 0; background-color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #0f172a;">
-  ${preheader}
-  <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #f8fafc; padding: 28px 14px;">
-    <tr>
-      <td align="center">
-        <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 600px; background-color: #ffffff; border: 1px solid #cbd5e1; border-top: 4px solid #2457E8; border-radius: 10px; overflow: hidden;">
-          <tr>
-            <td style="padding: 22px 28px; background-color: #101B3F;">
-              <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: #16B9F5; margin-bottom: 4px;">Official Notification</div>
-              <h2 style="margin: 0; color: #ffffff; font-size: 18px; font-weight: 700; letter-spacing: -0.01em;">
-                ${brandName}
-              </h2>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding: 28px;">
-              ${safeTitle ? `<h1 style="margin: 0 0 18px 0; font-size: 20px; font-weight: 700; color: #101B3F; line-height: 1.3;">${safeTitle}</h1>` : ''}
-              <div style="font-size: 14px; line-height: 1.65; color: #1e293b;">
-                ${computedHtml}
-                ${codeBoxHtml}
-                ${stepsHtml}
-                ${expiryBadgeHtml}
-                ${extraHtml}
-              </div>
-              ${actionButton}
-              ${footer}
-            </td>
-          </tr>
-          <tr>
-            <td style="padding: 20px 32px; background-color: #f1f5f9; border-top: 1px solid #e2e8f0; text-align: center;">
-              <p style="margin: 0; font-size: 12px; color: #64748b;">
-                © ${new Date().getFullYear()} ${brandName}. All rights reserved.
-              </p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>
-  `.trim();
+  return lines.join('\n\n').trim();
 }
 
 export interface LogEmailAttemptParams {
@@ -343,32 +265,10 @@ export async function sendEmail({
   const effectiveFromEmail = fromEmail || BREVO_SENDER_EMAIL || 'contact@disibin.com';
   const fromFormatted = `"${effectiveFromName.replace(/"/g, '')}" <${effectiveFromEmail}>`;
 
-  let finalHtml = html || (text ? `<p style="font-family: sans-serif; font-size: 14px; line-height: 1.6; color: #0f172a;">${text.replace(/\n/g, '<br/>')}</p>` : '');
-  let finalText = text || (html ? html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() : '');
+  const finalText = text ? String(text).trim() : stripHtmlToPlainText(html);
 
   if (websiteId) {
     await checkMailQuota(websiteId, 1);
-    if (!html && finalText) {
-      try {
-        const commThemes = await getActiveWebsiteCommunicationThemes(websiteId);
-        if (commThemes?.email_theme) {
-          const themed = renderEmailWithTheme({
-            theme: commThemes.email_theme,
-            institutionName: commThemes.website_name,
-            logoUrl: commThemes.website_logo_url,
-            subject: emailSubject,
-            recipientName: toName || 'Recipient',
-            bodyParagraphs: finalText.split(/\n{2,}/).filter(Boolean),
-            customHeader: commThemes.custom_email_header,
-            customFooter: commThemes.custom_email_footer,
-          });
-          finalHtml = themed.html;
-          finalText = themed.text;
-        }
-      } catch {
-        // Fallback to plain wrapped HTML
-      }
-    }
   }
 
   const apiKey = BREVO_API_KEY || process.env.BREVO_API_KEY || '';
@@ -443,11 +343,8 @@ export async function sendEmail({
         }
       ],
       subject: emailSubject,
-      htmlContent: finalHtml
+      textContent: finalText || emailSubject
     };
-    if (finalText) {
-      payload.textContent = finalText;
-    }
     if (brevoAttachments.length > 0) {
       payload.attachment = brevoAttachments;
     }

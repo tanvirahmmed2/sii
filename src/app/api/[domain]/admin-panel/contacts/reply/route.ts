@@ -95,24 +95,14 @@ export async function POST(request: any, context: any) {
         const adminName = adminSession?.admin?.name || adminSession?.user?.name || 'Admin Desk';
         const effectiveMailerType = 'main';
         const effectiveSenderEmail = BREVO_SENDER_EMAIL || 'contact@disibin.com';
-        const htmlEmail = buildStyledEmail({
+        const plainEmail = buildStyledEmail({
             title: finalSubject,
-            previewText: replyBody.slice(0, 100),
             institutionName: website.name || null,
-            bodyHtml: `
-        <p style="font-size: 14px; color: #0f172a; line-height: 1.6; margin-bottom: 16px;">
-          Dear ${contact.name},
-        </p>
-        <div style="font-size: 14px; color: #1e293b; line-height: 1.7; margin-bottom: 24px; white-space: pre-wrap;">${replyBody}</div>
-        
-        <div style="border-top: 1px solid #e2e8f0; padding-top: 16px; margin-top: 24px; font-size: 12px; color: #64748b;">
-          <p style="margin: 0 0 6px 0; font-weight: 600; color: #475569;">Original Inquiry Details:</p>
-          <p style="margin: 0 0 4px 0;"><strong>Subject:</strong> ${contact.subject || 'General Inquiry'}</p>
-          <blockquote style="margin: 6px 0 0 0; padding-left: 12px; border-left: 2px solid #cbd5e1; font-style: italic; color: #64748b;">
-            ${contact.message}
-          </blockquote>
-        </div>
-      `,
+            recipientName: contact.name || null,
+            bodyParagraphs: [
+                replyBody,
+                `Original Inquiry (${contact.subject || 'General Inquiry'}):\n${contact.message}`,
+            ],
         });
         let deliveryStatus = 'SENT';
         let errorMessage = null;
@@ -121,8 +111,7 @@ export async function POST(request: any, context: any) {
                 to: contact.email,
                 toName: contact.name,
                 subject: finalSubject,
-                html: htmlEmail,
-                text: replyBody,
+                text: plainEmail,
                 fromName: website.name || null,
                 websiteId: website.id,
                 recipientType: 'contact',

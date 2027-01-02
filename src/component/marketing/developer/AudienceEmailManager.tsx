@@ -64,8 +64,6 @@ export default function AudienceEmailManager({
   const [ctaLabel, setCtaLabel] = useState('');
   const [ctaUrl, setCtaUrl] = useState('');
   const [purpose, setPurpose] = useState('broadcast');
-  const [emailThemes, setEmailThemes] = useState<any[]>([]);
-  const [emailThemeId, setEmailThemeId] = useState('');
   const [sending, setSending] = useState(false);
 
   const fetchData = useCallback(
@@ -80,7 +78,6 @@ export default function AudienceEmailManager({
           setRecipients(data.recipients || []);
           setLogs(data.logs || []);
           setCampaigns(data.campaigns || []);
-          setEmailThemes(data.emailThemes || []);
           setDataSource(data.source || 'database');
           if (data.stats) setStats(data.stats);
         } else {
@@ -188,7 +185,6 @@ export default function AudienceEmailManager({
           ctaLabel: ctaLabel.trim() || null,
           ctaUrl: ctaUrl.trim() || null,
           purpose,
-          emailThemeId: emailThemeId ? Number(emailThemeId) : null,
           targetMode,
           recipientIds: targetMode === 'selected' ? selectedIds : undefined,
           customEmails: targetMode === 'custom' ? customEmails.trim() : undefined,
@@ -428,27 +424,6 @@ export default function AudienceEmailManager({
                 <option value="platform_update">{t("Product Update")}</option>
                 <option value="direct">{t("Direct Communication")}</option>
                 <option value="promotion">{t("Offer / Promotion")}</option>
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor={`theme-${audience}`}
-                className="block text-[11px] font-medium text-fg-muted uppercase tracking-wider mb-1"
-              >
-                {t("Email Theme Template")}</label>
-              <select
-                id={`theme-${audience}`}
-                value={emailThemeId}
-                onChange={(e) => setEmailThemeId(e.target.value)}
-                className="input-style py-2 text-xs"
-              >
-                <option value="">{t("Default Platform Theme")}</option>
-                {emailThemes.map((th: any) => (
-                  <option key={th.id} value={th.id}>
-                    {th.name} ({th.audience_scope || 'all'})
-                  </option>
-                ))}
               </select>
             </div>
 

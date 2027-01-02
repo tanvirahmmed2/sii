@@ -7,37 +7,6 @@ const MAX_ATTACHMENTS = 5;
 const MAX_TOTAL_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function escapeHtml(text: string): string {
-  return String(text || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
-function formatDescriptionHtml(description: string): string {
-  const paragraphs = description
-    .split(/\r?\n\s*\r?\n/)
-    .map((p) => p.trim())
-    .filter(Boolean);
-  const blocks = paragraphs.length > 0 ? paragraphs : [description];
-  const inner = blocks
-    .map((p) => {
-      const lines = p
-        .split(/\r?\n/)
-        .map((line) => escapeHtml(line))
-        .join('<br/>');
-      return `<p style="margin: 0 0 14px 0;">${lines}</p>`;
-    })
-    .join('');
-  return `
-<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 14px; line-height: 1.65; color: #1e293b; max-width: 600px;">
-  ${inner}
-</div>
-  `.trim();
-}
-
 export async function GET(request: any) {
   try {
     const auth = await hasModulePermission(request, ['custom-email', 'emails'], 'view');
@@ -224,7 +193,6 @@ export async function POST(request: any) {
       return NextResponse.json({ success: false, error: 'Description is required.' }, { status: 400 });
     }
 
-    const emailHtml = formatDescriptionHtml(description);
     const mailerAttachments: EmailAttachment[] = storedAttachments.map((att) => ({
       name: att.name,
       content: att.content,
@@ -244,7 +212,6 @@ export async function POST(request: any) {
         const result = await sendEmail({
           to: recipientEmail,
           subject,
-          html: emailHtml,
           text: description,
           attachments: mailerAttachments,
           recipientType: 'custom',

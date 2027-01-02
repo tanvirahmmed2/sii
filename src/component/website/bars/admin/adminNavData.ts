@@ -1020,11 +1020,6 @@ export const adminNavData = [
                 "path": "/mail-balance"
             },
             {
-                "title": "Communication Themes",
-                "module": "communications",
-                "path": "/communication-themes"
-            },
-            {
                 "title": "Contacts",
                 "module": "communications",
                 "path": "/contacts"

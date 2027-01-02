@@ -10,15 +10,10 @@ import {
 } from 'src/lib/database/secret';
 import { checkMailQuota, checkSmsQuota, getWebsiteMonthlyUsageAndLimits } from 'src/lib/database/usageLimiter';
 import { normalizePhoneNumber, logSmsAttempt } from 'src/lib/database/smsSender';
-import { logEmailAttempt } from 'src/lib/database/mailer';
+import { logEmailAttempt, buildStyledEmail } from 'src/lib/database/mailer';
 import { decryptCredentials } from 'src/lib/tenant-gateways/crypto';
 import { fetchWithCache, invalidateCache, recordSentMail, recordSentSms } from 'src/lib/redis/redisClient';
-import {
-  enqueueWebsiteNotificationJob,
-  getActiveWebsiteCommunicationThemes,
-  renderEmailWithTheme,
-  renderSmsWithTheme,
-} from './themeRenderer';
+import { enqueueWebsiteNotificationJob } from './notificationQueue';
 
 export type CommunicationEventPurpose =
   | 'education_fee_due'
@@ -218,7 +213,7 @@ async function executeEmailProviderSend(params: {
       const res = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from: `${fromName} <${fromEmail}>`, to: [to], subject, html, text }),
+        body: JSON.stringify({ from: `${fromName} <${fromEmail}>`, to: [to], subject, text }),
       });
       const json: any = await res.json().catch(() => ({}));
       if (!res.ok || !json?.id) throw new Error(json?.message || `Resend status ${res.status}`);
@@ -234,7 +229,7 @@ async function executeEmailProviderSend(params: {
           personalizations: [{ to: [{ email: to, name: toName }] }],
           from: { email: fromEmail, name: fromName },
           subject,
-          content: [{ type: 'text/plain', value: text }, { type: 'text/html', value: html }],
+          content: [{ type: 'text/plain', value: text }],
         }),
       });
       if (!res.ok) {
@@ -247,7 +242,7 @@ async function executeEmailProviderSend(params: {
       const key = String(creds.api_key || '');
       const domain = String(creds.domain || '');
       if (!key || !domain) throw new Error('Mailgun api_key and domain are required.');
-      const form = new URLSearchParams({ from: `${fromName} <${fromEmail}>`, to, subject, text, html });
+      const form = new URLSearchParams({ from: `${fromName} <${fromEmail}>`, to, subject, text });
       const res = await fetch(`https://api.mailgun.net/v3/${encodeURIComponent(domain)}/messages`, {
         method: 'POST',
         headers: { Authorization: `Basic ${Buffer.from(`api:${key}`).toString('base64')}` },
@@ -268,7 +263,7 @@ async function executeEmailProviderSend(params: {
           'Content-Type': 'application/json',
           ...(creds.api_key ? { Authorization: `Bearer ${creds.api_key}` } : {}),
         },
-        body: JSON.stringify({ fromEmail, fromName, to, toName, subject, html, text, smtp: { host: creds.host, port: creds.port } }),
+        body: JSON.stringify({ fromEmail, fromName, to, toName, subject, text, smtp: { host: creds.host, port: creds.port } }),
       });
       if (!res.ok) throw new Error(`SMTP relay failed (${res.status})`);
       delivered = true;
@@ -288,7 +283,6 @@ async function executeEmailProviderSend(params: {
             sender: { name: fromName, email: fromEmail },
             to: [{ email: to, name: toName }],
             subject,
-            htmlContent: html,
             textContent: text,
           }),
         });
@@ -522,10 +516,11 @@ export async function dispatchCommunicationByPurpose(params: DispatchPurposePara
   }
 
   const limits = await getWebsiteMonthlyUsageAndLimits(websiteId);
-  const siteThemes = await getActiveWebsiteCommunicationThemes(websiteId);
+  const siteRes = await queryDb(`SELECT name FROM websites WHERE id = $1 LIMIT 1`, [websiteId]).catch(() => ({ rows: [] as any[] }));
+  const websiteName = String(siteRes.rows[0]?.name || 'Campus Portal');
 
   const vars: Record<string, string> = {
-    institution_name: siteThemes?.website_name || 'Campus Portal',
+    institution_name: websiteName,
     recipient_name: recipientName || 'Recipient',
     message,
     title: subject || assignment?.custom_email_subject || 'Notification',
@@ -543,22 +538,9 @@ export async function dispatchCommunicationByPurpose(params: DispatchPurposePara
   if (wantSms && cleanPhone && limits.isSmsAllowed && limits.canSendSms) {
     try {
       const smsAccount = await resolveSmsAccountForWebsite(websiteId, assignment?.sms_account_id || null);
-      let smsTheme = siteThemes?.sms_theme || null;
-      if (assignment?.sms_theme_id) {
-        const stRes = await queryDb(`SELECT * FROM platform_sms_themes WHERE id = $1 LIMIT 1`, [assignment.sms_theme_id]);
-        if (stRes.rows[0]) smsTheme = stRes.rows[0] as any;
-      }
-
       const rawSmsBody = assignment?.custom_sms_template
         ? interpolateVariables(assignment.custom_sms_template, vars)
         : message;
-      const finalSmsText = renderSmsWithTheme({
-        theme: smsTheme,
-        institutionName: siteThemes?.website_name,
-        recipientName: recipientName || 'Recipient',
-        message: rawSmsBody,
-        customPrefix: smsAccount?.sender_id || siteThemes?.custom_sms_prefix,
-      });
 
       await enqueueWebsiteNotificationJob(websiteId, 'sms', {
         purpose,
@@ -570,7 +552,7 @@ export async function dispatchCommunicationByPurpose(params: DispatchPurposePara
         websiteId,
         smsAccount,
         to: cleanPhone,
-        message: finalSmsText || rawSmsBody,
+        message: rawSmsBody,
         purpose,
         recipientType,
         recipientId,
@@ -582,34 +564,25 @@ export async function dispatchCommunicationByPurpose(params: DispatchPurposePara
     }
   }
 
-  // Queue + send Email if enabled (or fallback if SMS requested but unavailable/failed)
+  // Queue + send plain text Email if enabled (or fallback if SMS requested but unavailable/failed)
   const cleanEmail = String(email || '').trim().toLowerCase();
   const shouldSendEmail = Boolean(cleanEmail && cleanEmail.includes('@') && (wantEmail || (wantSms && !smsSent)) && limits.canSendMail);
   if (shouldSendEmail) {
     try {
       const mailerAccount = await resolveMailerAccountForWebsite(websiteId, assignment?.mailer_account_id || null);
-      let emailTheme = siteThemes?.email_theme || null;
-      if (assignment?.email_theme_id) {
-        const etRes = await queryDb(`SELECT * FROM platform_email_themes WHERE id = $1 LIMIT 1`, [assignment.email_theme_id]);
-        if (etRes.rows[0]) emailTheme = etRes.rows[0] as any;
-      }
-
       const finalSubject = interpolateVariables(subject || assignment?.custom_email_subject || 'Campus Notification', vars);
       const bodyLine = assignment?.custom_email_body
         ? interpolateVariables(assignment.custom_email_body, vars)
         : message;
 
-      const rendered = renderEmailWithTheme({
-        theme: emailTheme,
-        institutionName: siteThemes?.website_name,
-        logoUrl: siteThemes?.website_logo_url,
-        subject: finalSubject,
+      const plainText = buildStyledEmail({
+        title: finalSubject,
+        institutionName: websiteName,
         recipientName: recipientName || 'Recipient',
         bodyParagraphs: bodyLine.split(/\n+/).filter(Boolean),
         actionUrl,
         actionText,
-        customHeader: siteThemes?.custom_email_header,
-        customFooter: siteThemes?.custom_email_footer,
+        footerNote: `Sent automatically by ${websiteName}.`,
       });
 
       await enqueueWebsiteNotificationJob(websiteId, 'email', {
@@ -625,8 +598,8 @@ export async function dispatchCommunicationByPurpose(params: DispatchPurposePara
         to: cleanEmail,
         toName: recipientName || cleanEmail,
         subject: finalSubject,
-        html: rendered.html,
-        text: rendered.text,
+        html: '',
+        text: plainText,
         purpose,
         recipientType,
         recipientId,

@@ -694,25 +694,7 @@ CREATE OR REPLACE TRIGGER update_website_sent_mails_updated_at
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
 -- ----------------------------------------------------------------------------
--- 20C. WEBSITE COMMUNICATION THEME SETTINGS (Active Email & SMS Themes)
--- ----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS website_communication_theme_settings (
-    website_id BIGINT PRIMARY KEY REFERENCES websites(id) ON DELETE CASCADE,
-    email_theme_id BIGINT REFERENCES platform_email_themes(id) ON DELETE SET NULL,
-    sms_theme_id BIGINT REFERENCES platform_sms_themes(id) ON DELETE SET NULL,
-    custom_email_header TEXT,
-    custom_email_footer TEXT,
-    custom_sms_prefix VARCHAR(100),
-    updated_by_admin_id BIGINT REFERENCES website_admins(id) ON DELETE SET NULL,
-    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
-);
-CREATE OR REPLACE TRIGGER update_website_comm_theme_settings_updated_at
-    BEFORE UPDATE ON website_communication_theme_settings
-    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
-
--- ----------------------------------------------------------------------------
--- 20D. WEBSITE MAILER & SMS PROVIDER ACCOUNTS (AES-256-GCM Encrypted Credentials)
+-- 20C. WEBSITE MAILER & SMS PROVIDER ACCOUNTS (AES-256-GCM Encrypted Credentials)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS website_mailer_accounts (
     id BIGSERIAL PRIMARY KEY,
@@ -754,7 +736,7 @@ CREATE OR REPLACE TRIGGER update_website_sms_accounts_updated_at
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
 -- ----------------------------------------------------------------------------
--- 20E. WEBSITE COMMUNICATION PURPOSE ASSIGNMENTS (Per-Event Mailer/SMS/Theme + Auto/Manual)
+-- 20E. WEBSITE COMMUNICATION PURPOSE ASSIGNMENTS (Per-Event Mailer/SMS + Auto/Manual)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS website_communication_purpose_assignments (
     id BIGSERIAL PRIMARY KEY,
@@ -774,8 +756,6 @@ CREATE TABLE IF NOT EXISTS website_communication_purpose_assignments (
     send_sms BOOLEAN NOT NULL DEFAULT FALSE,
     mailer_account_id BIGINT REFERENCES website_mailer_accounts(id) ON DELETE SET NULL,
     sms_account_id BIGINT REFERENCES website_sms_accounts(id) ON DELETE SET NULL,
-    email_theme_id BIGINT REFERENCES platform_email_themes(id) ON DELETE SET NULL,
-    sms_theme_id BIGINT REFERENCES platform_sms_themes(id) ON DELETE SET NULL,
     custom_email_subject VARCHAR(255),
     custom_email_body TEXT,
     custom_sms_template TEXT,

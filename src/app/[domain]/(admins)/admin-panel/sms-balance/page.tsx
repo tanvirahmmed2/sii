@@ -207,10 +207,6 @@ export default function SmsBalancePage() {
             {showSendForm ? 'Close SMS Composer' : 'Send SMS'}
           </button>
 
-          <Link href={tenantUrl('/admin-panel/communication-themes')} className="px-3 py-1.5 rounded-md border border-border bg-surface hover:bg-surface-hover text-fg text-xs font-medium transition-colors">
-            SMS Themes
-          </Link>
-
           <button onClick={() => fetchBalanceData()} disabled={loading} className="px-3 py-1.5 rounded-md bg-surface-muted hover:bg-surface-muted bg-surface-hover text-fg-muted text-fg text-xs font-medium transition-colors cursor-pointer">
             {loading ? 'Syncing...' : 'Refresh'}
           </button>
