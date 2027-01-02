@@ -28,11 +28,11 @@ export default function DeveloperNoticesPage() {
         target_role: 'ALL',
     });
     const [savingNotice, setSavingNotice] = useState<any>(false);
-    const fetchNotices = async (showLoading: any = true) => {
+    const fetchNotices = async (showLoading: any = true, signal?: AbortSignal) => {
         try {
             if (showLoading)
                 setLoading(true);
-            const res = await fetch('/api/developer/notices');
+            const res = await fetch('/api/developer/notices', { signal });
             const data = await res.json();
             if (data.success) {
                 setNotices(data.notices || []);
@@ -40,15 +40,18 @@ export default function DeveloperNoticesPage() {
             }
         }
         catch (err: any) {
+            if (err?.name === 'AbortError') return;
             console.error(err);
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
     useEffect(() => {
         if (isAuthorized) {
-            fetchNotices();
+            const controller = new AbortController();
+            fetchNotices(true, controller.signal);
+            return () => controller.abort();
         }
     }, [isAuthorized]);
     const handleCreateNotice = async (e: any) => {

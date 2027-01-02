@@ -11,24 +11,27 @@ export default function AdminLeadsPage() {
     const [showForm, setShowForm] = useState<any>(false);
     const [searchTerm, setSearchTerm] = useState<any>('');
     const [deletingId, setDeletingId] = useState<any>(null);
-    const fetchLeads = async () => {
+    const fetchLeads = async (signal?: AbortSignal) => {
         try {
             setLoading(true);
-            const res = await fetch('/api/developer/leads');
+            const res = await fetch('/api/developer/leads', { signal });
             const data = await res.json();
             if (data.success) {
                 setLeads(data.records || []);
             }
         }
         catch (e: any) {
+            if (e?.name === 'AbortError') return;
             console.error(e);
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
     useEffect(() => {
-        fetchLeads();
+        const controller = new AbortController();
+        fetchLeads(controller.signal);
+        return () => controller.abort();
     }, []);
     const handleDelete = async (id: any) => {
         
@@ -72,7 +75,7 @@ export default function AdminLeadsPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <button type="button" onClick={fetchLeads} className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer">
+          <button type="button" onClick={() => fetchLeads()} className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer">
             {t("Refresh")}</button>
           <button type="button" onClick={() => setShowForm(!showForm)} className={`px-3 py-1.5 text-xs cursor-pointer ${showForm
             ? 'magic-btn-secondary'

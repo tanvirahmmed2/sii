@@ -78,44 +78,41 @@ export default function CreatorDetailsPage({ params }: any) {
         }
     };
     useEffect(() => {
-        let ignore = false;
         if (!isAuthorized || !creatorId) {
             return;
         }
-        fetch(`/api/developer/creators/${creatorId}`)
+        const controller = new AbortController();
+        fetch(`/api/developer/creators/${creatorId}`, { signal: controller.signal })
             .then((res: any) => res.json())
             .then((json: any) => {
-            if (!ignore) {
-                if (json.success) {
-                    setData(json);
-                    if (json.creator) {
-                        setEditForm({
-                            name: json.creator.name || '',
-                            email: json.creator.email || '',
-                            phone: json.creator.phone || '',
-                            country: json.creator.country || '',
-                            city: json.creator.city || '',
-                            address: json.creator.address || '',
-                            is_active: Boolean(json.creator.is_active),
-                            is_verified: Boolean(json.creator.is_verified),
-                        });
-                    }
+            if (json.success) {
+                setData(json);
+                if (json.creator) {
+                    setEditForm({
+                        name: json.creator.name || '',
+                        email: json.creator.email || '',
+                        phone: json.creator.phone || '',
+                        country: json.creator.country || '',
+                        city: json.creator.city || '',
+                        address: json.creator.address || '',
+                        is_active: Boolean(json.creator.is_active),
+                        is_verified: Boolean(json.creator.is_verified),
+                    });
                 }
-                else {
-                    setError(json.error || 'Creator not found');
-                }
-                setLoading(false);
             }
+            else {
+                setError(json.error || 'Creator not found');
+            }
+            setLoading(false);
         })
             .catch((err: any) => {
-            if (!ignore) {
-                console.error('Failed to load creator:', err);
-                setError('An error occurred while loading creator details');
-                setLoading(false);
-            }
+            if (err?.name === 'AbortError') return;
+            console.error('Failed to load creator:', err);
+            setError('An error occurred while loading creator details');
+            setLoading(false);
         });
         return () => {
-            ignore = true;
+            controller.abort();
         };
     }, [isAuthorized, creatorId]);
     const handleToggleActive = async () => {

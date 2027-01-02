@@ -39,8 +39,9 @@ export async function GET(request: any) {
             return NextResponse.json({ success: true, record: res.rows[0] });
         }
         if (id && !targetTask) {
-            for (const t of ALL_TASKS) {
-                const r = await queryDb(`SELECT id, name, slug, '${t.category}' AS category, '${t.key}' AS task_key, description,
+            const foundList = await Promise.all(
+                ALL_TASKS.map((t) =>
+                    queryDb(`SELECT id, name, slug, '${t.category}' AS category, '${t.key}' AS task_key, description,
                   dimension_width, dimension_height, dimension_unit,
                   puck_data, puck_back_data,
                   fabric_data, fabric_back_data, html_content, html_back_content, css_content,
@@ -48,10 +49,12 @@ export async function GET(request: any) {
                   created_at, updated_at
            FROM ${t.systemTable}
            WHERE id = $1
-           LIMIT 1`, [Number(id)]);
-                if (r.rows.length > 0) {
-                    return NextResponse.json({ success: true, record: r.rows[0] });
-                }
+           LIMIT 1`, [Number(id)])
+                )
+            );
+            const matched = foundList.find((r) => r.rows.length > 0);
+            if (matched) {
+                return NextResponse.json({ success: true, record: matched.rows[0] });
             }
             return NextResponse.json({ success: false, error: 'Template not found' }, { status: 404 });
         }
@@ -78,25 +81,29 @@ export async function GET(request: any) {
                 total: res.rows.length,
             });
         }
-        const allRecords: any[] = [];
-        const counts: any = {};
-        for (const t of ALL_TASKS) {
-            const conditions: any[] = [];
-            const params: any[] = [];
-            if (search) {
-                params.push(`%${search}%`);
-                conditions.push(`(name ILIKE $${params.length} OR description ILIKE $${params.length})`);
-            }
-            const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-            const res = await queryDb(`SELECT id, name, slug, '${t.category}' AS category, '${t.key}' AS task_key, description,
+        const conditions: any[] = [];
+        const params: any[] = [];
+        if (search) {
+            params.push(`%${search}%`);
+            conditions.push(`(name ILIKE $${params.length} OR description ILIKE $${params.length})`);
+        }
+        const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+        const taskResults = await Promise.all(
+            ALL_TASKS.map((t) =>
+                queryDb(`SELECT id, name, slug, '${t.category}' AS category, '${t.key}' AS task_key, description,
                 dimension_width, dimension_height, dimension_unit,
                 available_merge_tags, is_active, is_system_default,
                 created_at, updated_at
          FROM ${t.systemTable}
          ${whereClause}
-         ORDER BY id ASC`, params);
-            counts[t.category] = res.rows.length;
-            allRecords.push(...res.rows);
+         ORDER BY id ASC`, params).then((res) => ({ category: t.category, rows: res.rows }))
+            )
+        );
+        const allRecords: any[] = [];
+        const counts: any = {};
+        for (const item of taskResults) {
+            counts[item.category] = item.rows.length;
+            allRecords.push(...item.rows);
         }
         return NextResponse.json({
             success: true,

@@ -37,14 +37,14 @@ export default function SingleLiveChatPage() {
     useEffect(() => {
         scrollToBottom();
     }, [messages]);
-    const fetchChatDetails = useCallback(async (showLoading: any = false) => {
+    const fetchChatDetails = useCallback(async (showLoading: any = false, signal?: AbortSignal) => {
         if (!chatId)
             return;
         try {
             if (showLoading)
                 setLoading(true);
             setError('');
-            const res = await fetch(`/api/developer/live_chats?chatId=${chatId}`);
+            const res = await fetch(`/api/developer/live_chats?chatId=${chatId}`, { signal });
             const data = await res.json();
             if (data.success && data.chat) {
                 setChat(data.chat);
@@ -59,29 +59,33 @@ export default function SingleLiveChatPage() {
             }
         }
         catch (err: any) {
+            if (err?.name === 'AbortError') return;
             console.error('Error fetching live chat details:', err);
             setError('Network error while loading live chat.');
         }
         finally {
-            if (showLoading)
+            if (showLoading && !signal?.aborted)
                 setLoading(false);
         }
     }, [chatId]);
-    const fetchAllChats = useCallback(async () => {
+    const fetchAllChats = useCallback(async (signal?: AbortSignal) => {
         try {
-            const res = await fetch('/api/developer/live_chats');
+            const res = await fetch('/api/developer/live_chats', { signal });
             const data = await res.json();
             if (data.success && Array.isArray(data.records)) {
                 setAllChats(data.records);
             }
         }
         catch (e: any) {
+            if (e?.name === 'AbortError') return;
             console.error('Failed to fetch live chats for bar:', e);
         }
     }, []);
     useEffect(() => {
-        fetchChatDetails(true);
-        fetchAllChats();
+        const controller = new AbortController();
+        fetchChatDetails(true, controller.signal);
+        fetchAllChats(controller.signal);
+        return () => controller.abort();
     }, [fetchChatDetails, fetchAllChats]);
     const { connected: socketConnected } = useSocketRooms(
         ['live_chats:list', chatId ? `live_chat:${chatId}` : null],

@@ -20,10 +20,10 @@ export default function ApplicantPaymentsPage() {
   const [payingKey, setPayingKey] = useState<string>('');
   const [selectedGatewayId, setSelectedGatewayId] = useState<Record<string, string>>({});
 
-  const loadPayments = useCallback(async () => {
+  const loadPayments = useCallback(async (signal?: AbortSignal) => {
     try {
       setLoading(true);
-      const res = await fetch(getApiEndpoint('applicant/payments'));
+      const res = await fetch(getApiEndpoint('applicant/payments'), { signal });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Failed to load payments.');
       setAppInvoices(data.application_fee_invoices || []);
@@ -31,14 +31,17 @@ export default function ApplicantPaymentsPage() {
       setGateways(data.gateways || { admission_fees: [], education_fees: [] });
       setContactCampus(data.contact_campus || null);
     } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       toast.error(err.message);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getApiEndpoint]);
 
   useEffect(() => {
-    loadPayments();
+    const controller = new AbortController();
+    loadPayments(controller.signal);
+    return () => controller.abort();
   }, [loadPayments]);
 
   const handlePayInvoice = async (inv: any, purpose: 'admission_fees' | 'education_fees') => {

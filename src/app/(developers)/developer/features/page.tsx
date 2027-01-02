@@ -18,24 +18,27 @@ export default function AdminFeaturesPage() {
     const [deletingId, setDeletingId] = useState<any>(null);
     const [feedback, setFeedback] = useState<any>(null);
     const [feedbackType, setFeedbackType] = useState<any>('success');
-    const fetchFeatures = async () => {
+    const fetchFeatures = async (signal?: AbortSignal) => {
         try {
             setLoading(true);
-            const res = await fetch('/api/developer/features');
+            const res = await fetch('/api/developer/features', { signal });
             const data = await res.json();
             if (data.success) {
                 setFeatures(data.records || []);
             }
         }
         catch (e: any) {
+            if (e?.name === 'AbortError') return;
             console.error('Error fetching features:', e);
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
     useEffect(() => {
-        fetchFeatures();
+        const controller = new AbortController();
+        fetchFeatures(controller.signal);
+        return () => controller.abort();
     }, []);
     const handleEditClick = (feat: any) => {
         if (!isAdminUser) {
@@ -127,7 +130,7 @@ export default function AdminFeaturesPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <button type="button" onClick={fetchFeatures} className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer">
+          <button type="button" onClick={() => fetchFeatures()} className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer">
             {t("Refresh")}</button>
           {isAdminUser ? (<button type="button" onClick={handleCreateClick} className={`px-3 py-1.5 text-xs cursor-pointer ${showForm && !editingFeature
                 ? 'magic-btn-secondary'

@@ -39,7 +39,8 @@ export default function SingleSupportTicketPage() {
         setTimeout(() => setActionNotice({ text: '', type: '' }), 5000);
     };
     useEffect(() => {
-        fetch('/api/developer/support')
+        const controller = new AbortController();
+        fetch('/api/developer/support', { signal: controller.signal })
             .then((r: any) => r.json())
             .then((data: any) => {
             if (data.success && Array.isArray(data.records)) {
@@ -47,6 +48,7 @@ export default function SingleSupportTicketPage() {
             }
         })
             .catch(() => { });
+        return () => controller.abort();
     }, []);
     const messagesEndRef = useRef<any>(null);
     const scrollToBottom = () => {
@@ -55,11 +57,11 @@ export default function SingleSupportTicketPage() {
     useEffect(() => {
         scrollToBottom();
     }, [messages, imagePreview]);
-    const fetchTicketDetails = useCallback(async (_silent?: any) => {
+    const fetchTicketDetails = useCallback(async (_silent?: any, signal?: AbortSignal) => {
         if (!ticketId)
             return;
         try {
-            const res = await fetch(`/api/developer/support/${ticketId}`);
+            const res = await fetch(`/api/developer/support/${ticketId}`, { signal });
             const data = await res.json();
             if (data.success && data.ticket) {
                 setError('');
@@ -74,15 +76,18 @@ export default function SingleSupportTicketPage() {
             }
         }
         catch (err: any) {
+            if (err?.name === 'AbortError') return;
             console.error('Error fetching support ticket details:', err);
             setError('Network error while loading ticket.');
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     }, [ticketId]);
     useEffect(() => {
-        fetchTicketDetails();
+        const controller = new AbortController();
+        fetchTicketDetails(undefined, controller.signal);
+        return () => controller.abort();
     }, [fetchTicketDetails]);
     const { connected: socketConnected } = useSocketRooms(
         [ticket?.id ? `support:ticket:${ticket.id}` : ticketId ? `support:ticket:${ticketId}` : null, 'support:list'],

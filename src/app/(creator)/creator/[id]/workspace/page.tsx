@@ -24,7 +24,7 @@ const INSTITUTION_TYPES = [
     { value: 'high-school', label: 'High School' },
     { value: 'college', label: 'College' },
     { value: 'coaching academy', label: 'Coaching Academy' },
-    { value: 'private isntitution', label: 'Private Institution' },
+    { value: 'private institution', label: 'Private Institution' },
 ];
 const PRESET_COLORS = [
     { name: 'Navy Blue', hex: '#1e40af' },
@@ -117,21 +117,23 @@ function WorkspaceContent() {
     const [deleteBanner, setDeleteBanner] = useState<any>(null);
     const [copiedSubdomain, setCopiedSubdomain] = useState<any>(null);
     useEffect(() => {
+        if (!creatorId) return;
+        const controller = new AbortController();
         async function fetchConfig() {
             try {
-                const res = await fetch(`/api/creator/websites?creatorId=${creatorId}`);
+                const res = await fetch(`/api/creator/websites?creatorId=${creatorId}`, { signal: controller.signal });
                 const data = await res.json();
                 if (data.baseDomain) {
                     setBaseDomain(data.baseDomain);
                 }
             }
             catch (err: any) {
+                if (err?.name === 'AbortError') return;
                 console.error('Error fetching websites config:', err);
             }
         }
-        if (creatorId) {
-            fetchConfig();
-        }
+        fetchConfig();
+        return () => controller.abort();
     }, [creatorId]);
     useEffect(() => {
         if (setupParam === 'true' && hasAvailableSlot) {
@@ -162,10 +164,12 @@ function WorkspaceContent() {
             return;
         }
         setDomainStatus({ state: 'checking', message: 'Checking availability...' });
+        const controller = new AbortController();
         const timeout = setTimeout(async () => {
             try {
-                const res = await fetch(`/api/creator/websites/check-domain?domain=${encodeURIComponent(clean)}`);
+                const res = await fetch(`/api/creator/websites/check-domain?domain=${encodeURIComponent(clean)}`, { signal: controller.signal });
                 const json = await res.json();
+                if (controller.signal.aborted) return;
                 if (json.available) {
                     setDomainStatus({
                         state: 'available',
@@ -181,14 +185,18 @@ function WorkspaceContent() {
                     });
                 }
             }
-            catch {
+            catch (err: any) {
+                if (err?.name === 'AbortError' || controller.signal.aborted) return;
                 setDomainStatus({
                     state: 'error',
                     message: 'Network error checking domain availability.',
                 });
             }
         }, 220);
-        return () => clearTimeout(timeout);
+        return () => {
+            controller.abort();
+            clearTimeout(timeout);
+        };
     }, [customDomain, showCreateModal, baseDomain]);
     useEffect(() => {
         if (!editingWebsite)
@@ -203,10 +211,12 @@ function WorkspaceContent() {
             return;
         }
         setEditDomainStatus({ state: 'checking', message: 'Checking availability...' });
+        const controller = new AbortController();
         const timeout = setTimeout(async () => {
             try {
-                const res = await fetch(`/api/creator/websites/check-domain?domain=${encodeURIComponent(clean)}&websiteId=${editingWebsite.id}`);
+                const res = await fetch(`/api/creator/websites/check-domain?domain=${encodeURIComponent(clean)}&websiteId=${editingWebsite.id}`, { signal: controller.signal });
                 const json = await res.json();
+                if (controller.signal.aborted) return;
                 if (json.available) {
                     setEditDomainStatus({
                         state: 'available',
@@ -222,11 +232,15 @@ function WorkspaceContent() {
                     });
                 }
             }
-            catch {
+            catch (err: any) {
+                if (err?.name === 'AbortError' || controller.signal.aborted) return;
                 setEditDomainStatus({ state: 'error', message: 'Error checking domain.' });
             }
         }, 220);
-        return () => clearTimeout(timeout);
+        return () => {
+            controller.abort();
+            clearTimeout(timeout);
+        };
     }, [editCustomDomain, editingWebsite, baseDomain]);
     const maxWebsites = stats?.maxWebsites ?? activeSubs.reduce((sum: number, s: any) => sum + Number(s.websitesAllowed ?? s.max_websites ?? 1), 0);
     const hasActivePackage = activeSubs.length > 0;

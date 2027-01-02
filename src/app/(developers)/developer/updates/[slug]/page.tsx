@@ -27,12 +27,10 @@ export default function UpdateDetailPage({ params }: any) {
     useEffect(() => {
         if (!slug)
             return;
-        let isMounted = true;
-        fetch(`/api/developer/updates/${encodeURIComponent(slug)}`)
+        const controller = new AbortController();
+        fetch(`/api/developer/updates/${encodeURIComponent(slug)}`, { signal: controller.signal })
             .then((res: any) => res.json())
             .then((data: any) => {
-            if (!isMounted)
-                return;
             if (data.success && (data.record || data.update)) {
                 const rec = data.record || data.update;
                 setUpdate(rec);
@@ -53,17 +51,16 @@ export default function UpdateDetailPage({ params }: any) {
             }
         })
             .catch((err: any) => {
-            if (!isMounted)
-                return;
+            if (err?.name === 'AbortError') return;
             console.error('Error fetching update:', err);
             setError(err.message || 'Failed to load update');
         })
             .finally(() => {
-            if (isMounted)
+            if (!controller.signal.aborted)
                 setLoading(false);
         });
         return () => {
-            isMounted = false;
+            controller.abort();
         };
     }, [slug]);
     const handleSaveEdit = async (e: any) => {

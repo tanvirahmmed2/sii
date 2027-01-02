@@ -21,19 +21,18 @@ async function findTemplateRecord(id: any, optionalCategoryOrTask: any) {
             }
         }
     }
-    for (const t of ALL_TASKS) {
-        const res = await queryDb(`SELECT id, name, slug, '${t.category}' AS category, '${t.key}' AS task_key,
+    const results = await Promise.all(
+        ALL_TASKS.map((t) =>
+            queryDb(`SELECT id, name, slug, '${t.category}' AS category, '${t.key}' AS task_key,
               description, dimension_width, dimension_height, dimension_unit,
               puck_data, puck_back_data,
               fabric_data, fabric_back_data, html_content, html_back_content, css_content,
               available_merge_tags, is_active, is_system_default, created_at, updated_at
        FROM ${t.systemTable}
-       WHERE id = $1 LIMIT 1`, [numericId]);
-        if (res.rows.length > 0) {
-            return { task: t, record: res.rows[0] };
-        }
-    }
-    return null;
+       WHERE id = $1 LIMIT 1`, [numericId]).then((res) => (res.rows.length > 0 ? { task: t, record: res.rows[0] } : null))
+        )
+    );
+    return results.find(Boolean) || null;
 }
 export async function GET(request: any, context: any) {
     try {

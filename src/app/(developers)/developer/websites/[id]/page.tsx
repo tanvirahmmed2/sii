@@ -29,12 +29,14 @@ export default function WebsiteDetailsPage({ params }: any) {
     const [feedback, setFeedback] = useState<any>(null);
     const [availableThemes, setAvailableThemes] = useState<any[]>([]);
     useEffect(() => {
-        fetch('/api/developer/themes')
+        const controller = new AbortController();
+        fetch('/api/developer/themes', { signal: controller.signal })
             .then((r) => r.json())
             .then((d) => {
                 if (d?.success && Array.isArray(d.themes)) setAvailableThemes(d.themes);
             })
             .catch(() => {});
+        return () => controller.abort();
     }, []);
     const [websiteForm, setWebsiteForm] = useState<any>({
         name: '',
@@ -181,13 +183,13 @@ export default function WebsiteDetailsPage({ params }: any) {
             });
         }
     };
-    const fetchWebsite = async () => {
+    const fetchWebsite = async (signal?: AbortSignal) => {
         if (!websiteId)
             return;
         try {
             setLoading(true);
             setError(null);
-            const res = await fetch(`/api/developer/websites/${websiteId}`);
+            const res = await fetch(`/api/developer/websites/${websiteId}`, { signal });
             const json = await res.json();
             if (json.success) {
                 syncStateFromData(json);
@@ -197,39 +199,37 @@ export default function WebsiteDetailsPage({ params }: any) {
             }
         }
         catch (err: any) {
+            if (err?.name === 'AbortError') return;
             console.error(err);
             setError('Network error loading website details');
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
     useEffect(() => {
-        let ignore = false;
         if (!isAuthorized || !websiteId)
             return;
-        fetch(`/api/developer/websites/${websiteId}`)
+        const controller = new AbortController();
+        fetch(`/api/developer/websites/${websiteId}`, { signal: controller.signal })
             .then((res: any) => res.json())
             .then((json: any) => {
-            if (!ignore) {
-                if (json.success) {
-                    syncStateFromData(json);
-                }
-                else {
-                    setError(json.error || 'Website not found');
-                }
-                setLoading(false);
+            if (json.success) {
+                syncStateFromData(json);
             }
+            else {
+                setError(json.error || 'Website not found');
+            }
+            setLoading(false);
         })
             .catch((err: any) => {
-            if (!ignore) {
-                console.error(err);
-                setError('Network error loading website details');
-                setLoading(false);
-            }
+            if (err?.name === 'AbortError') return;
+            console.error(err);
+            setError('Network error loading website details');
+            setLoading(false);
         });
         return () => {
-            ignore = true;
+            controller.abort();
         };
     }, [isAuthorized, websiteId]);
     const handleQuickStatusChange = async (newStatus: any) => {
@@ -569,7 +569,7 @@ export default function WebsiteDetailsPage({ params }: any) {
         <Link href="/developer/websites" className="inline-flex items-center gap-1.5 text-xs font-medium text-fg-subtle hover:text-fg transition-colors">
           <FiArrowLeft className="text-sm"/> {t("Back to Hosted Websites")}</Link>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={fetchWebsite} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-border text-xs font-medium text-fg-muted hover:bg-bg-subtle hover:bg-surface-hover cursor-pointer transition-colors">
+          <button type="button" onClick={() => fetchWebsite()} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-border text-xs font-medium text-fg-muted hover:bg-bg-subtle hover:bg-surface-hover cursor-pointer transition-colors">
             <FiRefreshCw className="text-xs"/> {t("Refresh Data")}</button>
         </div>
       </div>

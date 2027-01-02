@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { hasModulePermission } from 'src/lib/middleware/developer';
 import { invalidateDeveloperPermissionsCache } from 'src/lib/redis/redisClient';
+import { fetchApiRedisCache, invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 function slugify(text: any) {
     return String(text || '')
         .toLowerCase()
@@ -16,8 +17,11 @@ export async function GET(request: any) {
         if (!auth.success) {
             return NextResponse.json({ success: false, error: auth.message }, { status: auth.status || 403 });
         }
-        const [rolesRes, modulesRes, permsRes, devsRes] = await Promise.all([
-            queryDb(`
+        const data = await fetchApiRedisCache(
+            'api:dev_roles:global:list',
+            async () => {
+                const [rolesRes, modulesRes, permsRes, devsRes] = await Promise.all([
+                    queryDb(`
         SELECT r.id, r.name, r.slug, r.description, r.is_system, r.is_active, r.created_at, r.updated_at,
                COUNT(DISTINCT d.id)::int AS developer_count,
                COUNT(DISTINCT drp.id) FILTER (WHERE drp.can_view = TRUE)::int AS allowed_modules_count
@@ -27,46 +31,52 @@ export async function GET(request: any) {
         GROUP BY r.id
         ORDER BY r.id ASC
       `),
-            queryDb(`
+                    queryDb(`
         SELECT id, name, slug, description, sort_order
         FROM modules
         WHERE is_active = TRUE
         ORDER BY sort_order ASC, name ASC
       `),
-            queryDb(`
+                    queryDb(`
         SELECT drp.id, drp.role_id, drp.module_id, m.slug AS module_slug, m.name AS module_name,
                drp.can_view, drp.can_create, drp.can_edit, drp.can_delete
         FROM developer_role_permissions drp
         JOIN modules m ON m.id = drp.module_id
         WHERE m.is_active = TRUE
       `),
-            queryDb(`
+                    queryDb(`
         SELECT d.id, d.name, d.email, d.phone, d.role_id, r.name AS role_name, d.is_active
         FROM developers d
         LEFT JOIN developer_roles r ON d.role_id = r.id
         ORDER BY d.name ASC
       `),
-        ]);
-        const permsByRole: any = {};
-        for (const p of permsRes.rows) {
-            if (!permsByRole[p.role_id])
-                permsByRole[p.role_id] = {};
-            permsByRole[p.role_id][p.module_slug] = {
-                can_view: Boolean(p.can_view),
-                can_create: Boolean(p.can_create),
-                can_edit: Boolean(p.can_edit),
-                can_delete: Boolean(p.can_delete),
-                module_id: p.module_id,
-                module_name: p.module_name,
-            };
-        }
+                ]);
+                const permsByRole: any = {};
+                for (const p of permsRes.rows) {
+                    if (!permsByRole[p.role_id])
+                        permsByRole[p.role_id] = {};
+                    permsByRole[p.role_id][p.module_slug] = {
+                        can_view: Boolean(p.can_view),
+                        can_create: Boolean(p.can_create),
+                        can_edit: Boolean(p.can_edit),
+                        can_delete: Boolean(p.can_delete),
+                        module_id: p.module_id,
+                        module_name: p.module_name,
+                    };
+                }
+                return {
+                    roles: rolesRes.rows,
+                    modules: modulesRes.rows,
+                    permissions: permsByRole,
+                    developers: devsRes.rows,
+                    total: rolesRes.rows.length,
+                };
+            },
+            180
+        );
         return NextResponse.json({
             success: true,
-            roles: rolesRes.rows,
-            modules: modulesRes.rows,
-            permissions: permsByRole,
-            developers: devsRes.rows,
-            total: rolesRes.rows.length,
+            ...data,
         });
     }
     catch (error: any) {
@@ -96,27 +106,37 @@ export async function POST(request: any) {
             const modsRes = await queryDb('SELECT id, slug FROM modules WHERE is_active = TRUE');
             const modMap: any = {};
             modsRes.rows.forEach((m: any) => { modMap[m.slug] = m.id; });
+            const modIds: number[] = [];
+            const canViews: boolean[] = [];
+            const canCreates: boolean[] = [];
+            const canEdits: boolean[] = [];
+            const canDeletes: boolean[] = [];
             for (const [slug, p] of Object.entries(permissions as Record<string, any>)) {
                 const modId = modMap[slug];
                 if (!modId)
                     continue;
+                modIds.push(Number(modId));
+                canViews.push(Boolean(p?.can_view ?? p?.view ?? false));
+                canCreates.push(Boolean(p?.can_create ?? p?.create ?? false));
+                canEdits.push(Boolean(p?.can_edit ?? p?.edit ?? false));
+                canDeletes.push(Boolean(p?.can_delete ?? p?.delete ?? false));
+            }
+            if (modIds.length > 0) {
                 await queryDb(`INSERT INTO developer_role_permissions (role_id, module_id, can_view, can_create, can_edit, can_delete, updated_at)
-           VALUES ($1, $2, $3, $4, $5, $6, CURRENT_TIMESTAMP)
+           SELECT $1, u.module_id, u.can_view, u.can_create, u.can_edit, u.can_delete, CURRENT_TIMESTAMP
+           FROM UNNEST($2::bigint[], $3::boolean[], $4::boolean[], $5::boolean[], $6::boolean[])
+             AS u(module_id, can_view, can_create, can_edit, can_delete)
            ON CONFLICT (role_id, module_id) DO UPDATE SET
              can_view = EXCLUDED.can_view,
              can_create = EXCLUDED.can_create,
              can_edit = EXCLUDED.can_edit,
              can_delete = EXCLUDED.can_delete,
-             updated_at = CURRENT_TIMESTAMP`, [
-                    roleId,
-                    modId,
-                    Boolean(p?.can_view ?? p?.view ?? false),
-                    Boolean(p?.can_create ?? p?.create ?? false),
-                    Boolean(p?.can_edit ?? p?.edit ?? false),
-                    Boolean(p?.can_delete ?? p?.delete ?? false),
-                ]);
+             updated_at = CURRENT_TIMESTAMP`, [roleId, modIds, canViews, canCreates, canEdits, canDeletes]);
             }
-            await invalidateDeveloperPermissionsCache();
+            await Promise.all([
+                invalidateDeveloperPermissionsCache(),
+                invalidateApiRedisNamespace('dev_roles', 'global'),
+            ]);
             return NextResponse.json({
                 success: true,
                 message: 'Role module permissions updated successfully.',
@@ -129,7 +149,10 @@ export async function POST(request: any) {
                 return NextResponse.json({ success: false, error: 'Developer ID is required.' }, { status: 400 });
             }
             await queryDb('UPDATE developers SET role_id = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2', [roleId || null, developerId]);
-            await invalidateDeveloperPermissionsCache(developerId);
+            await Promise.all([
+                invalidateDeveloperPermissionsCache(developerId),
+                invalidateApiRedisNamespace('dev_roles', 'global'),
+            ]);
             return NextResponse.json({
                 success: true,
                 message: 'Developer role assignment updated successfully.',
@@ -153,12 +176,12 @@ export async function POST(request: any) {
        VALUES ($1, $2, $3, FALSE, $4)
        RETURNING *`, [name, slug, description, isActive]);
         const newRole = insertRes.rows[0];
-        const modsRes = await queryDb('SELECT id FROM modules WHERE is_active = TRUE');
-        for (const m of modsRes.rows) {
-            await queryDb(`INSERT INTO developer_role_permissions (role_id, module_id, can_view, can_create, can_edit, can_delete)
-         VALUES ($1, $2, FALSE, FALSE, FALSE, FALSE)
-         ON CONFLICT (role_id, module_id) DO NOTHING`, [newRole.id, m.id]);
-        }
+        await queryDb(`INSERT INTO developer_role_permissions (role_id, module_id, can_view, can_create, can_edit, can_delete)
+       SELECT $1, id, FALSE, FALSE, FALSE, FALSE
+       FROM modules
+       WHERE is_active = TRUE
+       ON CONFLICT (role_id, module_id) DO NOTHING`, [newRole.id]);
+        await invalidateApiRedisNamespace('dev_roles', 'global');
         return NextResponse.json({
             success: true,
             role: newRole,
@@ -210,7 +233,10 @@ export async function PUT(request: any) {
            updated_at = CURRENT_TIMESTAMP
        WHERE id = $5
        RETURNING *`, [name, current.is_system ? null : slug, description, isActive, id]);
-        await invalidateDeveloperPermissionsCache();
+        await Promise.all([
+            invalidateDeveloperPermissionsCache(),
+            invalidateApiRedisNamespace('dev_roles', 'global'),
+        ]);
         return NextResponse.json({
             success: true,
             role: updateRes.rows[0],
@@ -244,7 +270,10 @@ export async function DELETE(request: any) {
         await queryDb('UPDATE developers SET role_id = NULL WHERE role_id = $1', [id]);
         await queryDb('DELETE FROM developer_role_permissions WHERE role_id = $1', [id]);
         await queryDb('DELETE FROM developer_roles WHERE id = $1', [id]);
-        await invalidateDeveloperPermissionsCache();
+        await Promise.all([
+            invalidateDeveloperPermissionsCache(),
+            invalidateApiRedisNamespace('dev_roles', 'global'),
+        ]);
         return NextResponse.json({
             success: true,
             message: `Role "${role.name}" deleted successfully.`,

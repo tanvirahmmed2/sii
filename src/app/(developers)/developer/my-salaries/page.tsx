@@ -20,10 +20,10 @@ export default function MySalariesPage() {
     const [searchTerm, setSearchTerm] = useState<string>('');
     const [statusFilter, setStatusFilter] = useState<string>('ALL');
 
-    const fetchSalaries = async () => {
+    const fetchSalaries = async (signal?: AbortSignal) => {
         try {
             setLoading(true);
-            const res = await fetch('/api/developer/my-salaries');
+            const res = await fetch('/api/developer/my-salaries', { signal });
             const data = await res.json();
             if (data.success) {
                 setSalaries(data.salaries || []);
@@ -31,15 +31,18 @@ export default function MySalariesPage() {
             }
         }
         catch (err: any) {
+            if (err?.name === 'AbortError') return;
             console.error(err);
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
 
     useEffect(() => {
-        fetchSalaries();
+        const controller = new AbortController();
+        fetchSalaries(controller.signal);
+        return () => controller.abort();
     }, []);
 
     const filteredSalaries = useMemo(() => {
@@ -68,7 +71,7 @@ export default function MySalariesPage() {
                 </div>
                 <button
                     type="button"
-                    onClick={fetchSalaries}
+                    onClick={() => fetchSalaries()}
                     className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer self-start sm:self-auto"
                 >
                     {t("Refresh")}</button>

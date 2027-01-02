@@ -100,10 +100,10 @@ export default function DeveloperPromosPage() {
     setTimeout(() => setFeedback(null), 4000);
   };
 
-  const fetchPromosData = async () => {
+  const fetchPromosData = async (signal?: AbortSignal) => {
     try {
       setLoading(true);
-      const res = await fetch('/api/developer/promos');
+      const res = await fetch('/api/developer/promos', { signal });
       const data = await res.json();
       if (data.success) {
         setPromos(data.promos || []);
@@ -115,14 +115,17 @@ export default function DeveloperPromosPage() {
         showNotification(data.error || 'Failed to fetch promo data', 'error');
       }
     } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       showNotification('Network error while fetching promo data', 'error');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchPromosData();
+    const controller = new AbortController();
+    fetchPromosData(controller.signal);
+    return () => controller.abort();
   }, []);
 
   const openCreateModal = () => {
@@ -432,7 +435,7 @@ export default function DeveloperPromosPage() {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={fetchPromosData}
+            onClick={() => fetchPromosData()}
             className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer"
           >
             {t("Refresh")}</button>

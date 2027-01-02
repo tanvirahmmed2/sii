@@ -44,42 +44,40 @@ export default function DeveloperFaqsPage() {
     const [feedback, setFeedback] = useState<any>({ type: '', message: '' });
     const formRef = useRef<any>(null);
     const { canView, canCreate, canEdit, canDelete } = getModulePermissions(user, ['faqs', 'faq']);
-    const fetchFaqs = async () => {
+    const fetchFaqs = async (signal?: AbortSignal) => {
         try {
             setLoading(true);
-            const res = await fetch('/api/developer/faqs');
+            const res = await fetch('/api/developer/faqs', { signal });
             const data = await res.json();
             if (data.success) {
                 setFaqs(data.records || data.faqs || []);
             }
         }
         catch (err: any) {
+            if (err?.name === 'AbortError') return;
             console.error('Failed to fetch FAQs:', err);
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
     useEffect(() => {
-        let active = true;
-        fetch('/api/developer/faqs')
+        const controller = new AbortController();
+        fetch('/api/developer/faqs', { signal: controller.signal })
             .then((res: any) => res.json())
             .then((data: any) => {
-            if (!active)
-                return;
             if (data.success) {
                 setFaqs(data.records || data.faqs || []);
             }
             setLoading(false);
         })
             .catch((err: any) => {
-            if (!active)
-                return;
+            if (err?.name === 'AbortError') return;
             console.error('Failed to fetch FAQs:', err);
             setLoading(false);
         });
         return () => {
-            active = false;
+            controller.abort();
         };
     }, []);
     const openCreateForm = () => {
@@ -207,7 +205,7 @@ export default function DeveloperFaqsPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <button type="button" onClick={fetchFaqs} className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer">
+          <button type="button" onClick={() => fetchFaqs()} className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer">
             {t("Refresh")}</button>
           {canCreate && (<button type="button" onClick={showForm && !editingFaq ? closeForm : openCreateForm} className="magic-btn-primary px-3 py-1.5 text-xs cursor-pointer">
               {showForm && !editingFaq ? 'Close Form' : 'Add FAQ'}

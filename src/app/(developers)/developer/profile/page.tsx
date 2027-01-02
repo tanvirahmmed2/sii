@@ -31,10 +31,10 @@ export default function DeveloperProfilePage() {
     const [modalFeedback, setModalFeedback] = useState<any>({ type: '', message: '' });
     const [otpRequired, setOtpRequired] = useState<any>(false);
     const [otpCode, setOtpCode] = useState<any>('');
-    const fetchProfile = async () => {
+    const fetchProfile = async (signal?: AbortSignal) => {
         try {
             setLoading(true);
-            const res = await fetch('/api/developer/profile');
+            const res = await fetch('/api/developer/profile', { signal });
             const data = await res.json();
             if (data.success && data.developer) {
                 setProfile(data.developer);
@@ -44,14 +44,17 @@ export default function DeveloperProfilePage() {
             }
         }
         catch (err: any) {
+            if (err?.name === 'AbortError') return;
             console.error('Failed to load profile:', err);
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
     useEffect(() => {
-        fetchProfile();
+        const controller = new AbortController();
+        fetchProfile(controller.signal);
+        return () => controller.abort();
     }, []);
     const showNotification = (message: any, type: any = 'success') => {
         setFeedback({ type, message });

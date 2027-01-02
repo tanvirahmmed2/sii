@@ -208,7 +208,6 @@ export async function POST(request: any) {
       'purchase_id',
       'creator_id',
       'package_id',
-      'subscription_id',
       'amount',
       'currency',
       'payment_method',

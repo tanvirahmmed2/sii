@@ -31,7 +31,7 @@ export default function DeveloperNoticeBoardPage() {
     const [selectedPriority, setSelectedPriority] = useState<any>('ALL');
     const [searchQuery, setSearchQuery] = useState<any>('');
     const [copiedId, setCopiedId] = useState<any>(null);
-    const fetchNotices = async () => {
+    const fetchNotices = async (signal?: AbortSignal) => {
         try {
             setLoading(true);
             const params = new URLSearchParams();
@@ -50,7 +50,7 @@ export default function DeveloperNoticeBoardPage() {
             if (searchQuery.trim()) {
                 params.append('search', searchQuery.trim() as any);
             }
-            const res = await fetch(`/api/developer/notice-board?${params.toString()}`);
+            const res = await fetch(`/api/developer/notice-board?${params.toString()}`, { signal });
             const data = await res.json();
             if (data.success) {
                 setNotices(data.notices || []);
@@ -65,14 +65,17 @@ export default function DeveloperNoticeBoardPage() {
             }
         }
         catch (err: any) {
+            if (err?.name === 'AbortError') return;
             console.error(err);
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
     useEffect(() => {
-        fetchNotices();
+        const controller = new AbortController();
+        fetchNotices(controller.signal);
+        return () => controller.abort();
     }, [activeTab, selectedRole, selectedCategory, selectedPriority]);
     const handleSearchSubmit = (e: any) => {
         e.preventDefault();
@@ -113,7 +116,7 @@ export default function DeveloperNoticeBoardPage() {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <button type="button" onClick={fetchNotices} className="magic-btn-secondary py-1.5 px-3 text-xs cursor-pointer">
+          <button type="button" onClick={() => fetchNotices()} className="magic-btn-secondary py-1.5 px-3 text-xs cursor-pointer">
             <FiRefreshCw className="text-xs"/>
             <span>{t("Refresh")}</span>
           </button>

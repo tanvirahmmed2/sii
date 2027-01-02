@@ -11,6 +11,7 @@ import {
   cleanupReplacedCloudinaryAsset,
   CLOUDINARY_FOLDERS,
 } from 'src/lib/database/cloudinary';
+import { fetchApiRedisCache, invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,13 +22,19 @@ export async function GET(request: any, context: any) {
       return NextResponse.json({ success: false, error: auth.error || 'Unauthorized' }, { status: auth.status });
     }
 
-    const accRes = await queryDb(
-      `SELECT id, website_id, name, email, phone, email_verified, profile_data, last_login_at, created_at
-       FROM website_applicant_accounts
-       WHERE id = $1 AND website_id = $2 LIMIT 1`,
-      [auth.applicant.id, auth.website.id]
+    const account = await fetchApiRedisCache(
+      `api:actor_applicant:${auth.website.id}:${auth.applicant.id}`,
+      async () => {
+        const accRes = await queryDb(
+          `SELECT id, website_id, name, email, phone, email_verified, profile_data, last_login_at, created_at
+           FROM website_applicant_accounts
+           WHERE id = $1 AND website_id = $2 LIMIT 1`,
+          [auth.applicant.id, auth.website.id]
+        );
+        return accRes.rows[0] || auth.applicant;
+      },
+      90
     );
-    const account = accRes.rows[0] || auth.applicant;
 
     const latestAppRes = await queryDb(
       `SELECT a.id, a.gender, a.date_of_birth, a.last_class, a.last_class_grade, a.last_institution,
@@ -67,6 +74,29 @@ export async function PUT(request: any, context: any) {
     const rawProfileData =
       body.profile_data && typeof body.profile_data === 'object' ? { ...body.profile_data } : {};
     const photoInput = body.photo || body.photo_url || rawProfileData.photo_url;
+    if (!name || !phone) {
+      return NextResponse.json({ success: false, error: 'Name and phone number cannot be empty.' }, { status: 400 });
+    }
+
+    // Verify password BEFORE uploading any Cloudinary asset so invalid passwords never orphan files.
+    let newPasswordHash: string | null = null;
+    if (body.newPassword) {
+      const currentPwd = String(body.currentPassword || '');
+      const newPwd = String(body.newPassword || '');
+      if (newPwd.length < 8) {
+        return NextResponse.json({ success: false, error: 'New password must be at least 8 characters.' }, { status: 400 });
+      }
+      const pwdRes = await queryDb(
+        `SELECT password FROM website_applicant_accounts WHERE id = $1 AND website_id = $2`,
+        [auth.applicant.id, auth.website.id]
+      );
+      const valid = await compareApplicantPassword(currentPwd, pwdRes.rows[0]?.password || '');
+      if (!valid) {
+        return NextResponse.json({ success: false, error: 'Current password is incorrect.' }, { status: 400 });
+      }
+      newPasswordHash = await hashApplicantPassword(newPwd);
+    }
+
     let uploadedPhotoId: string | null = null;
     let previousPhotoId: string | null = null;
 
@@ -87,28 +117,10 @@ export async function PUT(request: any, context: any) {
 
     const profileData = Object.keys(rawProfileData).length > 0 ? rawProfileData : undefined;
 
-    if (!name || !phone) {
-      return NextResponse.json({ success: false, error: 'Name and phone number cannot be empty.' }, { status: 400 });
-    }
-
-    if (body.newPassword) {
-      const currentPwd = String(body.currentPassword || '');
-      const newPwd = String(body.newPassword || '');
-      if (newPwd.length < 8) {
-        return NextResponse.json({ success: false, error: 'New password must be at least 8 characters.' }, { status: 400 });
-      }
-      const pwdRes = await queryDb(
-        `SELECT password FROM website_applicant_accounts WHERE id = $1 AND website_id = $2`,
-        [auth.applicant.id, auth.website.id]
-      );
-      const valid = await compareApplicantPassword(currentPwd, pwdRes.rows[0]?.password || '');
-      if (!valid) {
-        return NextResponse.json({ success: false, error: 'Current password is incorrect.' }, { status: 400 });
-      }
-      const hashed = await hashApplicantPassword(newPwd);
+    if (newPasswordHash) {
       await queryDb(
         `UPDATE website_applicant_accounts SET password = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
-        [hashed, auth.applicant.id]
+        [newPasswordHash, auth.applicant.id]
       );
     }
 
@@ -123,7 +135,10 @@ export async function PUT(request: any, context: any) {
       [name, phone, profileData ? JSON.stringify(profileData) : null, auth.applicant.id, auth.website.id]
     );
 
-    await invalidateApplicantSession(null, auth.applicant.id);
+    await Promise.allSettled([
+      invalidateApplicantSession(null, auth.applicant.id),
+      invalidateApiRedisNamespace('actor_applicant', auth.website.id),
+    ]);
     if (previousPhotoId && uploadedPhotoId) {
       await cleanupReplacedCloudinaryAsset(previousPhotoId, uploadedPhotoId);
     }

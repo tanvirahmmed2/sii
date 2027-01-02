@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { requireApplicant } from 'src/lib/middleware/applicant';
+import { fetchApiRedisCache } from 'src/lib/redis/apiCache';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,39 +13,48 @@ export async function GET(request: any, context: any) {
     }
     const websiteId = auth.website.id;
 
-    const [circRes, subjRes, myAppsRes] = await Promise.all([
-      queryDb(
-        `SELECT a.*,
-                d.name AS department_name,
-                c.name AS class_name,
-                s.name AS session_name,
-                sem.name AS semester_name,
-                af.id AS fee_id,
-                af.fee_title,
-                COALESCE(af.amount, 0) AS fee_amount,
-                COALESCE(af.currency, 'BDT') AS fee_currency,
-                COALESCE(af.late_fee, 0) AS late_fee,
-                ex.exam_date AS admission_exam_date,
-                ex.admit_publish_date AS admission_admit_publish_date,
-                ex.venue AS exam_venue,
-                ex.instructions AS exam_instructions
-         FROM website_admissions a
-         LEFT JOIN website_departments d ON d.id = a.department_id
-         LEFT JOIN website_classes c ON c.id = a.class_id
-         LEFT JOIN website_sessions s ON s.id = a.session_id
-         LEFT JOIN website_semesters sem ON sem.id = a.semester_id
-         LEFT JOIN website_admission_fees af ON af.admission_id = a.id AND af.status = 'active'
-         LEFT JOIN website_admission_exams ex ON ex.admission_id = a.id
-         WHERE a.website_id = $1 AND a.is_published = TRUE AND a.status IN ('open', 'upcoming')
-         ORDER BY a.created_at DESC`,
-        [websiteId]
-      ),
-      queryDb(
-        `SELECT id, admission_id, admission_exam_id, title, mark, time
-         FROM website_admission_exam_subjects
-         WHERE website_id = $1
-         ORDER BY id ASC`,
-        [websiteId]
+    const [sharedBundle, myAppsRes] = await Promise.all([
+      fetchApiRedisCache(
+        `api:applicant_circulars:${websiteId}:published`,
+        async () => {
+          const [circRes, subjRes] = await Promise.all([
+            queryDb(
+              `SELECT a.*,
+                      d.name AS department_name,
+                      c.name AS class_name,
+                      s.name AS session_name,
+                      sem.name AS semester_name,
+                      af.id AS fee_id,
+                      af.fee_title,
+                      COALESCE(af.amount, 0) AS fee_amount,
+                      COALESCE(af.currency, 'BDT') AS fee_currency,
+                      COALESCE(af.late_fee, 0) AS late_fee,
+                      ex.exam_date AS admission_exam_date,
+                      ex.admit_publish_date AS admission_admit_publish_date,
+                      ex.venue AS exam_venue,
+                      ex.instructions AS exam_instructions
+               FROM website_admissions a
+               LEFT JOIN website_departments d ON d.id = a.department_id
+               LEFT JOIN website_classes c ON c.id = a.class_id
+               LEFT JOIN website_sessions s ON s.id = a.session_id
+               LEFT JOIN website_semesters sem ON sem.id = a.semester_id
+               LEFT JOIN website_admission_fees af ON af.admission_id = a.id AND af.status = 'active'
+               LEFT JOIN website_admission_exams ex ON ex.admission_id = a.id
+               WHERE a.website_id = $1 AND a.is_published = TRUE AND a.status IN ('open', 'upcoming')
+               ORDER BY a.created_at DESC`,
+              [websiteId]
+            ),
+            queryDb(
+              `SELECT id, admission_id, admission_exam_id, title, mark, time
+               FROM website_admission_exam_subjects
+               WHERE website_id = $1
+               ORDER BY id ASC`,
+              [websiteId]
+            ),
+          ]);
+          return { circRows: circRes.rows, subjRows: subjRes.rows };
+        },
+        90
       ),
       queryDb(
         `SELECT ap.id, ap.admission_id, ap.application_no, ap.roll_no, ap.status,
@@ -58,7 +68,7 @@ export async function GET(request: any, context: any) {
     ]);
 
     const subjectsMap: Record<string, any[]> = {};
-    for (const s of subjRes.rows) {
+    for (const s of sharedBundle.subjRows) {
       const k = String(s.admission_id);
       if (!subjectsMap[k]) subjectsMap[k] = [];
       subjectsMap[k].push(s);
@@ -68,7 +78,7 @@ export async function GET(request: any, context: any) {
       myAppMap[String(app.admission_id)] = app;
     }
 
-    const circulars = circRes.rows.map((c: any) => ({
+    const circulars = sharedBundle.circRows.map((c: any) => ({
       ...c,
       fee_amount: Number(c.fee_amount ?? 0),
       late_fee: Number(c.late_fee ?? 0),

@@ -35,42 +35,40 @@ export default function DeveloperTutorialsPage() {
     const canManage = permissions.includes('tutorials') ||
         user?.role === 'admin' ||
         user?.role === 'manager';
-    const fetchTutorials = async () => {
+    const fetchTutorials = async (signal?: AbortSignal) => {
         try {
             setLoading(true);
-            const res = await fetch('/api/developer/tutorials');
+            const res = await fetch('/api/developer/tutorials', { signal });
             const data = await res.json();
             if (data.success) {
                 setTutorials(data.tutorials || data.records || []);
             }
         }
         catch (err: any) {
+            if (err?.name === 'AbortError') return;
             console.error('Failed to load tutorials:', err);
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
     useEffect(() => {
-        let active = true;
-        fetch('/api/developer/tutorials')
+        const controller = new AbortController();
+        fetch('/api/developer/tutorials', { signal: controller.signal })
             .then((res: any) => res.json())
             .then((data: any) => {
-            if (!active)
-                return;
             if (data.success) {
                 setTutorials(data.tutorials || data.records || []);
             }
             setLoading(false);
         })
             .catch((err: any) => {
-            if (!active)
-                return;
+            if (err?.name === 'AbortError') return;
             console.error('Failed to load tutorials:', err);
             setLoading(false);
         });
         return () => {
-            active = false;
+            controller.abort();
         };
     }, []);
     const openCreateForm = () => {
@@ -236,7 +234,7 @@ export default function DeveloperTutorialsPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <button type="button" onClick={fetchTutorials} className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer">
+          <button type="button" onClick={() => fetchTutorials()} className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer">
             {__t("Refresh")}</button>
           {canManage && (<button type="button" onClick={showForm && !editingTut ? closeForm : openCreateForm} className="magic-btn-primary px-3 py-1.5 text-xs cursor-pointer">
               {showForm && !editingTut ? 'Close Form' : 'New Tutorial'}

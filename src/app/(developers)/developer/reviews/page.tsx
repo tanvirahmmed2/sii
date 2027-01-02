@@ -34,21 +34,24 @@ export default function AdminReviewsPage() {
         }
     }, []);
     useEffect(() => {
-        let ignore = false;
-        fetch('/api/developer/reviews')
+        const controller = new AbortController();
+        fetch('/api/developer/reviews', { signal: controller.signal })
             .then((res: any) => res.json())
             .then((data: any) => {
-            if (!ignore && data.success && Array.isArray(data.reviews)) {
+            if (data.success && Array.isArray(data.reviews)) {
                 setReviews(data.reviews);
             }
         })
-            .catch((err: any) => console.error(err))
+            .catch((err: any) => {
+            if (err?.name === 'AbortError') return;
+            console.error(err);
+        })
             .finally(() => {
-            if (!ignore)
+            if (!controller.signal.aborted)
                 setLoading(false);
         });
         return () => {
-            ignore = true;
+            controller.abort();
         };
     }, []);
     const handleModerate = async (reviewId: any, newStatus: any) => {

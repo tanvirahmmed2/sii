@@ -125,11 +125,12 @@ export default function MonthlyAccountingPage() {
   const [distributeNotes, setDistributeNotes] = useState('');
   const [submittingDistribute, setSubmittingDistribute] = useState(false);
 
-  const fetchAccounting = useCallback(async () => {
+  const fetchAccounting = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
       const res = await fetch(
-        `/api/developer/monthly-accounting?month=${encodeURIComponent(selectedMonth)}`
+        `/api/developer/monthly-accounting?month=${encodeURIComponent(selectedMonth)}`,
+        { signal }
       );
       const data = await res.json();
       if (data.success) {
@@ -143,15 +144,18 @@ export default function MonthlyAccountingPage() {
       } else {
         setMessage({ type: 'error', text: data.error || 'Failed to load monthly accounting.' });
       }
-    } catch {
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       setMessage({ type: 'error', text: 'Network error fetching monthly accounting.' });
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [selectedMonth]);
 
   useEffect(() => {
-    fetchAccounting();
+    const controller = new AbortController();
+    fetchAccounting(controller.signal);
+    return () => controller.abort();
   }, [fetchAccounting]);
 
   const openDistributePanel = (alloc: ShareholderAllocation) => {
@@ -276,7 +280,7 @@ export default function MonthlyAccountingPage() {
           </div>
           <button
             type="button"
-            onClick={fetchAccounting}
+            onClick={() => fetchAccounting()}
             disabled={loading}
             className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer"
           >

@@ -192,25 +192,32 @@ export async function PUT(request: any) {
                 const mods = await queryDb('SELECT id, slug FROM modules');
                 const modIdMap: any = {};
                 mods.rows.forEach((m: any) => { modIdMap[m.slug] = m.id; });
+                const modIds: number[] = [];
+                const canViews: boolean[] = [];
+                const canCreates: boolean[] = [];
+                const canEdits: boolean[] = [];
+                const canDeletes: boolean[] = [];
                 for (const [slug, p] of Object.entries(permissions as Record<string, any>)) {
                     const modId = modIdMap[slug];
                     if (!modId)
                         continue;
+                    modIds.push(Number(modId));
+                    canViews.push(Boolean(p?.can_view ?? p?.view ?? false));
+                    canCreates.push(Boolean(p?.can_create ?? p?.create ?? false));
+                    canEdits.push(Boolean(p?.can_edit ?? p?.edit ?? false));
+                    canDeletes.push(Boolean(p?.can_delete ?? p?.delete ?? false));
+                }
+                if (modIds.length > 0) {
                     await queryDb(`INSERT INTO developer_role_permissions (role_id, module_id, can_view, can_create, can_edit, can_delete, updated_at)
-             VALUES ($1, $2, $3, $4, $5, $6, CURRENT_TIMESTAMP)
+             SELECT $1, u.module_id, u.can_view, u.can_create, u.can_edit, u.can_delete, CURRENT_TIMESTAMP
+             FROM UNNEST($2::bigint[], $3::boolean[], $4::boolean[], $5::boolean[], $6::boolean[])
+               AS u(module_id, can_view, can_create, can_edit, can_delete)
              ON CONFLICT (role_id, module_id) DO UPDATE SET
                can_view = EXCLUDED.can_view,
                can_create = EXCLUDED.can_create,
                can_edit = EXCLUDED.can_edit,
                can_delete = EXCLUDED.can_delete,
-               updated_at = CURRENT_TIMESTAMP`, [
-                        roleId,
-                        modId,
-                        Boolean(p?.can_view ?? p?.view ?? false),
-                        Boolean(p?.can_create ?? p?.create ?? false),
-                        Boolean(p?.can_edit ?? p?.edit ?? false),
-                        Boolean(p?.can_delete ?? p?.delete ?? false),
-                    ]);
+               updated_at = CURRENT_TIMESTAMP`, [roleId, modIds, canViews, canCreates, canEdits, canDeletes]);
                 }
             }
             await invalidateDeveloperPermissionsCache();

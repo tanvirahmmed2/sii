@@ -21,45 +21,43 @@ export default function AdminWebsitesPage() {
     const [deletingId, setDeletingId] = useState<any>(null);
     const [scheduleTarget, setScheduleTarget] = useState<any>(null);
     const [actionFeedback, setActionFeedback] = useState<any>(null);
-    const fetchWebsites = async (showLoading: any = true) => {
+    const fetchWebsites = async (showLoading: any = true, signal?: AbortSignal) => {
         try {
             if (showLoading)
                 setLoading(true);
-            const res = await fetch('/api/developer/websites');
+            const res = await fetch('/api/developer/websites', { signal });
             const data = await res.json();
             if (data.success) {
                 setWebsites(data.records || []);
             }
         }
         catch (e: any) {
+            if (e?.name === 'AbortError') return;
             console.error(e);
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
     useEffect(() => {
-        let ignore = false;
         if (!canView)
             return;
-        fetch('/api/developer/websites')
+        const controller = new AbortController();
+        fetch('/api/developer/websites', { signal: controller.signal })
             .then((res: any) => res.json())
             .then((data: any) => {
-            if (!ignore) {
-                if (data.success) {
-                    setWebsites(data.records || []);
-                }
-                setLoading(false);
+            if (data.success) {
+                setWebsites(data.records || []);
             }
+            setLoading(false);
         })
             .catch((e: any) => {
-            if (!ignore) {
-                console.error(e);
-                setLoading(false);
-            }
+            if (e?.name === 'AbortError') return;
+            console.error(e);
+            setLoading(false);
         });
         return () => {
-            ignore = true;
+            controller.abort();
         };
     }, [canView]);
     const handleDelete = async () => {

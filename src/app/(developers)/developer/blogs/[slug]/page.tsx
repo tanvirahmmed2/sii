@@ -66,14 +66,12 @@ export default function BlogDetailPage({ params }: any) {
         }
     };
     useEffect(() => {
-        let active = true;
         if (!slug)
             return;
-        fetch(`/api/developer/blogs/${encodeURIComponent(slug)}`)
+        const controller = new AbortController();
+        fetch(`/api/developer/blogs/${encodeURIComponent(slug)}`, { signal: controller.signal })
             .then((res: any) => res.json())
             .then((data: any) => {
-            if (!active)
-                return;
             if (data.success && data.record) {
                 setBlog(data.record);
             }
@@ -83,13 +81,12 @@ export default function BlogDetailPage({ params }: any) {
             setLoading(false);
         })
             .catch((err: any) => {
-            if (!active)
-                return;
+            if (err?.name === 'AbortError') return;
             setError(err.message || 'Failed to load article');
             setLoading(false);
         });
         return () => {
-            active = false;
+            controller.abort();
         };
     }, [slug]);
     const handleDelete = async () => {

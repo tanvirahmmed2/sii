@@ -59,10 +59,10 @@ export default function DeveloperInvestmentsPage() {
   const [wRef, setWRef] = useState<string>('');
   const [wNotes, setWNotes] = useState<string>('');
 
-  const fetchInvestmentsData = async () => {
+  const fetchInvestmentsData = async (signal?: AbortSignal) => {
     try {
       setLoading(true);
-      const res = await fetch('/api/developer/investments');
+      const res = await fetch('/api/developer/investments', { signal });
       const data = await res.json();
       if (data.success) {
         setInvestments(data.investments || []);
@@ -82,15 +82,18 @@ export default function DeveloperInvestmentsPage() {
       } else {
         setErrorMessage(data.error || 'Failed to load investment data.');
       }
-    } catch {
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       setErrorMessage('Network error loading investments.');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchInvestmentsData();
+    const controller = new AbortController();
+    fetchInvestmentsData(controller.signal);
+    return () => controller.abort();
   }, []);
 
   const handleRecordInvestment = async (e: React.FormEvent) => {
@@ -258,7 +261,7 @@ export default function DeveloperInvestmentsPage() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={fetchInvestmentsData}
+            onClick={() => fetchInvestmentsData()}
             className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer"
           >
             <BiRefresh className="text-sm" />

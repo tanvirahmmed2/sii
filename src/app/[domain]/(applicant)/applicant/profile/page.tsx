@@ -20,11 +20,12 @@ export default function ApplicantProfilePage() {
   const [newPassword, setNewPassword] = useState('');
 
   useEffect(() => {
+    const controller = new AbortController();
     (async () => {
       try {
-        const res = await fetch(getApiEndpoint('applicant/profile'));
+        const res = await fetch(getApiEndpoint('applicant/profile'), { signal: controller.signal });
         const data = await res.json();
-        if (data.success && data.profile) {
+        if (!controller.signal.aborted && data.success && data.profile) {
           setName(data.profile.name || '');
           setEmail(data.profile.email || '');
           setPhone(data.profile.phone || '');
@@ -33,10 +34,13 @@ export default function ApplicantProfilePage() {
           setMotherName(pd.mother_name || '');
           setPresentAddress(pd.present_address || '');
         }
+      } catch (err: any) {
+        if (err?.name === 'AbortError') return;
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     })();
+    return () => controller.abort();
   }, [getApiEndpoint]);
 
   const handleSave = async (e: React.FormEvent) => {

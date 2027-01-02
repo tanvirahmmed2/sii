@@ -70,11 +70,11 @@ export default function DeveloperConsolePage() {
     const [loading, setLoading] = useState<boolean>(true);
     const [refreshing, setRefreshing] = useState<boolean>(false);
 
-    const loadConsole = useCallback(async (isRefresh = false) => {
+    const loadConsole = useCallback(async (isRefresh = false, signal?: AbortSignal) => {
         if (isRefresh) setRefreshing(true);
         else setLoading(true);
         try {
-            const res = await fetch('/api/developer/console');
+            const res = await fetch('/api/developer/console', { signal });
             const json = await res.json();
             if (json?.success) {
                 if (json.developer) setDeveloper(json.developer);
@@ -85,16 +85,21 @@ export default function DeveloperConsolePage() {
                 setTasks(Array.isArray(json.tasks) ? json.tasks : []);
                 setActivityLogs(Array.isArray(json.activityLogs) ? json.activityLogs : []);
             }
-        } catch (err) {
+        } catch (err: any) {
+            if (err?.name === 'AbortError') return;
             console.error('Error loading developer console:', err);
         } finally {
-            setLoading(false);
-            setRefreshing(false);
+            if (!signal?.aborted) {
+                setLoading(false);
+                setRefreshing(false);
+            }
         }
     }, []);
 
     useEffect(() => {
-        loadConsole(false);
+        const controller = new AbortController();
+        loadConsole(false, controller.signal);
+        return () => controller.abort();
     }, [loadConsole]);
 
     const activeDev = developer || contextUser;

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { requireDeveloperPermission } from 'src/lib/middleware/developer';
 import { uploadToCloudinary, deleteFromCloudinary } from 'src/lib/database/cloudinary';
+import { invalidateMarketingHomeCache } from 'src/lib/redis/redisClient';
 function slugify(text: any) {
     return (text || '')
         .toString()
@@ -331,6 +332,7 @@ export async function PUT(request: any, { params }: any) {
             await syncBlogImages(blogId, imagesPayload, newFiles);
         }
         const updatedBlog = await getFullBlogByIdOrSlug(String(blogId));
+        await invalidateMarketingHomeCache('blogs').catch(() => {});
         return NextResponse.json({
             success: true,
             record: updatedBlog,
@@ -368,6 +370,7 @@ export async function DELETE(request: any, { params }: any) {
             }
         }
         await queryDb('DELETE FROM blogs WHERE id = $1', [blogId]);
+        await invalidateMarketingHomeCache('blogs').catch(() => {});
         return NextResponse.json({ success: true, message: 'Blog article deleted successfully' });
     }
     catch (error: any) {

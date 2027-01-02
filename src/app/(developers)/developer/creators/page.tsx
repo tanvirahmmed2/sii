@@ -16,46 +16,44 @@ export default function AdminCreatorsPage() {
     const permissions = Array.isArray(user?.permissions) ? user.permissions : [];
     const isOwner = Number(user?.id) === 1 || String(user?.email).toLowerCase() === 'tanvir004006@gmail.com' || permissions.includes('*');
     const isAuthorized = isOwner || permissions.includes('creators') || permissions.includes('creator');
-    const fetchCreators = async (isRefresh: any = false) => {
+    const fetchCreators = async (isRefresh: any = false, signal?: AbortSignal) => {
         try {
             if (isRefresh)
                 setLoading(true);
-            const res = await fetch('/api/developer/creators');
+            const res = await fetch('/api/developer/creators', { signal });
             const data = await res.json();
             if (data.success) {
                 setCreators(data.creators || []);
             }
         }
         catch (err: any) {
+            if (err?.name === 'AbortError') return;
             console.error('Failed to fetch creators:', err);
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
     useEffect(() => {
-        let ignore = false;
         if (!isAuthorized) {
             return;
         }
-        fetch('/api/developer/creators')
+        const controller = new AbortController();
+        fetch('/api/developer/creators', { signal: controller.signal })
             .then((res: any) => res.json())
             .then((data: any) => {
-            if (!ignore) {
-                if (data.success) {
-                    setCreators(data.creators || []);
-                }
-                setLoading(false);
+            if (data.success) {
+                setCreators(data.creators || []);
             }
+            setLoading(false);
         })
             .catch((err: any) => {
-            if (!ignore) {
-                console.error('Failed to fetch creators:', err);
-                setLoading(false);
-            }
+            if (err?.name === 'AbortError') return;
+            console.error('Failed to fetch creators:', err);
+            setLoading(false);
         });
         return () => {
-            ignore = true;
+            controller.abort();
         };
     }, [isAuthorized]);
     const handleToggleActive = async (creatorId: any) => {

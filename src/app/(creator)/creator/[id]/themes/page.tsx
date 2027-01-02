@@ -31,11 +31,11 @@ export default function CreatorThemesPage() {
   // Per-card apply website selection for My Saved Themes
   const [applySiteMap, setApplySiteMap] = useState<Record<number, string>>({});
 
-  const loadAll = useCallback(async () => {
+  const loadAll = useCallback(async (signal?: AbortSignal) => {
     try {
       setLoading(true);
       setError('');
-      const res = await fetch('/api/creator/themes', { cache: 'no-store' });
+      const res = await fetch('/api/creator/themes', { cache: 'no-store', signal });
       const json = await res.json();
       if (!res.ok || !json.success) {
         throw new Error(json?.error || 'Failed to load themes');
@@ -48,9 +48,10 @@ export default function CreatorThemesPage() {
         setTargetWebsiteId(String(sites[0].id));
       }
     } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       setError(err.message || 'Failed to load themes');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [targetWebsiteId]);
 
@@ -68,7 +69,9 @@ export default function CreatorThemesPage() {
   }, [requestedThemeParam, publishedThemes]);
 
   useEffect(() => {
-    loadAll();
+    const controller = new AbortController();
+    loadAll(controller.signal);
+    return () => controller.abort();
   }, [loadAll]);
 
   const handleExtractTheme = async (sourceTheme: any) => {

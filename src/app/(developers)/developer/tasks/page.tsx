@@ -34,7 +34,7 @@ export default function DeveloperTasksPage() {
         due_date: '',
     });
     const [savingTask, setSavingTask] = useState<any>(false);
-    const fetchTasks = async (showLoading: any = true) => {
+    const fetchTasks = async (showLoading: any = true, signal?: AbortSignal) => {
         try {
             if (showLoading)
                 setLoading(true);
@@ -45,7 +45,7 @@ export default function DeveloperTasksPage() {
                 params.append('priority', priorityFilter as any);
             if (assigneeFilter !== 'ALL')
                 params.append('assigned_to', assigneeFilter as any);
-            const res = await fetch(`/api/developer/tasks?${params.toString()}`);
+            const res = await fetch(`/api/developer/tasks?${params.toString()}`, { signal });
             const data = await res.json();
             if (data.success) {
                 setTasks(data.tasks || []);
@@ -54,10 +54,11 @@ export default function DeveloperTasksPage() {
             }
         }
         catch (err: any) {
+            if (err?.name === 'AbortError') return;
             console.error(err);
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
     const openTaskDetail = async (task: any) => {
@@ -75,7 +76,9 @@ export default function DeveloperTasksPage() {
     };
     useEffect(() => {
         if (isAuthorized) {
-            fetchTasks();
+            const controller = new AbortController();
+            fetchTasks(true, controller.signal);
+            return () => controller.abort();
         }
     }, [statusFilter, priorityFilter, assigneeFilter, isAuthorized]);
     const handleCreateTask = async (e: any) => {

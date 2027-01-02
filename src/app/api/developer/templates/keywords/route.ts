@@ -3,6 +3,7 @@ import { hasModulePermission } from 'src/lib/middleware/developer';
 import { queryDb } from 'src/lib/database/db';
 import { DATA_CATEGORIES, getDefaultMergeTagsForTask, TemplateMergeTag } from 'src/lib/templates/mergeTags';
 import { resolveTaskConfig, ALL_TASKS } from 'src/lib/templates/templateTables';
+import { fetchApiRedisCache } from 'src/lib/redis/apiCache';
 
 const TASK_SCHEMA_TABLES: Record<string, string[]> = {
   student_id_card: ['websites', 'website_students', 'website_student_info', 'website_student_guardians', 'website_student_ids', 'website_departments', 'website_classes', 'website_semesters', 'website_sessions', 'website_sections'],
@@ -29,59 +30,66 @@ export async function GET(request: any) {
     const { searchParams } = new URL(request.url);
     const taskOrCategory = searchParams.get('task') || searchParams.get('category') || 'student_id_card';
     const task = resolveTaskConfig(taskOrCategory) || ALL_TASKS[0];
-    const baseTags = getDefaultMergeTagsForTask(task.key);
-    const seenTags = new Set(baseTags.map((t) => t.tag));
-
     const targetTables = TASK_SCHEMA_TABLES[task.category] || TASK_SCHEMA_TABLES.student_id_card;
-    let dbKeywords: TemplateMergeTag[] = [];
+    const payload = await fetchApiRedisCache(
+      `api:dev_tpl_keywords:global:${task.category}`,
+      async () => {
+        const baseTags = getDefaultMergeTagsForTask(task.key);
+        const seenTags = new Set(baseTags.map((t) => t.tag));
+        let dbKeywords: TemplateMergeTag[] = [];
 
-    try {
-      const colRes = await queryDb(
-        `SELECT table_name, column_name, data_type
-         FROM information_schema.columns
-         WHERE table_schema = 'public'
-           AND table_name = ANY($1::text[])
-         ORDER BY table_name ASC, ordinal_position ASC`,
-        [targetTables]
-      );
+        try {
+          const colRes = await queryDb(
+            `SELECT table_name, column_name, data_type
+             FROM information_schema.columns
+             WHERE table_schema = 'public'
+               AND table_name = ANY($1::text[])
+             ORDER BY table_name ASC, ordinal_position ASC`,
+            [targetTables]
+          );
 
-      for (const row of colRes.rows || []) {
-        const col = String(row.column_name || '').trim();
-        if (!col || SKIP_COLS.has(col) || col === 'id' || col === 'website_id') continue;
-        const tag = `{{${col}}}`;
-        if (seenTags.has(tag)) continue;
-        seenTags.add(tag);
+          for (const row of colRes.rows || []) {
+            const col = String(row.column_name || '').trim();
+            if (!col || SKIP_COLS.has(col) || col === 'id' || col === 'website_id') continue;
+            const tag = `{{${col}}}`;
+            if (seenTags.has(tag)) continue;
+            seenTags.add(tag);
 
-        const prettyTable = String(row.table_name || '')
-          .replace(/^website_/, '')
-          .replace(/_/g, ' ')
-          .replace(/\b\w/g, (c) => c.toUpperCase());
-        const prettyCol = col.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+            const prettyTable = String(row.table_name || '')
+              .replace(/^website_/, '')
+              .replace(/_/g, ' ')
+              .replace(/\b\w/g, (c) => c.toUpperCase());
+            const prettyCol = col.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
-        dbKeywords.push({
-          tag,
-          label: `${prettyCol} (${prettyTable})`,
-          category: 'database',
-          sample: row.data_type?.includes('date') || col.includes('date') ? '2026-12-14' : prettyCol,
-        });
-      }
-    } catch {
-      dbKeywords = [];
-    }
+            dbKeywords.push({
+              tag,
+              label: `${prettyCol} (${prettyTable})`,
+              category: 'database',
+              sample: row.data_type?.includes('date') || col.includes('date') ? '2026-12-14' : prettyCol,
+            });
+          }
+        } catch {
+          dbKeywords = [];
+        }
 
-    const keywords = [...baseTags, ...dbKeywords];
-    const categories = [
-      ...DATA_CATEGORIES,
-      ...(dbKeywords.length > 0 ? [{ id: 'database', label: 'DB Table Columns' }] : []),
-    ];
+        return {
+          keywords: [...baseTags, ...dbKeywords],
+          categories: [
+            ...DATA_CATEGORIES,
+            ...(dbKeywords.length > 0 ? [{ id: 'database', label: 'DB Table Columns' }] : []),
+          ],
+        };
+      },
+      3600
+    );
 
     return NextResponse.json({
       success: true,
       task_key: task.key,
       category: task.category,
       tables: targetTables,
-      categories,
-      keywords,
+      categories: payload.categories,
+      keywords: payload.keywords,
     });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err?.message || 'Failed to load template keywords' }, { status: 500 });

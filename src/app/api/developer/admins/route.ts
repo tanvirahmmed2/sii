@@ -242,6 +242,11 @@ export async function POST(request: any) {
         modIdMap.set(String(m.slug), Number(m.id));
         modIdMap.set(String(m.id), Number(m.id));
       }
+      const modIds: number[] = [];
+      const canViews: boolean[] = [];
+      const canCreates: boolean[] = [];
+      const canEdits: boolean[] = [];
+      const canDeletes: boolean[] = [];
       for (const [key, perm] of Object.entries(permissions as Record<string, any>)) {
         const modId = modIdMap.get(String(key));
         if (!modId || !perm) continue;
@@ -250,16 +255,26 @@ export async function POST(request: any) {
         const e = Boolean(perm.can_edit ?? perm.edit);
         const d = Boolean(perm.can_delete ?? perm.delete);
         if (!v && !c && !e && !d) continue;
+        modIds.push(modId);
+        canViews.push(v);
+        canCreates.push(c);
+        canEdits.push(e);
+        canDeletes.push(d);
+      }
+      if (modIds.length > 0) {
         await client.query(
           `INSERT INTO website_modules_permissions (
              website_id, admin_id, control_module_id, website_module_id,
              can_view, can_create, can_edit, can_delete
-           ) VALUES ($1, $2, $3, $3, $4, $5, $6, $7)
+           )
+           SELECT $1, $2, u.mod_id, u.mod_id, u.can_view, u.can_create, u.can_edit, u.can_delete
+           FROM UNNEST($3::bigint[], $4::boolean[], $5::boolean[], $6::boolean[], $7::boolean[])
+             AS u(mod_id, can_view, can_create, can_edit, can_delete)
            ON CONFLICT (admin_id, control_module_id) DO UPDATE SET
              can_view = EXCLUDED.can_view, can_create = EXCLUDED.can_create,
              can_edit = EXCLUDED.can_edit, can_delete = EXCLUDED.can_delete,
              updated_at = CURRENT_TIMESTAMP`,
-          [website.id, newAdmin.id, modId, v, c, e, d]
+          [website.id, newAdmin.id, modIds, canViews, canCreates, canEdits, canDeletes]
         );
       }
     }
@@ -372,6 +387,11 @@ export async function PUT(request: any) {
 
       // Sync permissions cleanly inside transaction
       await client.query(`DELETE FROM website_modules_permissions WHERE website_id = $1 AND admin_id = $2`, [websiteId, adminId]);
+      const modIds: number[] = [];
+      const canViews: boolean[] = [];
+      const canCreates: boolean[] = [];
+      const canEdits: boolean[] = [];
+      const canDeletes: boolean[] = [];
       for (const [key, perm] of Object.entries(permissions as Record<string, any>)) {
         const modId = modIdMap.get(String(key));
         if (!modId || !perm) continue;
@@ -380,12 +400,22 @@ export async function PUT(request: any) {
         const e = Boolean(perm.can_edit ?? perm.edit);
         const d = Boolean(perm.can_delete ?? perm.delete);
         if (!v && !c && !e && !d) continue;
+        modIds.push(modId);
+        canViews.push(v);
+        canCreates.push(c);
+        canEdits.push(e);
+        canDeletes.push(d);
+      }
+      if (modIds.length > 0) {
         await client.query(
           `INSERT INTO website_modules_permissions (
              website_id, admin_id, control_module_id, website_module_id,
              can_view, can_create, can_edit, can_delete
-           ) VALUES ($1, $2, $3, $3, $4, $5, $6, $7)`,
-          [websiteId, adminId, modId, v, c, e, d]
+           )
+           SELECT $1, $2, u.mod_id, u.mod_id, u.can_view, u.can_create, u.can_edit, u.can_delete
+           FROM UNNEST($3::bigint[], $4::boolean[], $5::boolean[], $6::boolean[], $7::boolean[])
+             AS u(mod_id, can_view, can_create, can_edit, can_delete)`,
+          [websiteId, adminId, modIds, canViews, canCreates, canEdits, canDeletes]
         );
       }
       await client.query(

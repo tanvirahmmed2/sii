@@ -60,12 +60,12 @@ export default function DevelopersPage() {
         }
     };
     useEffect(() => {
-        let ignore = false;
+        const controller = new AbortController();
         Promise.all([
-            fetch('/api/developer/devs/list').then((r: any) => r.json()).catch(() => null),
-            fetch('/api/developer/me').then((r: any) => r.json()).catch(() => null),
+            fetch('/api/developer/devs/list', { signal: controller.signal }).then((r: any) => r.json()).catch((e: any) => (e?.name === 'AbortError' ? null : null)),
+            fetch('/api/developer/me', { signal: controller.signal }).then((r: any) => r.json()).catch((e: any) => (e?.name === 'AbortError' ? null : null)),
         ]).then(([adminData, meData]: any) => {
-            if (ignore)
+            if (controller.signal.aborted)
                 return;
             if (adminData && adminData.success) {
                 setDevelopers(adminData.records || []);
@@ -85,7 +85,7 @@ export default function DevelopersPage() {
             setLoading(false);
         });
         return () => {
-            ignore = true;
+            controller.abort();
         };
     }, []);
     const permissions = Array.isArray(currentUser?.permissions) ? currentUser.permissions : [];

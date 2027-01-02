@@ -25,12 +25,12 @@ export default function CreatorPaymentInvoicePage({ params }: any) {
   }, []);
 
   useEffect(() => {
-    let isMounted = true;
+    const controller = new AbortController();
     if (creatorId && paymentId) {
-      fetch(`/api/creator/payments?id=${paymentId}&creatorId=${creatorId}`)
+      fetch(`/api/creator/payments?id=${paymentId}&creatorId=${creatorId}`, { signal: controller.signal })
         .then((res: any) => res.json())
         .then((data: any) => {
-          if (!isMounted) return;
+          if (controller.signal.aborted) return;
           if (typeof data.merchantConfigured === 'boolean') {
             setMerchantConfigured(data.merchantConfigured);
           }
@@ -41,18 +41,18 @@ export default function CreatorPaymentInvoicePage({ params }: any) {
           }
         })
         .catch((err: any) => {
-          if (!isMounted) return;
+          if (err?.name === 'AbortError' || controller.signal.aborted) return;
           console.error(err);
           setError('Failed to load invoice details.');
         })
         .finally(() => {
-          if (isMounted) setLoading(false);
+          if (!controller.signal.aborted) setLoading(false);
         });
     } else {
       setTimeout(() => setLoading(false), 0);
     }
     return () => {
-      isMounted = false;
+      controller.abort();
     };
   }, [creatorId, paymentId]);
 

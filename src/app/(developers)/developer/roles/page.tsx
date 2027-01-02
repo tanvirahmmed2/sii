@@ -28,11 +28,11 @@ export default function RolesPage() {
     const [activeDevsRole, setActiveDevsRole] = useState<any>(null);
     const [selectedDevIds, setSelectedDevIds] = useState<any>([]);
     const [devsAssignLoading, setDevsAssignLoading] = useState<any>(false);
-    const fetchRoleData = async (showLoading: any = false) => {
+    const fetchRoleData = async (showLoading: any = false, signal?: AbortSignal) => {
         try {
             if (showLoading)
                 setLoading(true);
-            const res = await fetch('/api/developer/roles');
+            const res = await fetch('/api/developer/roles', { signal });
             const data = await res.json();
             if (data.success) {
                 setRoles(data.roles || []);
@@ -45,14 +45,17 @@ export default function RolesPage() {
             }
         }
         catch (err: any) {
+            if (err?.name === 'AbortError') return;
             setActionNotice({ text: err.message || 'Network error fetching roles.', type: 'error' });
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
     useEffect(() => {
-        fetchRoleData(true);
+        const controller = new AbortController();
+        fetchRoleData(true, controller.signal);
+        return () => controller.abort();
     }, []);
     const handleToggleExpandRole = (id: any) => {
         setExpandedRoleIds((prev: any) => prev.includes(id) ? prev.filter((item: any) => item !== id) : [...prev, id]);

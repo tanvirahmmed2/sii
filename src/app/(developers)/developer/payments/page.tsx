@@ -23,41 +23,42 @@ export default function AdminPaymentsPage() {
     const [confirmPaidMethod, setConfirmPaidMethod] = useState<string>('manual_payment');
     const [confirmPaidNotes, setConfirmPaidNotes] = useState<any>('');
     const [confirmDeleteTarget, setConfirmDeleteTarget] = useState<any>(null);
-    const fetchPayments = async () => {
+    const fetchPayments = async (signal?: AbortSignal) => {
         try {
             setLoading(true);
-            const res = await fetch('/api/developer/payments');
+            const res = await fetch('/api/developer/payments', { signal });
             const data = await res.json();
             if (data.success) {
                 setPayments(data.records || []);
             }
         }
-        catch {
+        catch (err: any) {
+            if (err?.name === 'AbortError') return;
             setErrorMessage('Failed to load payment transactions');
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
     useEffect(() => {
-        let ignore = false;
-        fetch('/api/developer/payments')
+        const controller = new AbortController();
+        fetch('/api/developer/payments', { signal: controller.signal })
             .then((res: any) => res.json())
             .then((data: any) => {
-            if (!ignore && data.success) {
+            if (data.success) {
                 setPayments(data.records || []);
             }
         })
-            .catch(() => {
-            if (!ignore)
-                setErrorMessage('Failed to load payment transactions');
+            .catch((err: any) => {
+            if (err?.name === 'AbortError') return;
+            setErrorMessage('Failed to load payment transactions');
         })
             .finally(() => {
-            if (!ignore)
+            if (!controller.signal.aborted)
                 setLoading(false);
         });
         return () => {
-            ignore = true;
+            controller.abort();
         };
     }, []);
     const handleExecuteMarkAsPaid = async (e: any) => {
@@ -204,7 +205,7 @@ export default function AdminPaymentsPage() {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <button type="button" onClick={fetchPayments} className="magic-btn-secondary px-3.5 py-2 text-xs cursor-pointer">
+          <button type="button" onClick={() => fetchPayments()} className="magic-btn-secondary px-3.5 py-2 text-xs cursor-pointer">
             {t("Refresh")}</button>
           <Link href="/developer/purchases" className="magic-btn-secondary px-3.5 py-2 text-xs">
             {t("View Purchases")}</Link>

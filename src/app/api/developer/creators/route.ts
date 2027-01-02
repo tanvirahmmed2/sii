@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { hasModulePermission } from 'src/lib/middleware/developer';
+import { fetchApiRedisCache, invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 export async function GET(request: any) {
     try {
         const auth = await hasModulePermission(request, ['creators', 'subscriptions']);
@@ -39,33 +40,40 @@ export async function GET(request: any) {
                     : 'Creator account is currently disabled/inactive.',
             });
         }
-        const res = await queryDb(`
-      SELECT c.id, c.name, c.email, c.phone, c.country, c.city, c.address,
-             c.is_active, c.email_verified AS is_verified,
-             (CASE WHEN c.two_factor_code IS NOT NULL THEN true ELSE false END) AS two_factor_enabled,
-             c.last_login_at, c.created_at,
-             COUNT(DISTINCT w.id)::int AS websites_count,
-             p.name AS current_package,
-             pu.status AS subscription_status
-      FROM creators c
-      LEFT JOIN websites w ON w.creator_id = c.id
-      LEFT JOIN LATERAL (
-        SELECT psub.package_id, psub.status 
-        FROM purchases psub 
-        WHERE psub.creator_id = c.id 
-        ORDER BY psub.id DESC LIMIT 1
-      ) pu ON true
-      LEFT JOIN packages p ON p.id = pu.package_id
-      GROUP BY c.id, p.name, pu.status
-      ORDER BY c.id DESC
-    `).catch(() => ({ rows: [] }));
-        return NextResponse.json({ success: true, creators: res.rows, records: res.rows });
+        const creators = await fetchApiRedisCache(
+            'api:dev_creators:global:list',
+            async () => {
+                const res = await queryDb(`
+                  SELECT c.id, c.name, c.email, c.phone, c.country, c.city, c.address,
+                         c.is_active, c.email_verified AS is_verified,
+                         (CASE WHEN c.two_factor_code IS NOT NULL THEN true ELSE false END) AS two_factor_enabled,
+                         c.last_login_at, c.created_at,
+                         COUNT(DISTINCT w.id)::int AS websites_count,
+                         p.name AS current_package,
+                         pu.status AS subscription_status
+                  FROM creators c
+                  LEFT JOIN websites w ON w.creator_id = c.id
+                  LEFT JOIN LATERAL (
+                    SELECT psub.package_id, psub.status 
+                    FROM purchases psub 
+                    WHERE psub.creator_id = c.id 
+                    ORDER BY psub.id DESC LIMIT 1
+                  ) pu ON true
+                  LEFT JOIN packages p ON p.id = pu.package_id
+                  GROUP BY c.id, p.name, pu.status
+                  ORDER BY c.id DESC
+                `).catch(() => ({ rows: [] }));
+                return res.rows;
+            },
+            60
+        );
+        return NextResponse.json({ success: true, creators, records: creators });
     }
     catch (error: any) {
         return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     }
 }
-const SAFE_CREATOR_RETURN = `id, name, email, phone, country, city, address, bio, is_active, email_verified, is_verified, two_factor_enabled, failed_login_attempts, locked_until, last_login_at, created_at, updated_at`;
+const SAFE_CREATOR_RETURN = `id, name, email, phone, country, city, address, is_active, email_verified, two_factor_enabled, failed_login_attempts, locked_until, last_login_at, created_at, updated_at`;
 const ALLOWED_CREATOR_COLUMNS = new Set([
     'name',
     'email',
@@ -73,10 +81,8 @@ const ALLOWED_CREATOR_COLUMNS = new Set([
     'country',
     'city',
     'address',
-    'bio',
     'is_active',
     'email_verified',
-    'is_verified',
     'two_factor_enabled',
 ]);
 
@@ -95,6 +101,7 @@ export async function POST(request: any) {
         const values = keys.map((k: string) => (typeof data[k] === 'object' && data[k] !== null ? JSON.stringify(data[k]) : data[k]));
         const placeholders = keys.map((_: any, i: any) => '$' + (i + 1));
         const res = await queryDb(`INSERT INTO creators (${keys.map((k: string) => `"${k}"`).join(', ')}) VALUES (${placeholders.join(', ')}) RETURNING ${SAFE_CREATOR_RETURN}`, values);
+        await invalidateApiRedisNamespace('dev_creators', 'global');
         return NextResponse.json({ success: true, record: res.rows[0], creator: res.rows[0] });
     }
     catch (error: any) {
@@ -113,6 +120,7 @@ export async function PUT(request: any) {
             return NextResponse.json({ success: false, error: 'Creator ID is required' }, { status: 400 });
         if (body.toggle_active !== undefined) {
             const res = await queryDb(`UPDATE creators SET is_active = NOT is_active, updated_at = CURRENT_TIMESTAMP WHERE id = $1 RETURNING ${SAFE_CREATOR_RETURN}`, [id]);
+            await invalidateApiRedisNamespace('dev_creators', 'global');
             return NextResponse.json({ success: true, creator: res.rows[0], record: res.rows[0] });
         }
         const data = body.data || body;
@@ -123,6 +131,7 @@ export async function PUT(request: any) {
         const setClauses = keys.map((k: string, i: any) => `"${k}" = $${i + 1}`);
         values.push(id);
         const res = await queryDb(`UPDATE creators SET ${setClauses.join(', ')}, updated_at = CURRENT_TIMESTAMP WHERE id = $${values.length} RETURNING ${SAFE_CREATOR_RETURN}`, values);
+        await invalidateApiRedisNamespace('dev_creators', 'global');
         return NextResponse.json({ success: true, creator: res.rows[0], record: res.rows[0] });
     }
     catch (error: any) {
@@ -144,6 +153,7 @@ export async function DELETE(request: any) {
         if (!id)
             return NextResponse.json({ success: false, error: 'Creator ID is required' }, { status: 400 });
         await queryDb('DELETE FROM creators WHERE id = $1', [id]);
+        await invalidateApiRedisNamespace('dev_creators', 'global');
         return NextResponse.json({ success: true });
     }
     catch (error: any) {

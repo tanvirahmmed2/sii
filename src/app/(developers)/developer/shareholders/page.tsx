@@ -92,10 +92,10 @@ export default function ShareholdersPage() {
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<boolean>(false);
 
-  const fetchShareholdersData = async () => {
+  const fetchShareholdersData = async (signal?: AbortSignal) => {
     try {
       setLoading(true);
-      const res = await fetch('/api/developer/shareholders?currency=BDT');
+      const res = await fetch('/api/developer/shareholders?currency=BDT', { signal });
       const data = await res.json();
       if (data.success) {
         setShareholders(data.shareholders || []);
@@ -104,15 +104,18 @@ export default function ShareholdersPage() {
       } else {
         setErrorMessage(data.error || 'Failed to fetch shareholders data.');
       }
-    } catch {
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       setErrorMessage('Network error loading shareholders.');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchShareholdersData();
+    const controller = new AbortController();
+    fetchShareholdersData(controller.signal);
+    return () => controller.abort();
   }, []);
 
   const openCreatePanel = () => {
@@ -365,7 +368,7 @@ export default function ShareholdersPage() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={fetchShareholdersData}
+            onClick={() => fetchShareholdersData()}
             className="magic-btn-secondary px-3 py-1.5 text-xs font-normal cursor-pointer flex items-center gap-1.5"
           >
             <BiRefresh className="text-sm" />

@@ -15,25 +15,28 @@ export default function AdminSubscribersPage() {
     const isOwner = Number(user?.id) === 1 || String(user?.email).toLowerCase() === 'tanvir004006@gmail.com' || permissions.includes('*');
     const canView = isOwner || permissions.includes('subscribers') || permissions.includes('subscriber');
     const canDelete = isOwner || permissions.includes('subscribers') || permissions.includes('subscriber');
-    const fetchSubs = async () => {
+    const fetchSubs = async (signal?: AbortSignal) => {
         try {
             setLoading(true);
-            const res = await fetch('/api/developer/subscribers');
+            const res = await fetch('/api/developer/subscribers', { signal });
             const data = await res.json();
             if (data.success) {
                 setSubs(data.records || []);
             }
         }
         catch (e: any) {
+            if (e?.name === 'AbortError') return;
             console.error(e);
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
     useEffect(() => {
         if (canView) {
-            fetchSubs();
+            const controller = new AbortController();
+            fetchSubs(controller.signal);
+            return () => controller.abort();
         }
         else {
             setLoading(false);
@@ -94,7 +97,7 @@ export default function AdminSubscribersPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <button type="button" onClick={fetchSubs} disabled={loading} className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer disabled:opacity-50">
+          <button type="button" onClick={() => fetchSubs()} disabled={loading} className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer disabled:opacity-50">
             {t("Refresh")}</button>
         </div>
       </div>

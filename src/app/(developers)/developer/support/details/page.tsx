@@ -19,11 +19,11 @@ export default function SupportDetailsPage() {
     const [searchTerm, setSearchTerm] = useState<any>('');
     const [statusFilter, setStatusFilter] = useState<any>('ALL');
     const [deletingId, setDeletingId] = useState<any>(null);
-    const fetchTickets = useCallback(async (showLoading: any = false) => {
+    const fetchTickets = useCallback(async (showLoading: any = false, signal?: AbortSignal) => {
         try {
             if (showLoading)
                 setLoading(true);
-            const res = await fetch('/api/developer/support');
+            const res = await fetch('/api/developer/support', { signal });
             const data = await res.json();
             if (data.success && Array.isArray(data.records)) {
                 setTickets(data.records);
@@ -32,15 +32,18 @@ export default function SupportDetailsPage() {
             }
         }
         catch (e: any) {
+            if (e?.name === 'AbortError') return;
             console.error('Failed to fetch support tickets details:', e);
         }
         finally {
-            if (showLoading)
+            if (showLoading && !signal?.aborted)
                 setLoading(false);
         }
     }, []);
     useEffect(() => {
-        fetchTickets(true);
+        const controller = new AbortController();
+        fetchTickets(true, controller.signal);
+        return () => controller.abort();
     }, [fetchTickets]);
     const { connected: socketConnected } = useSocketRooms(['support:list'], {
         'support:message': () => fetchTickets(false),

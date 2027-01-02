@@ -50,7 +50,7 @@ export default function DeveloperWithdrawsPage() {
   const [statusNotes, setStatusNotes] = useState<string>('');
   const [updatingStatus, setUpdatingStatus] = useState<boolean>(false);
 
-  const fetchWithdraws = async () => {
+  const fetchWithdraws = async (signal?: AbortSignal) => {
     try {
       setLoading(true);
       const params = new URLSearchParams();
@@ -58,8 +58,8 @@ export default function DeveloperWithdrawsPage() {
       if (currencyFilter !== 'ALL') params.set('currency', currencyFilter);
 
       const [resW, resS] = await Promise.all([
-        fetch(`/api/developer/withdraws?${params.toString()}`),
-        fetch('/api/developer/shareholders?currency=BDT'),
+        fetch(`/api/developer/withdraws?${params.toString()}`, { signal }),
+        fetch('/api/developer/shareholders?currency=BDT', { signal }),
       ]);
 
       const dataW = await resW.json();
@@ -75,15 +75,18 @@ export default function DeveloperWithdrawsPage() {
       if (dataS.success) {
         setShareholders(dataS.shareholders || []);
       }
-    } catch {
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       setErrorMessage('Network error loading withdrawals');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchWithdraws();
+    const controller = new AbortController();
+    fetchWithdraws(controller.signal);
+    return () => controller.abort();
   }, [statusFilter, currencyFilter]);
 
   const handleShareholderSelect = (idStr: string) => {
@@ -267,7 +270,7 @@ export default function DeveloperWithdrawsPage() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={fetchWithdraws}
+            onClick={() => fetchWithdraws()}
             className="magic-btn-secondary px-3 py-1.5 text-xs font-normal cursor-pointer flex items-center gap-1.5"
           >
             <BiRefresh className="text-sm" />

@@ -27,11 +27,11 @@ export default function AdminReportsPage() {
         setActionNotice({ text, type });
         setTimeout(() => setActionNotice({ text: '', type: '' }), 5000);
     };
-    const fetchReports = useCallback(async (showLoading: any = false) => {
+    const fetchReports = useCallback(async (showLoading: any = false, signal?: AbortSignal) => {
         try {
             if (showLoading)
                 setLoading(true);
-            const res = await fetch('/api/developer/reports');
+            const res = await fetch('/api/developer/reports', { signal });
             const data = await res.json();
             if (data.success) {
                 setReports(data.records || []);
@@ -41,15 +41,18 @@ export default function AdminReportsPage() {
             }
         }
         catch (e: any) {
+            if (e?.name === 'AbortError') return;
             console.error(e);
             notify('Network error fetching reports.', 'error');
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     }, []);
     useEffect(() => {
-        fetchReports(true);
+        const controller = new AbortController();
+        fetchReports(true, controller.signal);
+        return () => controller.abort();
     }, [fetchReports]);
     const openReviewModal = (report: any) => {
         setSelectedReport(report);

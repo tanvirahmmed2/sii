@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { getAdminModuleActionPermissions, verifyAdminModuleAccess } from 'src/lib/middleware/admin';
 import { getWebsiteAcademicConfig } from 'src/lib/modules/academicConfig';
+import { buildApiCacheKey, fetchApiRedisCache, invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 
 const SUBJECT_MODULES = ['subjects', 'academic-subject', 'class-routine', 'routine'];
 async function verifyAdminAccess(request: any, context: any, action: any = 'view') {
@@ -15,21 +16,28 @@ export async function GET(request: any, context: any) {
             return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
         }
 
-        const [result, academicConfig] = await Promise.all([
-            queryDb(
-                `SELECT s.id,
-                        s.website_id,
-                        s.name,
-                        s.code,
-                        s.type,
-                        s.description,
-                        s.created_at,
-                        s.updated_at,
-                        COALESCE((SELECT COUNT(*) FROM website_academic_subject was WHERE was.subject_id = s.id AND was.website_id = s.website_id), 0)::int AS assignment_count
-                 FROM website_subjects s
-                 WHERE s.website_id = $1
-                 ORDER BY s.name ASC`,
-                [auth.website.id]
+        const [subjects, academicConfig] = await Promise.all([
+            fetchApiRedisCache(
+                buildApiCacheKey('subjects', auth.website.id, 'creator:list'),
+                async () => {
+                    const result = await queryDb(
+                        `SELECT s.id,
+                                s.website_id,
+                                s.name,
+                                s.code,
+                                s.type,
+                                s.description,
+                                s.created_at,
+                                s.updated_at,
+                                COALESCE((SELECT COUNT(*) FROM website_academic_subject was WHERE was.subject_id = s.id AND was.website_id = s.website_id), 0)::int AS assignment_count
+                         FROM website_subjects s
+                         WHERE s.website_id = $1
+                         ORDER BY s.name ASC`,
+                        [auth.website.id]
+                    );
+                    return result.rows;
+                },
+                180
             ),
             getWebsiteAcademicConfig(auth.website),
         ]);
@@ -38,9 +46,9 @@ export async function GET(request: any, context: any) {
             success: true,
             academicConfig,
             permissions: getAdminModuleActionPermissions(auth, SUBJECT_MODULES),
-            subjects: result.rows,
+            subjects,
             payload: {
-                subjects: result.rows,
+                subjects,
             },
         });
     } catch (error: any) {
@@ -81,6 +89,12 @@ export async function POST(request: any, context: any) {
                 description && String(description).trim() ? String(description).trim() : null,
             ]
         );
+
+        await Promise.all([
+            invalidateApiRedisNamespace('subjects', auth.website.id),
+            invalidateApiRedisNamespace('student_subjects', auth.website.id),
+            invalidateApiRedisNamespace('teacher_subjects', auth.website.id),
+        ]);
 
         return NextResponse.json({
             success: true,
@@ -141,6 +155,12 @@ export async function PUT(request: any, context: any) {
             [id, auth.website.id]
         );
 
+        await Promise.all([
+            invalidateApiRedisNamespace('subjects', auth.website.id),
+            invalidateApiRedisNamespace('student_subjects', auth.website.id),
+            invalidateApiRedisNamespace('teacher_subjects', auth.website.id),
+        ]);
+
         return NextResponse.json({
             success: true,
             subject: {
@@ -177,6 +197,12 @@ export async function DELETE(request: any, context: any) {
         if (delRes.rows.length === 0) {
             return NextResponse.json({ success: false, error: 'Subject not found.' }, { status: 404 });
         }
+
+        await Promise.all([
+            invalidateApiRedisNamespace('subjects', auth.website.id),
+            invalidateApiRedisNamespace('student_subjects', auth.website.id),
+            invalidateApiRedisNamespace('teacher_subjects', auth.website.id),
+        ]);
 
         return NextResponse.json({
             success: true,

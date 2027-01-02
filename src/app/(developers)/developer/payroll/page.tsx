@@ -42,10 +42,10 @@ export default function DeveloperPayrollPage() {
         setToast({ msg, type });
         setTimeout(() => setToast(null), 3500);
     };
-    const fetchPayrolls = async () => {
+    const fetchPayrolls = async (signal?: AbortSignal) => {
         try {
             setLoading(true);
-            const res = await fetch('/api/developer/payroll');
+            const res = await fetch('/api/developer/payroll', { signal });
             const data = await res.json();
             if (data.success) {
                 setPayrolls(data.payrolls || []);
@@ -62,10 +62,11 @@ export default function DeveloperPayrollPage() {
             }
         }
         catch (err: any) {
+            if (err?.name === 'AbortError') return;
             showToastMsg('Network connection error while fetching payrolls.', 'error');
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
     const fetchPayrollDetail = async (id: any) => {
@@ -89,7 +90,9 @@ export default function DeveloperPayrollPage() {
         }
     };
     useEffect(() => {
-        fetchPayrolls();
+        const controller = new AbortController();
+        fetchPayrolls(controller.signal);
+        return () => controller.abort();
     }, []);
     const handleCreateSubmit = async (e: any) => {
         e.preventDefault();
@@ -221,7 +224,7 @@ export default function DeveloperPayrollPage() {
             {t("Manage company payroll runs, salary disbursement schedules, and team compensation.")}</p>
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={fetchPayrolls} className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer">
+          <button type="button" onClick={() => fetchPayrolls()} className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer">
             <FiRefreshCw className="text-xs"/>
             <span>{t("Refresh")}</span>
           </button>

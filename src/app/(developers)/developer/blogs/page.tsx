@@ -43,11 +43,11 @@ export default function AdminBlogsPage() {
     const [deletingId, setDeletingId] = useState<any>(null);
     const [togglingId, setTogglingId] = useState<any>(null);
     const [actionError, setActionError] = useState<any>('');
-    const fetchBlogs = async () => {
+    const fetchBlogs = async (signal?: AbortSignal) => {
         try {
             setLoading(true);
             setActionError('');
-            const res = await fetch('/api/developer/blogs');
+            const res = await fetch('/api/developer/blogs', { signal });
             const data = await res.json();
             if (data.success) {
                 setBlogs(data.records || []);
@@ -57,15 +57,18 @@ export default function AdminBlogsPage() {
             }
         }
         catch (e: any) {
+            if (e?.name === 'AbortError') return;
             console.error(e);
             setActionError(e.message || 'Error fetching blogs');
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
     useEffect(() => {
-        fetchBlogs();
+        const controller = new AbortController();
+        fetchBlogs(controller.signal);
+        return () => controller.abort();
     }, []);
     const handleDelete = async (id: any, title: any) => {
         if (!canDelete) {
@@ -158,7 +161,7 @@ export default function AdminBlogsPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <button type="button" onClick={fetchBlogs} className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer">
+          <button type="button" onClick={() => fetchBlogs()} className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer">
             {t("Refresh")}</button>
           {canCreate && (<Link href="/developer/blogs/create" className="magic-btn-primary px-3 py-1.5 text-xs self-start sm:self-auto">
               {t("Write Article")}</Link>)}

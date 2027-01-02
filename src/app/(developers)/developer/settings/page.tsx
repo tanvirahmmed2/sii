@@ -85,10 +85,10 @@ export default function DeveloperSettingsPage() {
     const [revokingSessionId, setRevokingSessionId] = useState<any>(null);
     const [feedback, setFeedback] = useState<any>(null);
     const [feedbackType, setFeedbackType] = useState<any>('success');
-    const fetchProfile = async () => {
+    const fetchProfile = async (signal?: AbortSignal) => {
         try {
             setLoading(true);
-            const res = await fetch('/api/developer/profile');
+            const res = await fetch('/api/developer/profile', { signal });
             if (res.status === 401) {
                 router.replace('/developer-auth/login');
                 return;
@@ -114,14 +114,17 @@ export default function DeveloperSettingsPage() {
             }
         }
         catch (err: any) {
+            if (err?.name === 'AbortError') return;
             console.error('Failed to load profile for settings:', err);
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
     useEffect(() => {
-        fetchProfile();
+        const controller = new AbortController();
+        fetchProfile(controller.signal);
+        return () => controller.abort();
     }, []);
     const showNotification = (msg: any, type: any = 'success') => {
         setFeedback(msg);

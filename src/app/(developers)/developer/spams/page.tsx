@@ -7,24 +7,27 @@ export default function AdminSpamModerationPage() {
   const { t } = useTranslation('common');
     const [spams, setSpams] = useState<any>([]);
     const [loading, setLoading] = useState<any>(true);
-    const fetchSpams = async () => {
+    const fetchSpams = async (signal?: AbortSignal) => {
         try {
             setLoading(true);
-            const res = await fetch('/api/developer/spams');
+            const res = await fetch('/api/developer/spams', { signal });
             const data = await res.json();
             if (data.success) {
                 setSpams(data.spams || []);
             }
         }
         catch (err: any) {
+            if (err?.name === 'AbortError') return;
             console.error(err);
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
     useEffect(() => {
-        fetchSpams();
+        const controller = new AbortController();
+        fetchSpams(controller.signal);
+        return () => controller.abort();
     }, []);
     const handleAction = async (action: any, spamId: any) => {
         try {
@@ -55,7 +58,7 @@ export default function AdminSpamModerationPage() {
           <p className="text-xs text-fg-muted mt-0.5">
             {t("Automated heuristic detections and reported abuse on portfolio comments, reviews, and contact forms.")}</p>
         </div>
-        <button type="button" onClick={fetchSpams} className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer self-start sm:self-auto">
+        <button type="button" onClick={() => fetchSpams()} className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer self-start sm:self-auto">
           {t("Refresh Logs")}</button>
       </div>
 

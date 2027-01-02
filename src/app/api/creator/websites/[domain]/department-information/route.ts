@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { getAdminModuleActionPermissions, verifyAdminModuleAccess } from 'src/lib/middleware/admin';
 import { verifyAcademicDimensionEnabled } from 'src/lib/modules/academicConfig';
+import { fetchApiRedisCache, invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 const DEPT_INFO_MODULES = ['department-information', 'departments', 'class-setup', 'routine'];
 async function verifyAdminAccess(request: any, context: any, action: any = 'view') {
     const auth = await verifyAdminModuleAccess(request, context, DEPT_INFO_MODULES, action);
@@ -20,14 +21,18 @@ export async function GET(request: any, context: any) {
             return NextResponse.json({ success: false, error: auth.error, locked: Boolean(auth.locked) }, { status: auth.status });
         }
         const { searchParams } = new URL(request.url);
-        const search = searchParams.get('search')?.trim();
-        const departmentId = searchParams.get('department_id')?.trim();
-        const id = searchParams.get('id')?.trim();
-        const departmentsResult = await queryDb(`SELECT d.id, d.name, d.code, d.is_active
+        const search = searchParams.get('search')?.trim() || '';
+        const departmentId = searchParams.get('department_id')?.trim() || '';
+        const id = searchParams.get('id')?.trim() || '';
+        const cacheKey = `creator:${id}:${departmentId}:${search.toLowerCase()}`;
+        const cached = await fetchApiRedisCache(
+            `api:admin_dept_info:${auth.website.id}:${cacheKey}`,
+            async () => {
+                const departmentsResult = await queryDb(`SELECT d.id, d.name, d.code, d.is_active
        FROM website_departments d
        WHERE d.website_id = $1
        ORDER BY d.order_no ASC, d.name ASC`, [auth.website.id]);
-        let query = `
+                let query = `
       SELECT di.*,
              d.name AS department_name,
              d.code AS department_code,
@@ -37,35 +42,43 @@ export async function GET(request: any, context: any) {
       LEFT JOIN website_admins ws ON ws.id = di.created_by_admin_id
       WHERE di.website_id = $1
     `;
-        const params = [auth.website.id];
-        if (id) {
-            params.push(id);
-            query += ` AND di.id = $${params.length}`;
-        }
-        if (departmentId) {
-            params.push(departmentId);
-            query += ` AND di.department_id = $${params.length}`;
-        }
-        if (search) {
-            params.push(`%${search}%`);
-            query += ` AND (
+                const params: any[] = [auth.website.id];
+                if (id) {
+                    params.push(id);
+                    query += ` AND di.id = $${params.length}`;
+                }
+                if (departmentId) {
+                    params.push(departmentId);
+                    query += ` AND di.department_id = $${params.length}`;
+                }
+                if (search) {
+                    params.push(`%${search}%`);
+                    query += ` AND (
         d.name ILIKE $${params.length} OR 
         d.code ILIKE $${params.length} OR 
         di.motto ILIKE $${params.length} OR 
         di.summary ILIKE $${params.length} OR 
         di.description ILIKE $${params.length}
       )`;
-        }
-        query += ` ORDER BY d.order_no ASC, d.name ASC, di.id ASC`;
-        const result = await queryDb(query, params);
+                }
+                query += ` ORDER BY d.order_no ASC, d.name ASC, di.id ASC`;
+                const result = await queryDb(query, params);
+                return {
+                    department_information: result.rows,
+                    available_departments: departmentsResult.rows,
+                    total: result.rowCount,
+                };
+            },
+            180
+        );
         return NextResponse.json({
             success: true,
             locked: Boolean(auth.academicDim?.locked),
             academicConfig: auth.academicDim?.config || null,
             permissions: getAdminModuleActionPermissions(auth, DEPT_INFO_MODULES),
-            department_information: result.rows,
-            available_departments: departmentsResult.rows,
-            total: result.rowCount,
+            department_information: cached.department_information,
+            available_departments: cached.available_departments,
+            total: cached.total,
         });
     }
     catch (error: any) {
@@ -120,6 +133,7 @@ export async function POST(request: any, context: any) {
        JOIN website_departments d ON d.id = di.department_id
        LEFT JOIN website_admins ws ON ws.id = di.created_by_admin_id
        WHERE di.id = $1 AND di.website_id = $2`, [savedRow.id, auth.website.id]);
+        await invalidateApiRedisNamespace('admin_dept_info', auth.website.id);
         return NextResponse.json({
             success: true,
             message: 'Department information saved successfully.',
@@ -174,6 +188,7 @@ export async function PUT(request: any, context: any) {
        JOIN website_departments d ON d.id = di.department_id
        LEFT JOIN website_admins ws ON ws.id = di.created_by_admin_id
        WHERE di.id = $1 AND di.website_id = $2`, [recordId, auth.website.id]);
+        await invalidateApiRedisNamespace('admin_dept_info', auth.website.id);
         return NextResponse.json({
             success: true,
             message: 'Department information updated successfully.',
@@ -200,6 +215,7 @@ export async function DELETE(request: any, context: any) {
         if (deleteResult.rowCount === 0) {
             return NextResponse.json({ success: false, error: 'Department information record not found.' }, { status: 404 });
         }
+        await invalidateApiRedisNamespace('admin_dept_info', auth.website.id);
         return NextResponse.json({
             success: true,
             message: 'Department information removed successfully.',

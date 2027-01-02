@@ -92,23 +92,24 @@ export async function POST(request: any) {
        VALUES ($1, $2, $3, 'DRAFT', $4, $5, $6)
        RETURNING *`, [title.trim(), pay_period_start, pay_period_end, totalAmount.toFixed(2), notes || null, auth.user?.id || auth.staff?.id || null]);
         const newPayroll = payrollRes.rows[0];
-        for (const itm of sanitizedItems) {
-            if (!itm.developer_id)
-                continue;
+        const validItems = sanitizedItems.filter((itm: any) => Boolean(itm.developer_id));
+        if (validItems.length > 0) {
             await queryDb(`INSERT INTO developer_payrolls 
          (payroll_id, developer_id, base_salary, bonus, deductions, net_salary, payment_status, payment_method, notes)
-         VALUES ($1, $2, $3, $4, $5, $6, 'UNPAID', $7, $8)
+         SELECT $1, u.developer_id, u.base_salary, u.bonus, u.deductions, u.net_salary, 'UNPAID', u.payment_method, u.notes
+         FROM UNNEST($2::bigint[], $3::numeric[], $4::numeric[], $5::numeric[], $6::numeric[], $7::text[], $8::text[])
+           AS u(developer_id, base_salary, bonus, deductions, net_salary, payment_method, notes)
          ON CONFLICT (payroll_id, developer_id) 
          DO UPDATE SET base_salary = EXCLUDED.base_salary, bonus = EXCLUDED.bonus, 
                        deductions = EXCLUDED.deductions, net_salary = EXCLUDED.net_salary`, [
                 newPayroll.id,
-                itm.developer_id,
-                itm.base_salary,
-                itm.bonus,
-                itm.deductions,
-                itm.net_salary,
-                itm.payment_method,
-                itm.notes,
+                validItems.map((i: any) => i.developer_id),
+                validItems.map((i: any) => i.base_salary),
+                validItems.map((i: any) => i.bonus),
+                validItems.map((i: any) => i.deductions),
+                validItems.map((i: any) => i.net_salary),
+                validItems.map((i: any) => i.payment_method),
+                validItems.map((i: any) => i.notes),
             ]);
         }
         return NextResponse.json({

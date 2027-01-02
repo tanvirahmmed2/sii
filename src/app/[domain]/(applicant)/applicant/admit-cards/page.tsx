@@ -13,22 +13,24 @@ export default function ApplicantAdmitCardsPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     (async () => {
       try {
         setLoading(true);
-        const res = await fetch(getApiEndpoint('applicant/admit-card'));
+        const res = await fetch(getApiEndpoint('applicant/admit-card'), { signal: controller.signal });
         const data = await res.json();
-        if (!cancelled && data.success) {
+        if (!controller.signal.aborted && data.success) {
           setCards(data.admit_cards || []);
           setInstitution(data.institution || null);
         }
+      } catch (err: any) {
+        if (err?.name === 'AbortError') return;
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     })();
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [getApiEndpoint]);
 

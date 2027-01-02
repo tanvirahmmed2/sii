@@ -22,10 +22,10 @@ export default function AdminDatabaseModulesPage() {
     const [inspectData, setInspectData] = useState<any>(null);
     const [inspectTab, setInspectTab] = useState<any>('schema');
     const [loadingSchema, setLoadingSchema] = useState<any>(false);
-    const fetchModules = async () => {
+    const fetchModules = async (signal?: AbortSignal) => {
         try {
             setLoading(true);
-            const res = await fetch(`/api/developer/modules?filter=all`);
+            const res = await fetch(`/api/developer/modules?filter=all`, { signal });
             const data = await res.json();
             if (data.success) {
                 setModules(data.modules || []);
@@ -41,14 +41,17 @@ export default function AdminDatabaseModulesPage() {
             }
         }
         catch (err: any) {
+            if (err?.name === 'AbortError') return;
             console.error('Failed to fetch database modules:', err);
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
     useEffect(() => {
-        fetchModules();
+        const controller = new AbortController();
+        fetchModules(controller.signal);
+        return () => controller.abort();
     }, []);
     const handleInspectTable = async (tableName: any) => {
         setInspectingTable(tableName);
@@ -160,7 +163,7 @@ export default function AdminDatabaseModulesPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <button type="button" onClick={fetchModules} className="magic-btn-secondary px-3 py-1.5 cursor-pointer text-xs font-normal">
+          <button type="button" onClick={() => fetchModules()} className="magic-btn-secondary px-3 py-1.5 cursor-pointer text-xs font-normal">
             {t("Refresh Modules & Schema")}</button>
         </div>
       </div>

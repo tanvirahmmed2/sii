@@ -55,10 +55,10 @@ export default function DeveloperSmsThemesPage() {
     is_active: true,
   });
 
-  const loadThemes = useCallback(async () => {
+  const loadThemes = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
-      const res = await fetch('/api/developer/sms-themes');
+      const res = await fetch('/api/developer/sms-themes', { signal });
       const data = await res.json();
       if (!res.ok || !data.success) {
         throw new Error(data.error || 'Failed to load SMS themes.');
@@ -73,14 +73,17 @@ export default function DeveloperSmsThemesPage() {
         return rows[0] || null;
       });
     } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       setNotice({ type: 'error', text: err.message || 'Network error loading SMS themes.' });
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadThemes();
+    const controller = new AbortController();
+    loadThemes(controller.signal);
+    return () => controller.abort();
   }, [loadThemes]);
 
   const startCreate = () => {
@@ -236,7 +239,7 @@ export default function DeveloperSmsThemesPage() {
         <div className="flex items-center gap-2 self-start sm:self-auto">
           <button
             type="button"
-            onClick={loadThemes}
+            onClick={() => loadThemes()}
             disabled={loading}
             className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer flex items-center gap-1.5"
           >

@@ -29,42 +29,40 @@ export default function DeveloperUpdatesPage() {
     const editorRef = useRef<any>(null);
     const permissions = Array.isArray(user?.permissions) ? user.permissions : [];
     const canManage = permissions.includes('updates') || user?.role === 'admin' || user?.role === 'developer';
-    const fetchUpdates = async () => {
+    const fetchUpdates = async (signal?: AbortSignal) => {
         try {
             setLoading(true);
-            const res = await fetch('/api/developer/updates');
+            const res = await fetch('/api/developer/updates', { signal });
             const data = await res.json();
             if (data.success) {
                 setUpdates(data.records || []);
             }
         }
         catch (err: any) {
+            if (err?.name === 'AbortError') return;
             console.error('Failed to fetch updates:', err);
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
     useEffect(() => {
-        let active = true;
-        fetch('/api/developer/updates')
+        const controller = new AbortController();
+        fetch('/api/developer/updates', { signal: controller.signal })
             .then((res: any) => res.json())
             .then((data: any) => {
-            if (!active)
-                return;
             if (data.success) {
                 setUpdates(data.records || []);
             }
             setLoading(false);
         })
             .catch((err: any) => {
-            if (!active)
-                return;
+            if (err?.name === 'AbortError') return;
             console.error('Failed to fetch updates:', err);
             setLoading(false);
         });
         return () => {
-            active = false;
+            controller.abort();
         };
     }, []);
     const openCreateInPage = () => {
@@ -243,7 +241,7 @@ export default function DeveloperUpdatesPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <button type="button" onClick={fetchUpdates} className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer">
+          <button type="button" onClick={() => fetchUpdates()} className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer">
             {t("Refresh")}</button>
 
           {canManage && (<button type="button" onClick={() => {

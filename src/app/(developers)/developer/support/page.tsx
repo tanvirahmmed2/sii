@@ -57,10 +57,10 @@ export default function SupportChatPage() {
   };
 
   const fetchTickets = useCallback(
-    async (showLoading: boolean = false) => {
+    async (showLoading: boolean = false, signal?: AbortSignal) => {
       try {
         if (showLoading) setLoading(true);
-        const res = await fetch('/api/developer/support');
+        const res = await fetch('/api/developer/support', { signal });
         const data = await res.json();
         if (data.success && Array.isArray(data.records)) {
           setTickets(data.records);
@@ -83,16 +83,19 @@ export default function SupportChatPage() {
           }
         }
       } catch (e: any) {
+        if (e?.name === 'AbortError') return;
         console.error('Failed to fetch support tickets:', e);
       } finally {
-        if (showLoading) setLoading(false);
+        if (showLoading && !signal?.aborted) setLoading(false);
       }
     },
     [queryTicketId]
   );
 
   useEffect(() => {
-    fetchTickets(true);
+    const controller = new AbortController();
+    fetchTickets(true, controller.signal);
+    return () => controller.abort();
   }, [fetchTickets]);
 
   const fetchTicketDetails = useCallback(async (ticketId: any, showLoading: boolean = false) => {

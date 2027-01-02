@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { hasModulePermission } from 'src/lib/middleware/developer';
+import { fetchApiRedisCache, invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 function generateFeatureKey(text: any) {
     return (text || '')
         .toString()
@@ -40,13 +41,20 @@ export async function GET(request: any) {
             }
             return NextResponse.json({ success: true, record: res.rows[0] });
         }
-        const res = await queryDb(`SELECT cm.id, cm.name, cm.slug AS key, cm.slug, cm.path, cm.category, cm.description, cm.icon, cm.is_active,
-              COUNT(pcm.package_id)::int AS packages_count
-       FROM website_control_modules cm
-       LEFT JOIN package_control_modules pcm ON cm.id = pcm.control_module_id
-       GROUP BY cm.id
-       ORDER BY cm.category ASC, cm.display_order ASC, cm.id ASC`);
-        return NextResponse.json({ success: true, table: 'website_control_modules', records: res.rows });
+        const records = await fetchApiRedisCache(
+            'api:dev_features:global:list',
+            async () => {
+                const res = await queryDb(`SELECT cm.id, cm.name, cm.slug AS key, cm.slug, cm.path, cm.category, cm.description, cm.icon, cm.is_active,
+                      COUNT(pcm.package_id)::int AS packages_count
+               FROM website_control_modules cm
+               LEFT JOIN package_control_modules pcm ON cm.id = pcm.control_module_id
+               GROUP BY cm.id
+               ORDER BY cm.category ASC, cm.display_order ASC, cm.id ASC`);
+                return res.rows;
+            },
+            180
+        );
+        return NextResponse.json({ success: true, table: 'website_control_modules', records });
     }
     catch (error: any) {
         console.error('Error fetching features:', error);
@@ -79,6 +87,7 @@ export async function POST(request: any) {
         const res = await queryDb(`INSERT INTO website_control_modules (name, slug, path, category, description, icon, is_active)
        VALUES ($1, $2, $3, $4, $5, $6, TRUE)
        RETURNING id, name, slug AS key, slug, path, category, description, icon, is_active`, [name, slug, path, category, description, icon]);
+        await invalidateApiRedisNamespace('dev_features', 'global');
         return NextResponse.json({
             success: true,
             message: 'Feature created successfully',
@@ -128,6 +137,7 @@ export async function PUT(request: any) {
        SET name = $1, slug = $2, path = $3, category = $4, description = $5, icon = $6, updated_at = CURRENT_TIMESTAMP
        WHERE id = $7
        RETURNING id, name, slug AS key, slug, path, category, description, icon, is_active`, [name, slug, path, category, description, icon, Number(id)]);
+        await invalidateApiRedisNamespace('dev_features', 'global');
         return NextResponse.json({
             success: true,
             message: 'Feature updated successfully',
@@ -158,6 +168,7 @@ export async function DELETE(request: any) {
         if (res.rows.length === 0) {
             return NextResponse.json({ success: false, error: 'Feature not found or already deleted' }, { status: 404 });
         }
+        await invalidateApiRedisNamespace('dev_features', 'global');
         return NextResponse.json({
             success: true,
             message: 'Feature deleted successfully',

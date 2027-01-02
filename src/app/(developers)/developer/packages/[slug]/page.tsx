@@ -66,12 +66,10 @@ export default function PackageDetailPage({ params }: any) {
         }
     };
     useEffect(() => {
-        let isMounted = true;
-        fetch(`/api/developer/packages/${encodeURIComponent(slug)}`)
+        const controller = new AbortController();
+        fetch(`/api/developer/packages/${encodeURIComponent(slug)}`, { signal: controller.signal })
             .then((res: any) => res.json())
             .then((data: any) => {
-            if (!isMounted)
-                return;
             if (data.success && data.record) {
                 setPkg(data.record);
             }
@@ -80,16 +78,15 @@ export default function PackageDetailPage({ params }: any) {
             }
         })
             .catch((err: any) => {
-            if (!isMounted)
-                return;
+            if (err?.name === 'AbortError') return;
             setError(err.message || 'Failed to load package');
         })
             .finally(() => {
-            if (isMounted)
+            if (!controller.signal.aborted)
                 setLoading(false);
         });
         return () => {
-            isMounted = false;
+            controller.abort();
         };
     }, [slug]);
     const handleExecuteDelete = async () => {

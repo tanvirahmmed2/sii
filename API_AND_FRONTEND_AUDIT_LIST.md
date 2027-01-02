@@ -195,6 +195,35 @@ All 42 data-fetching Officer UI pages now pass `signal` to `fetch()` with `Abort
 
 ---
 
+## 3G. Applicant, Public Home, Auth & Root Deep Audit Pass
+
+> **Verified end-to-end against live PostgreSQL schema:** Zero interpolated SQL, zero `console.log` statements, zero N+1 loops, and zero cross-panel API calls across `applicant`, `home`, `(auth)`, and `(root)`.
+
+| Scope | APIs / Files | Findings & Fixes Applied |
+| --- | :---: | --- |
+| **Applicant** (`applicant/*`) | 8 APIs · 5 pages | All 5 read/write routes verified on `requireApplicant` + `website_id` scoping. Cached published circulars + exam subjects (`90s` TTL) in [circulars/route.ts](file:///d:/im/sii/src/app/api/[domain]/applicant/circulars/route.ts) (applicant applications remain **live**). In [profile/route.ts](file:///d:/im/sii/src/app/api/[domain]/applicant/profile/route.ts), cached `actor_applicant` (`90s` TTL), invalidated on `PUT`, and moved `currentPassword` verification **before** Cloudinary photo upload (prevents orphaned files on wrong password). Added `AbortController` + `AbortError` handling across all **4** active UI pages (`admit-cards`, `circulars`, `payments`, `profile`). |
+| **Public Home** (`home/*`) | 84 APIs · 3 files | **62** routes directly Redis-backed (plus [theme/route.ts](file:///d:/im/sii/src/app/api/[domain]/home/theme/route.ts) via `getActiveTenantFrontendTheme` Redis cache). Removed failing PostgreSQL query against unprovisioned `website_collaborations` table in [collaborations/route.ts](file:///d:/im/sii/src/app/api/[domain]/home/collaborations/route.ts) (returns empty list cleanly with zero DB errors) and confirmed [home/[[...path]]/page.tsx](file:///d:/im/sii/src/app/[domain]/(home)/[[...path]]/page.tsx) routes HTML through `renderModularPage` (`sanitizeRenderedTemplateHtml` + `.cricen-theme-modular-page` CSS scoping). |
+| **Auth** (`(auth)/*`) | 47 files (26 pages) | Clean: `0` `dangerouslySetInnerHTML`, `0` `console.log`, `0` un-aborted effect fetches, `0` bare `onClick` handlers. |
+| **Root** (`(root)/*`) | 0 `.ts/.tsx` files | Minimal route group placeholder (empty). |
+
+---
+
+## 3H. Developer & Creator Panel Deep Audit, `schema.psql` Fixes, Redis & Speed Pass
+
+> **Scope:** `src/app/api/developer/**` (**100** routes), `src/app/api/creator/**` (**43** routes), `src/app/(developers)/developer/**` (**189** files / **95** pages), `src/app/(creator)/creator/**` (**51** files / **24** pages), verified directly against `psql/schema.psql` (**86** tables) and `psql/website_tables.psql` (**266** tables) with `0` schema diffs against `live_schema.json`.
+
+| Area | Files Modified / Audited | Fixes & Optimizations Applied |
+| --- | --- | --- |
+| **`schema.psql` Allowlist Bugs** | [developer/creators/route.ts](file:///d:/im/sii/src/app/api/developer/creators/route.ts), [developer/payments/route.ts](file:///d:/im/sii/src/app/api/developer/payments/route.ts) | Removed nonexistent `bio` and `is_verified` from `SAFE_CREATOR_RETURN` & `ALLOWED_CREATOR_COLUMNS` on `creators` (canonical column: `email_verified`). Removed nonexistent `subscription_id` from `ALLOWED_PAYMENT_COLUMNS` on `payments` (canonical FK: `purchase_id`). Confirmed `check_allowlists.mjs` reports `OK` for every real table allowlist (`developer/subscriptions/route.ts` intentionally updates `purchases`) and `check_dev_creator_cols.mjs` reports `[]` (`0` SQL column mismatches). |
+| **Developer API Redis Caching** | [developer/overview/route.ts](file:///d:/im/sii/src/app/api/developer/overview/route.ts), [developer/creators/route.ts](file:///d:/im/sii/src/app/api/developer/creators/route.ts), [developer/features/route.ts](file:///d:/im/sii/src/app/api/developer/features/route.ts), [developer/websites/route.ts](file:///d:/im/sii/src/app/api/developer/websites/route.ts), [developer/roles/route.ts](file:///d:/im/sii/src/app/api/developer/roles/route.ts), [developer/templates/keywords/route.ts](file:///d:/im/sii/src/app/api/developer/templates/keywords/route.ts), [developer/updates/[slug]/route.ts](file:///d:/im/sii/src/app/api/developer/updates/[slug]/route.ts), [developer/blogs/[slug]/route.ts](file:///d:/im/sii/src/app/api/developer/blogs/[slug]/route.ts) | Cached 10 non-financial count queries on `overview` (`60s` TTL; `payments` revenue sums remain **100% live**), creator directory `GET` (`60s` TTL; email lookup live), features catalog `GET` (`180s` TTL), websites directory `GET` (`60s` TTL), roles/permissions matrix `GET` (`180s` TTL), and template schema keywords `GET` (`3600s` TTL — eliminates repeated `information_schema.columns` scans) with `invalidateApiRedisNamespace` on mutations. Added missing `invalidateMarketingHomeCache` / `invalidateCache` calls on `updates/[slug]` and `blogs/[slug]` `PUT`/`DELETE`. Developer Redis-wired count: **35 / 100** routes. |
+| **Developer API Bulk SQL & Parallel Lookups** | [developer/roles/route.ts](file:///d:/im/sii/src/app/api/developer/roles/route.ts), [developer/admins/route.ts](file:///d:/im/sii/src/app/api/developer/admins/route.ts), [developer/devs/route.ts](file:///d:/im/sii/src/app/api/developer/devs/route.ts), [developer/payroll/route.ts](file:///d:/im/sii/src/app/api/developer/payroll/route.ts), [developer/templates/route.ts](file:///d:/im/sii/src/app/api/developer/templates/route.ts), [developer/templates/[id]/route.ts](file:///d:/im/sii/src/app/api/developer/templates/[id]/route.ts) | Converted N+1 loops to bulk `UNNEST` / `INSERT ... SELECT` SQL across `roles` (`update_permissions` + `create_role`), `admins` (create + `update_permissions`), `devs` (`update_permissions`), and `payroll` (run item allocations — `GET` remains uncached). Parallelized 10-table `ALL_TASKS` lookups via `Promise.all` in `templates` and `templates/[id]`. `nPlusOneHints`: `14 → 10`. |
+| **Creator API Bulk SQL + Redis Caching** | [creator/websites/[domain]/days/route.ts](file:///d:/im/sii/src/app/api/creator/websites/[domain]/days/route.ts), [creator/websites/[domain]/periods/route.ts](file:///d:/im/sii/src/app/api/creator/websites/[domain]/periods/route.ts), [creator/websites/[domain]/subjects/route.ts](file:///d:/im/sii/src/app/api/creator/websites/[domain]/subjects/route.ts), [creator/websites/[domain]/department-information/route.ts](file:///d:/im/sii/src/app/api/creator/websites/[domain]/department-information/route.ts) | Replaced N+1 seed/reset loops with bulk `VALUES` upserts (`days`) and `CROSS JOIN ... WHERE NOT EXISTS` (`periods`). Added shared Aiven Redis caching aligned with Admin panel namespaces (`admin_days` 300s, `admin_periods` 300s, `subjects` 180s, `admin_dept_info` 180s) plus cross-panel invalidations (`admin_routines`, `student_subjects`, `teacher_subjects`). Creator Redis-wired count: **25 / 43** routes (`packages` & `promos` already backed by `fetchPackagesList`/`fetchPublicPromos`). |
+| **Creator UI `AbortController` (`6/6` Active)** | [payments/[paymentId]/page.tsx](file:///d:/im/sii/src/app/(creator)/creator/[id]/payments/[paymentId]/page.tsx), [payments/[paymentId]/pay/page.tsx](file:///d:/im/sii/src/app/(creator)/creator/[id]/payments/[paymentId]/pay/page.tsx), [themes/page.tsx](file:///d:/im/sii/src/app/(creator)/creator/[id]/themes/page.tsx), [workspace/page.tsx](file:///d:/im/sii/src/app/(creator)/creator/[id]/workspace/page.tsx), [workspace/new/page.tsx](file:///d:/im/sii/src/app/(creator)/creator/[id]/workspace/new/page.tsx), [workspace/[domain]/page.tsx](file:///d:/im/sii/src/app/(creator)/creator/[id]/workspace/[domain]/page.tsx) | Added `AbortController` + `AbortError` handling across **all 6** active Creator UI pages (`uiWithoutAbortCount: 0`, `uiDirectOnClick: 0`, `uiDangerousHtml: 0`, `uiConsoleLogs: 0`). Fixed UI typo `'private isntitution'` → `'private institution'` in `workspace/page.tsx`. |
+| **Developer UI `AbortController` (`60/60` Active)** | All **60** active Developer data-fetching pages (`uiWithoutAbortCount: 0`) | Upgraded all **60** active Developer pages (initial 6 core + all **54** secondary pages) to `AbortController` + `AbortError` cancellation and wrapped all **31** bare `onClick={fetch*|load*}` handlers (`directOnClick: 0`). Verified `0` XSS sinks and `0` `console.log`s across all 189 Developer UI files. |
+| **Auth & Security Audit** | All 143 Developer + Creator APIs | Verified all `missingAuth` scanner flags are legitimate (`getAuthenticatedUser`, re-exports `developers`/`live-chats`, `emailRouteHandler`, public cached catalogs `packages`/`promos`/`currencies`, `check-domain`, or `verifyAdminModuleAccess` on all 10 `creator/websites/[domain]/*` routes). Only `pg_class`/`pg_namespace` system catalog reads appeared in `modules/route.ts` table introspection. |
+
+---
+
 ## 4. Complete API Route Inventory (`src/app/api/[domain]/**` — 415 routes)
 
 > Legend: `Redis: Yes` = uses Aiven Redis caching/invalidation · `No-Cache (Sensitive)` = payment/auth/OTP/chat/download/ledger excluded by design · `No` = read/utility route without direct Redis call.
@@ -374,20 +403,20 @@ All 42 data-fetching Officer UI pages now pass `signal` to `fetch()` with `Abort
 | [x] | `admin-panel/visions/route.ts` | `GET,POST,PUT,DELETE` | Yes |
 | [x] | `admin-panel/zoom/route.ts` | `GET,POST,PUT` | No |
 
-### `api/[domain]/applicant/` (8 routes · 2 Redis-wired)
+### `api/[domain]/applicant/` (8 routes · 4 Redis-wired)
 
 | Checked | Route | Methods | Redis |
 | :---: | --- | :---: | :---: |
 | [x] | `applicant/admit-card/route.ts` | `GET` | No |
 | [x] | `applicant/apply/route.ts` | `GET,POST` | No |
 | [x] | `applicant/auth/route.ts` | `GET,POST` | Yes |
-| [x] | `applicant/circulars/route.ts` | `GET` | No |
+| [x] | `applicant/circulars/route.ts` | `GET` | Yes (shared 90s; my apps live) |
 | [x] | `applicant/pay/create/route.ts` | `POST` | No-Cache (Sensitive) |
 | [x] | `applicant/payments/route.ts` | `GET` | No-Cache (Sensitive) |
-| [x] | `applicant/profile/route.ts` | `GET,PUT` | Yes |
+| [x] | `applicant/profile/route.ts` | `GET,PUT` | Yes (90s) |
 | [x] | `applicant/results/route.ts` | `GET` | No |
 
-### `api/[domain]/home/` (84 routes · 40 Redis-wired)
+### `api/[domain]/home/` (84 routes · 62 Redis-wired + `theme` helper cache)
 
 | Checked | Route | Methods | Redis |
 | :---: | --- | :---: | :---: |
@@ -420,7 +449,7 @@ All 42 data-fetching Officer UI pages now pass `signal` to `fetch()` with `Abort
 | [x] | `home/club-news/route.ts` | `GET` | No |
 | [x] | `home/clubs/[slug]/route.ts` | `GET` | No |
 | [x] | `home/clubs/route.ts` | `GET` | No |
-| [x] | `home/collaborations/route.ts` | `GET` | Yes |
+| [x] | `home/collaborations/route.ts` | `GET` | N/A (table unprovisioned; empty response) |
 | [x] | `home/contact/route.ts` | `GET,POST` | Yes |
 | [x] | `home/courses/certificates/verify/route.ts` | `GET` | No-Cache (Sensitive) |
 | [x] | `home/courses/chat/route.ts` | `GET,POST,PUT,DELETE` | No-Cache (Sensitive) |
@@ -471,7 +500,7 @@ All 42 data-fetching Officer UI pages now pass `signal` to `fetch()` with `Abort
 | [x] | `home/stats/route.ts` | `GET` | Yes |
 | [x] | `home/teachers/[username]/route.ts` | `GET` | No |
 | [x] | `home/teachers/route.ts` | `GET` | No |
-| [x] | `home/theme/route.ts` | `GET` | No |
+| [x] | `home/theme/route.ts` | `GET` | Yes (via `getActiveTenantFrontendTheme`) |
 | [x] | `home/verify-student/route.ts` | `GET` | Yes |
 | [x] | `home/visions/route.ts` | `GET` | Yes |
 | [x] | `home/website-settings/route.ts` | `GET,PUT` | Yes |
@@ -1343,3 +1372,160 @@ All 42 data-fetching Officer UI pages now pass `signal` to `fetch()` with `Abort
 | [x] | `(teacher)/teacher/subjects/layout.tsx` | 0 | — |
 | [x] | `(teacher)/teacher/subjects/page.tsx` | 1 | — |
 
+
+---
+
+## 6. Developer & Creator API Route Inventory (`src/app/api/{developer,creator}/**` — 143 routes)
+
+### `api/developer/` (100 routes · 35 Redis-wired)
+
+| Checked | Route | Methods | Redis |
+| :---: | --- | :---: | :---: |
+| [x] | `/api/developer/admins` | GET, POST, PUT, DELETE | Yes |
+| [x] | `/api/developer/balance` | GET, POST | No-Cache (Sensitive) |
+| [x] | `/api/developer/blogs/[slug]` | GET, PUT, DELETE | Yes |
+| [x] | `/api/developer/blogs` | GET, POST, PUT, DELETE | Yes |
+| [x] | `/api/developer/cashflow` | GET, POST | No-Cache (Sensitive) |
+| [x] | `/api/developer/chats/[id]/messages` | GET, POST | No-Cache (Sensitive) |
+| [x] | `/api/developer/chats` | GET, POST, PATCH, PUT | No-Cache (Sensitive) |
+| [x] | `/api/developer/console` | GET | No |
+| [x] | `/api/developer/contacts/[id]` | GET, DELETE | No |
+| [x] | `/api/developer/contacts/reply` | POST | No |
+| [x] | `/api/developer/contacts` | GET, POST, PUT, PATCH, DELETE | No |
+| [x] | `/api/developer/creators/[id]` | GET, PUT, PATCH | No |
+| [x] | `/api/developer/creators` | GET, POST, PUT, DELETE | Yes |
+| [x] | `/api/developer/custom-email` | GET, POST, DELETE | No |
+| [x] | `/api/developer/database-backup` | GET, POST | No |
+| [x] | `/api/developer/developer-ids` | GET, POST, PUT, DELETE | No |
+| [x] | `/api/developer/developers` | re-export | No |
+| [x] | `/api/developer/devs/list` | GET, POST, DELETE | Yes |
+| [x] | `/api/developer/devs` | GET, POST, PUT, DELETE | Yes |
+| [x] | `/api/developer/dividends/distribute` | POST | No |
+| [x] | `/api/developer/email-themes` | GET, POST, PUT, DELETE | Yes |
+| [x] | `/api/developer/emails/[audience]` | GET, POST | No |
+| [x] | `/api/developer/emails` | GET, POST | No |
+| [x] | `/api/developer/expenses` | GET, POST, PUT, DELETE | No-Cache (Sensitive) |
+| [x] | `/api/developer/expenses/transactions` | GET, POST | No-Cache (Sensitive) |
+| [x] | `/api/developer/faqs` | GET, POST, PUT, DELETE | Yes |
+| [x] | `/api/developer/features` | GET, POST, PUT, DELETE | Yes |
+| [x] | `/api/developer/investments` | GET, POST | No |
+| [x] | `/api/developer/investments/withdraw` | POST | No-Cache (Sensitive) |
+| [x] | `/api/developer/leads` | GET, POST, PUT, PATCH, DELETE | No |
+| [x] | `/api/developer/live-chats` | re-export | No-Cache (Sensitive) |
+| [x] | `/api/developer/live_chats` | GET, POST, PUT, DELETE, PATCH | No-Cache (Sensitive) |
+| [x] | `/api/developer/me/login` | POST | No-Cache (Sensitive) |
+| [x] | `/api/developer/me/logout` | POST | Yes |
+| [x] | `/api/developer/me/recovery` | POST | Yes |
+| [x] | `/api/developer/me/resend-code` | POST | No |
+| [x] | `/api/developer/me` | GET, PUT, PATCH, POST | Yes |
+| [x] | `/api/developer/me/verify` | GET, POST | Yes |
+| [x] | `/api/developer/meta/config` | GET | No-Cache (Sensitive) |
+| [x] | `/api/developer/meta/conversations` | GET, PATCH, PUT, DELETE, POST | No-Cache (Sensitive) |
+| [x] | `/api/developer/meta/messages` | GET, POST | No-Cache (Sensitive) |
+| [x] | `/api/developer/module-search` | GET | Yes |
+| [x] | `/api/developer/modules` | GET | No |
+| [x] | `/api/developer/monthly-accounting` | GET | No-Cache (Sensitive) |
+| [x] | `/api/developer/my-salaries` | GET | No |
+| [x] | `/api/developer/notice-board` | GET | No |
+| [x] | `/api/developer/notices/[id]` | GET, PUT, PATCH, DELETE | No |
+| [x] | `/api/developer/notices` | GET, POST, PATCH, PUT | No |
+| [x] | `/api/developer/notifications` | GET, POST, PATCH, DELETE | No |
+| [x] | `/api/developer/overview` | GET | Yes |
+| [x] | `/api/developer/packages/[slug]` | GET, PUT, DELETE | Yes |
+| [x] | `/api/developer/packages` | GET, POST, PUT, DELETE, PATCH | Yes |
+| [x] | `/api/developer/payments/manual-approve` | POST | No-Cache (Sensitive) |
+| [x] | `/api/developer/payments` | GET, POST, PUT, DELETE | No-Cache (Sensitive) |
+| [x] | `/api/developer/payroll/[id]` | GET, PUT, DELETE, PATCH | No |
+| [x] | `/api/developer/payroll/allocations` | GET, POST, PUT, PATCH, DELETE | No |
+| [x] | `/api/developer/payroll/payments` | GET, POST, DELETE | No-Cache (Sensitive) |
+| [x] | `/api/developer/payroll` | GET, POST | No |
+| [x] | `/api/developer/permissions` | GET, POST, PUT, DELETE | Yes |
+| [x] | `/api/developer/policies` | GET, POST, PUT, PATCH, DELETE | Yes |
+| [x] | `/api/developer/profile` | GET, PUT, DELETE, PATCH, POST | Yes |
+| [x] | `/api/developer/promos` | GET, POST, PUT, PATCH, DELETE | Yes |
+| [x] | `/api/developer/purchases` | GET, POST, PUT, DELETE | No-Cache (Sensitive) |
+| [x] | `/api/developer/reports` | GET, POST, PUT, PATCH, DELETE | No |
+| [x] | `/api/developer/reviews` | GET, PUT, PATCH, DELETE | Yes |
+| [x] | `/api/developer/roles` | GET, POST, PUT, DELETE | Yes |
+| [x] | `/api/developer/route.ts` | GET, PUT, POST | Yes |
+| [x] | `/api/developer/seed` | GET, POST | No-Cache (Sensitive) |
+| [x] | `/api/developer/sessions` | GET, DELETE | Yes |
+| [x] | `/api/developer/shareholders` | GET, POST, PUT, DELETE | No |
+| [x] | `/api/developer/sms-themes` | GET, POST, PUT, DELETE | Yes |
+| [x] | `/api/developer/spams` | GET, POST, PUT, DELETE | No |
+| [x] | `/api/developer/subscribers` | GET, POST, PUT, PATCH, DELETE | No |
+| [x] | `/api/developer/subscriptions/[id]` | GET, POST, PUT, DELETE | Yes |
+| [x] | `/api/developer/subscriptions` | GET, POST, PUT, DELETE | Yes |
+| [x] | `/api/developer/support/[id]/messages` | POST | No |
+| [x] | `/api/developer/support/[id]` | GET, PUT, DELETE, PATCH | No |
+| [x] | `/api/developer/support` | GET, PUT, PATCH, DELETE | No |
+| [x] | `/api/developer/tasks/[id]/comments` | GET, POST, DELETE | No |
+| [x] | `/api/developer/tasks/[id]` | GET, PUT, PATCH, DELETE | No |
+| [x] | `/api/developer/tasks` | GET, POST, PATCH, PUT | No |
+| [x] | `/api/developer/templates/[id]` | GET, PUT, DELETE, POST | No |
+| [x] | `/api/developer/templates/id-data` | GET | No |
+| [x] | `/api/developer/templates/keywords` | GET | Yes |
+| [x] | `/api/developer/templates` | GET, POST | No |
+| [x] | `/api/developer/tenant-modules` | GET, POST, PUT, DELETE | Yes |
+| [x] | `/api/developer/themes/[id]/files/[fileId]` | PATCH, DELETE | No |
+| [x] | `/api/developer/themes/[id]/files` | GET, POST | No |
+| [x] | `/api/developer/themes/[id]/images` | GET, POST, DELETE | Yes |
+| [x] | `/api/developer/themes/[id]/pages` | GET, POST, DELETE | No |
+| [x] | `/api/developer/themes/[id]` | GET, PATCH, DELETE | No |
+| [x] | `/api/developer/themes` | GET, POST, PATCH, DELETE | No |
+| [x] | `/api/developer/themes/upload` | POST, DELETE | No |
+| [x] | `/api/developer/tutorials/[id]` | PUT, DELETE | No |
+| [x] | `/api/developer/tutorials` | GET, POST, PUT, PATCH, DELETE | Yes |
+| [x] | `/api/developer/updates/[slug]` | GET, PUT, DELETE | Yes |
+| [x] | `/api/developer/updates` | GET, POST, PUT, PATCH, DELETE | Yes |
+| [x] | `/api/developer/websites/[id]` | GET, PUT, PATCH, DELETE | No |
+| [x] | `/api/developer/websites` | GET, POST, PUT, PATCH, DELETE | Yes |
+| [x] | `/api/developer/withdraws` | GET, POST, PUT | No-Cache (Sensitive) |
+
+### `api/creator/` (43 routes · 25 Redis-wired)
+
+| Checked | Route | Methods | Redis |
+| :---: | --- | :---: | :---: |
+| [x] | `/api/creator/addons` | GET | Yes |
+| [x] | `/api/creator/auth` | GET, POST | Yes |
+| [x] | `/api/creator/currencies` | GET | Yes |
+| [x] | `/api/creator/me` | GET | No |
+| [x] | `/api/creator/notifications` | GET, POST, PATCH, DELETE | No |
+| [x] | `/api/creator/packages` | GET | Yes |
+| [x] | `/api/creator/payments/initiate` | POST | No-Cache (Sensitive) |
+| [x] | `/api/creator/payments/paystation/initiate` | POST | No-Cache (Sensitive) |
+| [x] | `/api/creator/payments` | GET, POST, DELETE | No-Cache (Sensitive) |
+| [x] | `/api/creator/profile` | GET, POST | Yes |
+| [x] | `/api/creator/promos` | GET | Yes |
+| [x] | `/api/creator/promos/validate` | POST | Yes |
+| [x] | `/api/creator/purchases` | GET, POST, DELETE | No-Cache (Sensitive) |
+| [x] | `/api/creator/reviews` | GET, POST, PUT, DELETE | Yes |
+| [x] | `/api/creator/route.ts` | GET, POST | No |
+| [x] | `/api/creator/sessions` | GET, POST, DELETE | Yes |
+| [x] | `/api/creator/subscriptions` | GET, POST | Yes |
+| [x] | `/api/creator/support` | GET, POST | No |
+| [x] | `/api/creator/themes/[themeId]/files/[fileId]` | PATCH, DELETE | No |
+| [x] | `/api/creator/themes/[themeId]/files` | GET, POST | No |
+| [x] | `/api/creator/themes/[themeId]/pages` | GET, POST, DELETE | No |
+| [x] | `/api/creator/themes/[themeId]` | GET, PATCH, DELETE | No |
+| [x] | `/api/creator/themes` | GET, POST, PATCH, DELETE | Yes |
+| [x] | `/api/creator/themes/upload` | POST | No |
+| [x] | `/api/creator/tickets/[ticketId]` | GET, POST | No |
+| [x] | `/api/creator/updates` | GET, POST, PATCH | Yes |
+| [x] | `/api/creator/website-settings` | GET, POST | No |
+| [x] | `/api/creator/websites/[domain]/academic-config` | GET, POST | Yes |
+| [x] | `/api/creator/websites/[domain]/academic-subjects` | GET, POST, PUT, DELETE | Yes |
+| [x] | `/api/creator/websites/[domain]/classes` | GET, POST, PUT, DELETE | Yes |
+| [x] | `/api/creator/websites/[domain]/days` | GET, POST, PUT, DELETE | Yes |
+| [x] | `/api/creator/websites/[domain]/department-information` | GET, POST, PUT, DELETE | Yes |
+| [x] | `/api/creator/websites/[domain]/departments` | GET, POST, PUT, DELETE | Yes |
+| [x] | `/api/creator/websites/[domain]/dept-heads` | re-export | No |
+| [x] | `/api/creator/websites/[domain]/periods` | GET, POST, PUT, DELETE | Yes |
+| [x] | `/api/creator/websites/[domain]/routines` | GET, POST, PUT, DELETE | No |
+| [x] | `/api/creator/websites/[domain]/sections` | GET, POST, PUT, DELETE | Yes |
+| [x] | `/api/creator/websites/[domain]/sessions` | GET, POST, PUT, DELETE | Yes |
+| [x] | `/api/creator/websites/[domain]/subjects` | GET, POST, PUT, DELETE | Yes |
+| [x] | `/api/creator/websites/admins` | GET, POST, PUT, DELETE | Yes |
+| [x] | `/api/creator/websites/check-domain` | GET, POST | No |
+| [x] | `/api/creator/websites` | GET, POST | Yes |
+| [x] | `/api/creator/wishlist` | GET, POST, DELETE | Yes |

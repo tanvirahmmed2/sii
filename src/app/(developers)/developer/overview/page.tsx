@@ -22,13 +22,13 @@ export default function PlatformOverviewPage() {
     });
     const [loading, setLoading] = useState<any>(true);
     useEffect(() => {
-        let isMounted = true;
+        const controller = new AbortController();
         const fetchOverviewData = async () => {
             try {
                 setLoading(true);
-                const res = await fetch('/api/developer/overview');
+                const res = await fetch('/api/developer/overview', { signal: controller.signal });
                 const data = await res.json();
-                if (isMounted && data.success) {
+                if (!controller.signal.aborted && data.success) {
                     if (data.developer)
                         setDeveloper(data.developer);
                     if (data.counts)
@@ -36,16 +36,17 @@ export default function PlatformOverviewPage() {
                 }
             }
             catch (err: any) {
+                if (err?.name === 'AbortError') return;
                 console.error(err);
             }
             finally {
-                if (isMounted)
+                if (!controller.signal.aborted)
                     setLoading(false);
             }
         };
         fetchOverviewData();
         return () => {
-            isMounted = false;
+            controller.abort();
         };
     }, []);
     const formatRevenue = () => {

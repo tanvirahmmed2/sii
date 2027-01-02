@@ -22,25 +22,28 @@ export default function AdminContactsPage() {
         setActionNotice({ text, type });
         setTimeout(() => setActionNotice({ text: '', type: '' }), 5000);
     };
-    const fetchContacts = useCallback(async (showLoading: any = false) => {
+    const fetchContacts = useCallback(async (showLoading: any = false, signal?: AbortSignal) => {
         try {
             if (showLoading)
                 setLoading(true);
-            const res = await fetch('/api/developer/contacts');
+            const res = await fetch('/api/developer/contacts', { signal });
             const data = await res.json();
             if (data.success) {
                 setContacts(data.records || []);
             }
         }
         catch (e: any) {
+            if (e?.name === 'AbortError') return;
             console.error('Error loading contacts:', e);
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     }, []);
     useEffect(() => {
-        fetchContacts(true);
+        const controller = new AbortController();
+        fetchContacts(true, controller.signal);
+        return () => controller.abort();
     }, [fetchContacts]);
     const handleDelete = async (id: any, e: any) => {
         if (e)

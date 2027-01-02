@@ -390,6 +390,7 @@ export default function WebsiteManagePage() {
             return;
         const clean = subdomain.trim().toLowerCase().replace(/[^a-z0-9-]/g, '').replace(/-+/g, '-');
         const originalSub = (website.subdomain || website.slug || '').split('.')[0].toLowerCase();
+        const controller = new AbortController();
         const timer = setTimeout(async () => {
             if (!clean || clean === originalSub) {
                 setSubdomainStatus({ state: 'idle', message: 'Current active subdomain' });
@@ -401,8 +402,9 @@ export default function WebsiteManagePage() {
             }
             setSubdomainStatus({ state: 'checking', message: 'Checking availability...' });
             try {
-                const res = await fetch(`/api/creator/websites/check-domain?domain=${encodeURIComponent(clean)}&websiteId=${website.id}`);
+                const res = await fetch(`/api/creator/websites/check-domain?domain=${encodeURIComponent(clean)}&websiteId=${website.id}`, { signal: controller.signal });
                 const json = await res.json();
+                if (controller.signal.aborted) return;
                 if (json.available) {
                     setSubdomainStatus({
                         state: 'available',
@@ -416,17 +418,22 @@ export default function WebsiteManagePage() {
                     });
                 }
             }
-            catch {
+            catch (err: any) {
+                if (err?.name === 'AbortError' || controller.signal.aborted) return;
                 setSubdomainStatus({ state: 'error', message: 'Error checking availability.' });
             }
         }, 250);
-        return () => clearTimeout(timer);
+        return () => {
+            controller.abort();
+            clearTimeout(timer);
+        };
     }, [subdomain, website, baseDomain]);
     useEffect(() => {
         if (!website)
             return;
         const clean = customDomainInput.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
         const originalCustom = (website.custom_domain || '').toLowerCase();
+        const controller = new AbortController();
         const timer = setTimeout(async () => {
             if (!clean || clean === originalCustom) {
                 setCustomDomainStatus({ state: 'idle', message: '' });
@@ -438,8 +445,9 @@ export default function WebsiteManagePage() {
             }
             setCustomDomainStatus({ state: 'checking', message: 'Checking availability...' });
             try {
-                const res = await fetch(`/api/creator/websites/check-domain?type=custom&domain=${encodeURIComponent(clean)}&websiteId=${website.id}`);
+                const res = await fetch(`/api/creator/websites/check-domain?type=custom&domain=${encodeURIComponent(clean)}&websiteId=${website.id}`, { signal: controller.signal });
                 const json = await res.json();
+                if (controller.signal.aborted) return;
                 if (json.available) {
                     setCustomDomainStatus({
                         state: 'available',
@@ -453,11 +461,15 @@ export default function WebsiteManagePage() {
                     });
                 }
             }
-            catch {
+            catch (err: any) {
+                if (err?.name === 'AbortError' || controller.signal.aborted) return;
                 setCustomDomainStatus({ state: 'error', message: 'Error checking domain availability.' });
             }
         }, 250);
-        return () => clearTimeout(timer);
+        return () => {
+            controller.abort();
+            clearTimeout(timer);
+        };
     }, [customDomainInput, website]);
     const handleLogoFileChange = (e: any) => {
         const file = e.target.files?.[0];

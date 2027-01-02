@@ -30,15 +30,16 @@ export default function ApplicantCircularsPage() {
     permanent_address: '',
   });
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (signal?: AbortSignal) => {
     try {
       setLoading(true);
       const [cRes, pRes] = await Promise.all([
-        fetch(getApiEndpoint('applicant/circulars')),
-        fetch(getApiEndpoint('applicant/profile')),
+        fetch(getApiEndpoint('applicant/circulars'), { signal }),
+        fetch(getApiEndpoint('applicant/profile'), { signal }),
       ]);
       const cJson = await cRes.json().catch(() => ({}));
       const pJson = await pRes.json().catch(() => ({}));
+      if (signal?.aborted) return;
       if (cJson.success) setCirculars(cJson.circulars || []);
       if (pJson.success && pJson.profile) {
         setProfile(pJson.profile);
@@ -61,14 +62,17 @@ export default function ApplicantCircularsPage() {
         }));
       }
     } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       toast.error(err.message || 'Failed to load admission circulars.');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getApiEndpoint]);
 
   useEffect(() => {
-    loadData();
+    const controller = new AbortController();
+    loadData(controller.signal);
+    return () => controller.abort();
   }, [loadData]);
 
   const handleSubmit = async (e: React.FormEvent) => {

@@ -258,7 +258,8 @@ export default function CreateWebsitePage() {
   const [defaultLanguage, setDefaultLanguage] = useState<string>('en');
   const [currency, setCurrency] = useState<string>('BDT');
   useEffect(() => {
-    fetch('/api/creator/themes')
+    const controller = new AbortController();
+    fetch('/api/creator/themes', { signal: controller.signal })
       .then((res) => res.json())
       .then((data) => {
         if (data?.success) {
@@ -273,6 +274,7 @@ export default function CreateWebsitePage() {
         }
       })
       .catch(() => {});
+    return () => controller.abort();
   }, []);
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoData, setLogoData] = useState<string>('');
@@ -377,12 +379,14 @@ export default function CreateWebsitePage() {
 
   useEffect(() => {
     if (!creatorId) return;
-    fetch(`/api/creator/websites?creatorId=${creatorId}`)
+    const controller = new AbortController();
+    fetch(`/api/creator/websites?creatorId=${creatorId}`, { signal: controller.signal })
       .then((res) => res.json())
       .then((data) => {
         if (data.baseDomain) setBaseDomain(data.baseDomain);
       })
       .catch(() => {});
+    return () => controller.abort();
   }, [creatorId]);
 
   useEffect(() => {
@@ -395,9 +399,9 @@ export default function CreateWebsitePage() {
   }, [address, verificationAddress]);
 
   useEffect(() => {
-    let isMounted = true;
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
-      if (!isMounted) return;
+      if (controller.signal.aborted) return;
       if (!subdomain) {
         setDomainStatus({ state: 'idle', message: '', fullDomain: '' });
         setIsSubdomainClaimed(false);
@@ -424,9 +428,9 @@ export default function CreateWebsitePage() {
       }
       setDomainStatus({ state: 'checking', message: 'Checking availability...', fullDomain: `${clean}.${baseDomain}` });
       try {
-        const res = await fetch(`/api/creator/websites/check-domain?domain=${encodeURIComponent(clean)}`);
+        const res = await fetch(`/api/creator/websites/check-domain?domain=${encodeURIComponent(clean)}`, { signal: controller.signal });
         const json = await res.json();
-        if (!isMounted) return;
+        if (controller.signal.aborted) return;
         if (json.available) {
           setDomainStatus({
             state: 'available',
@@ -441,8 +445,8 @@ export default function CreateWebsitePage() {
           });
           setIsSubdomainClaimed(false);
         }
-      } catch {
-        if (!isMounted) return;
+      } catch (err: any) {
+        if (err?.name === 'AbortError' || controller.signal.aborted) return;
         setDomainStatus({
           state: 'error',
           fullDomain: `${clean}.${baseDomain}`,
@@ -452,7 +456,7 @@ export default function CreateWebsitePage() {
       }
     }, 250);
     return () => {
-      isMounted = false;
+      controller.abort();
       clearTimeout(timer);
     };
   }, [subdomain, baseDomain]);

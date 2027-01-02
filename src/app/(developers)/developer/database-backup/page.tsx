@@ -64,7 +64,7 @@ export default function DeveloperDatabaseBackupPage() {
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
-  const loadManifest = async (exact = false) => {
+  const loadManifest = async (exact = false, signal?: AbortSignal) => {
     try {
       if (exact) setExactLoading(true);
       else setLoading(true);
@@ -72,6 +72,7 @@ export default function DeveloperDatabaseBackupPage() {
 
       const res = await fetch(`/api/developer/database-backup${exact ? '?exact=true' : ''}`, {
         cache: 'no-store',
+        signal,
       });
       const json = await res.json();
       if (!res.ok || !json?.success) {
@@ -81,16 +82,21 @@ export default function DeveloperDatabaseBackupPage() {
       setManifest(json.manifest);
       setCanExport(Boolean(json.permissions?.canExport));
     } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       setErrorMsg(err?.message || t('Failed to load database backup manifest.'));
     } finally {
-      setLoading(false);
-      setExactLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+        setExactLoading(false);
+      }
     }
   };
 
   useEffect(() => {
     if (!authLoading && hasAccess) {
-      loadManifest(false);
+      const controller = new AbortController();
+      loadManifest(false, controller.signal);
+      return () => controller.abort();
     } else if (!authLoading && !hasAccess) {
       setLoading(false);
     }

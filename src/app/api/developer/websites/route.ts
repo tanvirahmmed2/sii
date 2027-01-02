@@ -4,6 +4,7 @@ import { hasModulePermission } from 'src/lib/middleware/developer';
 import { ensureLifecycleSynced, scheduleWebsiteDeletion, cancelWebsiteDeletion } from 'src/lib/database/websiteLifecycle';
 import { ensureWebsiteCustomThemeExtracted } from 'src/lib/themes/themeService';
 import { normalizeLocale } from 'src/lib/i18n/dictionaries';
+import { fetchApiRedisCache, invalidateApiRedisNamespace } from 'src/lib/redis/apiCache';
 export async function GET(request: any) {
     try {
         const auth = await hasModulePermission(request, 'websites');
@@ -11,7 +12,10 @@ export async function GET(request: any) {
             return NextResponse.json({ success: false, error: auth.message }, { status: auth.status });
         }
         await ensureLifecycleSynced();
-        const res = await queryDb(`
+        const records = await fetchApiRedisCache(
+            'api:dev_websites:global:list',
+            async () => {
+                const res = await queryDb(`
       SELECT w.*, 
              (CASE WHEN w.status = 'active' AND NOT COALESCE(w.is_maintenance_mode, FALSE) THEN true ELSE false END) AS is_published,
              COALESCE(
@@ -35,7 +39,11 @@ export async function GET(request: any) {
       LEFT JOIN packages p ON s.package_id = p.id
       ORDER BY w.id DESC
     `).catch(() => ({ rows: [] }));
-        return NextResponse.json({ success: true, table: 'websites', records: res.rows, websites: res.rows });
+                return res.rows;
+            },
+            60
+        );
+        return NextResponse.json({ success: true, table: 'websites', records, websites: records });
     }
     catch (error: any) {
         return NextResponse.json({ success: false, error: error.message }, { status: 500 });
@@ -109,6 +117,10 @@ export async function POST(request: any) {
                 themeId: row.theme_id ? Number(row.theme_id) : null,
             }).catch(() => {});
         }
+        await Promise.all([
+            invalidateApiRedisNamespace('dev_websites', 'global'),
+            invalidateApiRedisNamespace('dev_overview', 'global'),
+        ]);
         return NextResponse.json({
             success: true,
             record: {
@@ -137,6 +149,7 @@ export async function PUT(request: any) {
             const cancelled = await cancelWebsiteDeletion(Number(id));
             if (!cancelled)
                 return NextResponse.json({ success: false, error: 'Website not found.' }, { status: 404 });
+            await invalidateApiRedisNamespace('dev_websites', 'global');
             return NextResponse.json({ success: true, record: cancelled, message: 'Scheduled deletion cancelled.' });
         }
         const rawData = body.data || body;
@@ -197,6 +210,10 @@ export async function PUT(request: any) {
         values.push(id);
         const res = await queryDb(`UPDATE websites SET ${setClauses.join(', ')}, updated_at = CURRENT_TIMESTAMP WHERE id = $${values.length} RETURNING *`, values);
         const row = res.rows[0];
+        await Promise.all([
+            invalidateApiRedisNamespace('dev_websites', 'global'),
+            invalidateApiRedisNamespace('dev_overview', 'global'),
+        ]);
         return NextResponse.json({
             success: true,
             record: {
@@ -228,6 +245,10 @@ export async function DELETE(request: any) {
         if (!scheduled) {
             return NextResponse.json({ success: false, error: 'Website not found' }, { status: 404 });
         }
+        await Promise.all([
+            invalidateApiRedisNamespace('dev_websites', 'global'),
+            invalidateApiRedisNamespace('dev_overview', 'global'),
+        ]);
         return NextResponse.json({
             success: true,
             scheduled: true,

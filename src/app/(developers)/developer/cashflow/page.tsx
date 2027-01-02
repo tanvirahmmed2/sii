@@ -83,7 +83,7 @@ export default function CashflowPage() {
   const [category, setCategory] = useState('operations');
   const [notes, setNotes] = useState('');
 
-  const fetchCashflow = useCallback(async () => {
+  const fetchCashflow = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
       const params = new URLSearchParams();
@@ -91,7 +91,7 @@ export default function CashflowPage() {
       if (categoryFilter !== 'all') params.set('category', categoryFilter);
       if (currencyFilter !== 'all') params.set('currency', currencyFilter);
 
-      const res = await fetch(`/api/developer/cashflow?${params.toString()}`);
+      const res = await fetch(`/api/developer/cashflow?${params.toString()}`, { signal });
       const data = await res.json();
       if (data.success) {
         setRecords(data.records || []);
@@ -100,15 +100,18 @@ export default function CashflowPage() {
       } else {
         setMessage({ type: 'error', text: data.error || 'Failed to fetch cashflow ledger.' });
       }
-    } catch {
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       setMessage({ type: 'error', text: 'Network error loading cashflow ledger.' });
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [flowFilter, categoryFilter, currencyFilter]);
 
   useEffect(() => {
-    fetchCashflow();
+    const controller = new AbortController();
+    fetchCashflow(controller.signal);
+    return () => controller.abort();
   }, [fetchCashflow]);
 
   const handleReconcile = async () => {
@@ -217,7 +220,7 @@ export default function CashflowPage() {
           </button>
           <button
             type="button"
-            onClick={fetchCashflow}
+            onClick={() => fetchCashflow()}
             disabled={loading}
             className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer"
           >

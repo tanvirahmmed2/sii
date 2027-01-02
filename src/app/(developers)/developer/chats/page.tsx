@@ -36,10 +36,10 @@ export default function DeveloperChatsPage() {
     const scrollToBottom = () => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     };
-    const fetchChats = async () => {
+    const fetchChats = async (signal?: AbortSignal) => {
         try {
             setLoadingChats(true);
-            const res = await fetch('/api/developer/chats');
+            const res = await fetch('/api/developer/chats', { signal });
             const data = await res.json();
             if (data.success) {
                 setChats(data.chats || []);
@@ -51,16 +51,17 @@ export default function DeveloperChatsPage() {
             }
         }
         catch (err: any) {
+            if (err?.name === 'AbortError') return;
             console.error(err);
         }
         finally {
-            setLoadingChats(false);
+            if (!signal?.aborted) setLoadingChats(false);
         }
     };
-    const fetchMessages = async (chatId: any) => {
+    const fetchMessages = async (chatId: any, signal?: AbortSignal) => {
         try {
             setLoadingMessages(true);
-            const res = await fetch(`/api/developer/chats/${chatId}/messages`);
+            const res = await fetch(`/api/developer/chats/${chatId}/messages`, { signal });
             const data = await res.json();
             if (data.success) {
                 setMessages(data.messages || []);
@@ -68,20 +69,25 @@ export default function DeveloperChatsPage() {
             }
         }
         catch (err: any) {
+            if (err?.name === 'AbortError') return;
             console.error(err);
         }
         finally {
-            setLoadingMessages(false);
+            if (!signal?.aborted) setLoadingMessages(false);
         }
     };
     useEffect(() => {
         if (isAuthorized) {
-            fetchChats();
+            const controller = new AbortController();
+            fetchChats(controller.signal);
+            return () => controller.abort();
         }
     }, [isAuthorized]);
     useEffect(() => {
         if (selectedChat) {
-            fetchMessages(selectedChat.id);
+            const controller = new AbortController();
+            fetchMessages(selectedChat.id, controller.signal);
+            return () => controller.abort();
         }
     }, [selectedChat]);
     useSocketRooms(

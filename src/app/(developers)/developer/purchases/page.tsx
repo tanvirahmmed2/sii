@@ -15,38 +15,42 @@ export default function PurchasesPage() {
     const [updating, setUpdating] = useState<any>(false);
     const [deletingId, setDeletingId] = useState<any>(null);
     const [toastMessage, setToastMessage] = useState<any>('');
-    const fetchPurchases = async () => {
+    const fetchPurchases = async (signal?: AbortSignal) => {
         try {
             setLoading(true);
-            const res = await fetch('/api/developer/purchases');
+            const res = await fetch('/api/developer/purchases', { signal });
             const data = await res.json();
             if (data.success) {
                 setPurchases(data.records || []);
             }
         }
         catch (e: any) {
+            if (e?.name === 'AbortError') return;
             console.error('Failed to fetch purchases:', e);
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
     useEffect(() => {
-        let ignore = false;
-        fetch('/api/developer/purchases')
+        const controller = new AbortController();
+        fetch('/api/developer/purchases', { signal: controller.signal })
             .then((res: any) => res.json())
             .then((data: any) => {
-            if (!ignore && data.success) {
+            if (data.success) {
                 setPurchases(data.records || []);
             }
         })
-            .catch(console.error)
+            .catch((e: any) => {
+            if (e?.name === 'AbortError') return;
+            console.error(e);
+        })
             .finally(() => {
-            if (!ignore)
+            if (!controller.signal.aborted)
                 setLoading(false);
         });
         return () => {
-            ignore = true;
+            controller.abort();
         };
     }, []);
     const handleUpdateStatus = async (e: any) => {
@@ -155,7 +159,7 @@ export default function PurchasesPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <button type="button" onClick={fetchPurchases} className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer">
+          <button type="button" onClick={() => fetchPurchases()} className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer">
             {t("Refresh")}</button>
           <Link href="/developer/payments" className="magic-btn-primary px-3 py-1.5 text-xs">
             {t("Manage Payments")}</Link>

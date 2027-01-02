@@ -114,14 +114,14 @@ export default function ExpensesPage() {
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
-  const fetchExpenses = useCallback(async () => {
+  const fetchExpenses = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
       const params = new URLSearchParams();
       if (categoryFilter !== 'all') params.set('category', categoryFilter);
       if (statusFilter !== 'all') params.set('status', statusFilter);
 
-      const res = await fetch(`/api/developer/expenses?${params.toString()}`);
+      const res = await fetch(`/api/developer/expenses?${params.toString()}`, { signal });
       const data = await res.json();
       if (data.success) {
         setExpenses(data.expenses || []);
@@ -131,15 +131,18 @@ export default function ExpensesPage() {
       } else {
         setMessage({ type: 'error', text: data.error || 'Failed to load expenses.' });
       }
-    } catch {
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       setMessage({ type: 'error', text: 'Network error while fetching expenses.' });
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [categoryFilter, statusFilter]);
 
   useEffect(() => {
-    fetchExpenses();
+    const controller = new AbortController();
+    fetchExpenses(controller.signal);
+    return () => controller.abort();
   }, [fetchExpenses]);
 
   const handleCreateExpense = async (e: React.FormEvent) => {
@@ -315,7 +318,7 @@ export default function ExpensesPage() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={fetchExpenses}
+            onClick={() => fetchExpenses()}
             disabled={loading}
             className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer"
           >

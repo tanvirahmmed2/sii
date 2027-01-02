@@ -39,12 +39,12 @@ export default function DeveloperTenantAdminsPage() {
   const [permMatrix, setPermMatrix] = useState<Record<string, { can_view: boolean; can_create: boolean; can_edit: boolean; can_delete: boolean }>>({});
   const [modFilter, setModFilter] = useState('');
 
-  const loadData = useCallback(async (siteId?: string) => {
+  const loadData = useCallback(async (siteId?: string, signal?: AbortSignal) => {
     setLoading(true);
     try {
       const targetId = siteId ?? selectedWebsiteId;
       const qs = targetId ? `?websiteId=${encodeURIComponent(targetId)}` : '';
-      const res = await fetch(`/api/developer/admins${qs}`, { credentials: 'include' });
+      const res = await fetch(`/api/developer/admins${qs}`, { credentials: 'include', signal });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Failed to load developer admin controls.');
       setWebsites(data.websites || []);
@@ -59,14 +59,17 @@ export default function DeveloperTenantAdminsPage() {
         setSelectedWebsiteId(firstId);
       }
     } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       setFeedback({ type: 'error', text: err.message });
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [selectedWebsiteId]);
 
   useEffect(() => {
-    loadData();
+    const controller = new AbortController();
+    loadData(undefined, controller.signal);
+    return () => controller.abort();
   }, [loadData]);
 
   const groupedModules = useMemo(() => {

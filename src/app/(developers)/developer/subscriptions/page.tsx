@@ -14,43 +14,41 @@ export default function AdminSubscriptionsPage() {
     const [statusFilter, setStatusFilter] = useState<any>('ALL');
     const [deletingId, setDeletingId] = useState<any>(null);
     const [feedback, setFeedback] = useState<any>(null);
-    const fetchSubs = async (showLoading: any = true) => {
+    const fetchSubs = async (showLoading: any = true, signal?: AbortSignal) => {
         try {
             if (showLoading)
                 setLoading(true);
-            const res = await fetch('/api/developer/subscriptions');
+            const res = await fetch('/api/developer/subscriptions', { signal });
             const data = await res.json();
             if (data.success) {
                 setSubs(data.records || data.subscriptions || []);
             }
         }
         catch (e: any) {
+            if (e?.name === 'AbortError') return;
             console.error('Failed to load subscriptions:', e);
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
     useEffect(() => {
-        let ignore = false;
-        fetch('/api/developer/subscriptions')
+        const controller = new AbortController();
+        fetch('/api/developer/subscriptions', { signal: controller.signal })
             .then((res: any) => res.json())
             .then((data: any) => {
-            if (!ignore) {
-                if (data.success) {
-                    setSubs(data.records || data.subscriptions || []);
-                }
-                setLoading(false);
+            if (data.success) {
+                setSubs(data.records || data.subscriptions || []);
             }
+            setLoading(false);
         })
             .catch((e: any) => {
-            if (!ignore) {
-                console.error('Failed to load subscriptions:', e);
-                setLoading(false);
-            }
+            if (e?.name === 'AbortError') return;
+            console.error('Failed to load subscriptions:', e);
+            setLoading(false);
         });
         return () => {
-            ignore = true;
+            controller.abort();
         };
     }, []);
     const showNotification = (msg: any) => {
@@ -114,7 +112,7 @@ export default function AdminSubscriptionsPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <button type="button" onClick={fetchSubs} className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer">
+          <button type="button" onClick={() => fetchSubs()} className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer">
             {t("Refresh")}</button>
           <button type="button" onClick={() => setShowForm(!showForm)} className={showForm ? 'magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer' : 'magic-btn-primary px-3 py-1.5 text-xs cursor-pointer'}>
             {showForm ? 'Hide Form' : 'New Subscription'}

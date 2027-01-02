@@ -53,7 +53,7 @@ export default function DeveloperPayrollAssignPage() {
         setToast({ msg, type });
         setTimeout(() => setToast(null), 3500);
     };
-    const fetchAllocations = async () => {
+    const fetchAllocations = async (signal?: AbortSignal) => {
         try {
             setLoading(true);
             const params = new URLSearchParams();
@@ -61,7 +61,7 @@ export default function DeveloperPayrollAssignPage() {
                 params.append('payroll_id', selectedPayrollFilter as any);
             if (selectedStatusFilter !== 'ALL')
                 params.append('status', selectedStatusFilter as any);
-            const res = await fetch(`/api/developer/payroll/allocations?${params.toString()}`);
+            const res = await fetch(`/api/developer/payroll/allocations?${params.toString()}`, { signal });
             const data = await res.json();
             if (data.success) {
                 setAllocations(data.allocations || []);
@@ -83,14 +83,17 @@ export default function DeveloperPayrollAssignPage() {
             }
         }
         catch (err: any) {
+            if (err?.name === 'AbortError') return;
             showToastMsg('Network connection error.', 'error');
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
     useEffect(() => {
-        fetchAllocations();
+        const controller = new AbortController();
+        fetchAllocations(controller.signal);
+        return () => controller.abort();
     }, [selectedPayrollFilter, selectedStatusFilter]);
     const handleAssignSubmit = async (e: any) => {
         e.preventDefault();
@@ -216,7 +219,7 @@ export default function DeveloperPayrollAssignPage() {
             {t("Allocate salary structures, bonuses, deductions, and payment methods for each staff member.")}</p>
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={fetchAllocations} className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer">
+          <button type="button" onClick={() => fetchAllocations()} className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer">
             <FiRefreshCw className="text-xs"/>
             <span>{t("Refresh")}</span>
           </button>

@@ -31,14 +31,14 @@ export default function ContactDetailPage({ params }: any) {
         setActionNotice({ text, type });
         setTimeout(() => setActionNotice({ text: '', type: '' }), 5000);
     };
-    const fetchContact = useCallback(async (showLoading: any = false) => {
+    const fetchContact = useCallback(async (showLoading: any = false, signal?: AbortSignal) => {
         if (!contactId)
             return;
         try {
             if (showLoading)
                 setLoading(true);
             setError('');
-            const res = await fetch(`/api/developer/contacts/${contactId}`);
+            const res = await fetch(`/api/developer/contacts/${contactId}`, { signal });
             const data = await res.json();
             if (data.success && data.contact) {
                 setContact(data.contact);
@@ -51,15 +51,18 @@ export default function ContactDetailPage({ params }: any) {
             }
         }
         catch (err: any) {
+            if (err?.name === 'AbortError') return;
             console.error('Error fetching contact:', err);
             setError('A network error occurred while loading inquiry details.');
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     }, [contactId]);
     useEffect(() => {
-        fetchContact(true);
+        const controller = new AbortController();
+        fetchContact(true, controller.signal);
+        return () => controller.abort();
     }, [fetchContact]);
     const handleSendReply = async (e: any) => {
         e.preventDefault();

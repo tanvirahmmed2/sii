@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { queryDb } from 'src/lib/database/db';
 import { hasModulePermission } from 'src/lib/middleware/developer';
 import slugify from 'slugify';
+import { invalidateCache, invalidateMarketingHomeCache } from 'src/lib/redis/redisClient';
 function formatSlug(text: any) {
     return slugify(text || '', {
         lower: true,
@@ -76,6 +77,10 @@ export async function PUT(request: any, { params }: any) {
        SET version = $1, title = $2, slug = $3, description = $4, changelog = $5, release_date = $6, is_published = $7, updated_at = CURRENT_TIMESTAMP 
        WHERE id = $8 
        RETURNING id, version, title, slug, description, changelog, release_date, is_published, created_at, updated_at`, [version, title, newSlug, description, changelog, releaseDate, isPublished, current.id]);
+        await Promise.all([
+            invalidateCache('platform:updates:*').catch(() => {}),
+            invalidateMarketingHomeCache('updates').catch(() => {}),
+        ]);
         return NextResponse.json({
             success: true,
             record: res.rows[0],
@@ -100,6 +105,10 @@ export async function DELETE(request: any, { params }: any) {
         if (deleteRes.rows.length === 0) {
             return NextResponse.json({ success: false, error: 'Update not found' }, { status: 404 });
         }
+        await Promise.all([
+            invalidateCache('platform:updates:*').catch(() => {}),
+            invalidateMarketingHomeCache('updates').catch(() => {}),
+        ]);
         return NextResponse.json({
             success: true,
             message: `Update "${deleteRes.rows[0].version} - ${deleteRes.rows[0].title}" deleted successfully`,

@@ -36,6 +36,7 @@ export default function GenericBuilderDispatcherPage() {
     const [status, setStatus] = useState<any>('Resolving template studio...');
     const [error, setError] = useState<any>(null);
     useEffect(() => {
+        const controller = new AbortController();
         async function dispatch() {
             if (!id)
                 return;
@@ -44,8 +45,9 @@ export default function GenericBuilderDispatcherPage() {
                 return;
             }
             try {
-                const res = await fetch(`/api/developer/templates/${id}`);
+                const res = await fetch(`/api/developer/templates/${id}`, { signal: controller.signal });
                 const data = await res.json();
+                if (controller.signal.aborted) return;
                 if (data.success && data.task && data.task.key) {
                     const targetPrefix = TASK_ROUTE_MAP[data.task.key] || TASK_ROUTE_MAP[data.task.category];
                     if (targetPrefix) {
@@ -56,10 +58,12 @@ export default function GenericBuilderDispatcherPage() {
                 setError(data.error || 'Could not locate template studio for this task');
             }
             catch (e: any) {
+                if (e?.name === 'AbortError') return;
                 setError(e.message || 'Error locating template');
             }
         }
         dispatch();
+        return () => controller.abort();
     }, [id, taskQuery, router]);
     if (error) {
         return (<div className="h-screen w-full flex flex-col items-center justify-center bg-bg magic-grid-bg text-fg gap-3 p-6 text-center">

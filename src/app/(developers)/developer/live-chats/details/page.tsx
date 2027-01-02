@@ -36,23 +36,26 @@ export default function LiveChatDetailsPage() {
         }
     }, []);
     useEffect(() => {
-        let ignore = false;
-        fetch('/api/developer/live_chats')
+        const controller = new AbortController();
+        fetch('/api/developer/live_chats', { signal: controller.signal })
             .then((r: any) => r.json())
             .then((data: any) => {
-            if (!ignore && data.success && Array.isArray(data.records)) {
+            if (data.success && Array.isArray(data.records)) {
                 setChats(data.records);
                 if (data.currentUser)
                     setCurrentUser(data.currentUser);
             }
         })
-            .catch((e: any) => console.error('Failed to fetch live chats:', e))
+            .catch((e: any) => {
+            if (e?.name === 'AbortError') return;
+            console.error('Failed to fetch live chats:', e);
+        })
             .finally(() => {
-            if (!ignore)
+            if (!controller.signal.aborted)
                 setLoading(false);
         });
         return () => {
-            ignore = true;
+            controller.abort();
         };
     }, []);
     const { connected: socketConnected } = useSocketRooms(['live_chats:list'], {

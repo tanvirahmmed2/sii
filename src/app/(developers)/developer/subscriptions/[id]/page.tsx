@@ -64,13 +64,13 @@ export default function SubscriptionDetailsPage({ params }: any) {
         setCopiedKey(key);
         setTimeout(() => setCopiedKey(null), 2000);
     };
-    const fetchSubscription = async () => {
+    const fetchSubscription = async (signal?: AbortSignal) => {
         if (!subId)
             return;
         try {
             setLoading(true);
             setError(null);
-            const res = await fetch(`/api/developer/subscriptions/${subId}`);
+            const res = await fetch(`/api/developer/subscriptions/${subId}`, { signal });
             const json = await res.json();
             if (json.success) {
                 setData(json);
@@ -105,62 +105,60 @@ export default function SubscriptionDetailsPage({ params }: any) {
             }
         }
         catch (err: any) {
+            if (err?.name === 'AbortError') return;
             console.error(err);
             setError('Network error loading subscription details');
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
     useEffect(() => {
-        let ignore = false;
         if (!isAuthorized || !subId)
             return;
-        fetch(`/api/developer/subscriptions/${subId}`)
+        const controller = new AbortController();
+        fetch(`/api/developer/subscriptions/${subId}`, { signal: controller.signal })
             .then((res: any) => res.json())
             .then((json: any) => {
-            if (!ignore) {
-                if (json.success) {
-                    setData(json);
-                    const subCurr = json.subscription?.payment_currency || (Number(json.subscription?.total_amount) > 500 ? 'BDT' : 'BDT');
-                    const defaultMeth = subCurr === 'BDT' ? 'BKASH' : 'MANUAL_USD';
-                    setRenewForm((prev: any) => ({
-                        ...prev,
-                        package_id: json.subscription?.package_id || '',
-                        currency: subCurr,
-                        payment_method: defaultMeth,
-                        amount: json.subscription?.total_amount || (subCurr === 'BDT' ? json.package?.monthly_price_bdt : json.package?.monthly_price_usd) || '',
-                        notes: `Subscription renewal for ${json.package?.name || 'Package'}`,
-                    }));
-                    if (json.website) {
-                        setWebsiteForm({
-                            name: json.website.name || '',
-                            subdomain: json.website.subdomain || '',
-                            custom_domain: json.website.custom_domain || '',
-                            custom_domain_verified: Boolean(json.website.custom_domain_verified),
-                            status: json.website.status || 'published',
-                            institution_type: json.website.institution_type || 'School',
-                            eiin_number: json.website.eiin_number || '',
-                            is_maintenance_mode: Boolean(json.website.is_maintenance_mode),
-                            maintenance_message: json.website.maintenance_message || '',
-                        });
-                    }
+            if (json.success) {
+                setData(json);
+                const subCurr = json.subscription?.payment_currency || (Number(json.subscription?.total_amount) > 500 ? 'BDT' : 'BDT');
+                const defaultMeth = subCurr === 'BDT' ? 'BKASH' : 'MANUAL_USD';
+                setRenewForm((prev: any) => ({
+                    ...prev,
+                    package_id: json.subscription?.package_id || '',
+                    currency: subCurr,
+                    payment_method: defaultMeth,
+                    amount: json.subscription?.total_amount || (subCurr === 'BDT' ? json.package?.monthly_price_bdt : json.package?.monthly_price_usd) || '',
+                    notes: `Subscription renewal for ${json.package?.name || 'Package'}`,
+                }));
+                if (json.website) {
+                    setWebsiteForm({
+                        name: json.website.name || '',
+                        subdomain: json.website.subdomain || '',
+                        custom_domain: json.website.custom_domain || '',
+                        custom_domain_verified: Boolean(json.website.custom_domain_verified),
+                        status: json.website.status || 'published',
+                        institution_type: json.website.institution_type || 'School',
+                        eiin_number: json.website.eiin_number || '',
+                        is_maintenance_mode: Boolean(json.website.is_maintenance_mode),
+                        maintenance_message: json.website.maintenance_message || '',
+                    });
                 }
-                else {
-                    setError(json.error || 'Subscription not found');
-                }
-                setLoading(false);
             }
+            else {
+                setError(json.error || 'Subscription not found');
+            }
+            setLoading(false);
         })
             .catch((err: any) => {
-            if (!ignore) {
-                console.error(err);
-                setError('Network error loading subscription details');
-                setLoading(false);
-            }
+            if (err?.name === 'AbortError') return;
+            console.error(err);
+            setError('Network error loading subscription details');
+            setLoading(false);
         });
         return () => {
-            ignore = true;
+            controller.abort();
         };
     }, [isAuthorized, subId]);
     const handleRenewSubmit = async (e: any) => {
@@ -410,7 +408,7 @@ export default function SubscriptionDetailsPage({ params }: any) {
         <Link href="/developer/subscriptions" className="inline-flex items-center gap-1.5 text-xs font-medium text-fg-muted hover:text-fg transition-colors">
           <FiArrowLeft className="text-sm"/> {t("Back to Subscriptions Ledger")}</Link>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={fetchSubscription} className="magic-btn-secondary px-2.5 py-1.5 text-xs cursor-pointer">
+          <button type="button" onClick={() => fetchSubscription()} className="magic-btn-secondary px-2.5 py-1.5 text-xs cursor-pointer">
             <FiRefreshCw className="text-xs"/> {t("Refresh")}</button>
         </div>
       </div>

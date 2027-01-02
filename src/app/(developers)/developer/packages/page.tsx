@@ -48,24 +48,27 @@ export default function AdminPackagesPage() {
     const [togglingId, setTogglingId] = useState<any>(null);
     const [feedback, setFeedback] = useState<any>(null);
     const [showCreateForm, setShowCreateForm] = useState<any>(false);
-    const fetchPackages = async () => {
+    const fetchPackages = async (signal?: AbortSignal) => {
         try {
             setLoading(true);
-            const res = await fetch('/api/developer/packages');
+            const res = await fetch('/api/developer/packages', { signal });
             const data = await res.json();
             if (data.success) {
                 setPackages(data.records || []);
             }
         }
         catch (e: any) {
+            if (e?.name === 'AbortError') return;
             console.error('Failed to fetch packages:', e);
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
     useEffect(() => {
-        fetchPackages();
+        const controller = new AbortController();
+        fetchPackages(controller.signal);
+        return () => controller.abort();
     }, []);
     const handleToggleStatus = async (pkg: any) => {
         if (!canEdit) {
@@ -185,7 +188,7 @@ export default function AdminPackagesPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <button type="button" onClick={fetchPackages} className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer">
+          <button type="button" onClick={() => fetchPackages()} className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer">
             {t("Refresh")}</button>
 
           {canCreate && (<button type="button" onClick={() => setShowCreateForm(!showCreateForm)} className="magic-btn-primary px-3 py-1.5 text-xs cursor-pointer">

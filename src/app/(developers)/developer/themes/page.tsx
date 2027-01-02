@@ -69,26 +69,32 @@ export default function DeveloperThemesPage() {
     const [editUploading, setEditUploading] = useState(false);
     const [editSaving, setEditSaving] = useState(false);
 
-    const fetchThemes = async () => {
+    const fetchThemes = async (signal?: AbortSignal) => {
         try {
             setLoading(true);
             setError('');
-            const res = await fetch('/api/developer/themes', { cache: 'no-store' });
+            const res = await fetch('/api/developer/themes', { cache: 'no-store', signal });
             const json = await res.json();
             if (!res.ok || !json.success) {
                 throw new Error(json?.error || 'Failed to load themes');
             }
             setThemes(json.themes || []);
         } catch (err: any) {
+            if (err?.name === 'AbortError') return;
             setError(err.message || 'Failed to load themes');
         } finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
 
     useEffect(() => {
-        if (canView) fetchThemes();
-        else setLoading(false);
+        if (canView) {
+            const controller = new AbortController();
+            fetchThemes(controller.signal);
+            return () => controller.abort();
+        } else {
+            setLoading(false);
+        }
     }, [canView]);
 
     const filteredThemes = useMemo(() => {

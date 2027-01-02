@@ -52,10 +52,10 @@ export default function CustomEmailPage() {
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const fetchCustomEmails = useCallback(async () => {
+  const fetchCustomEmails = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
-      const res = await fetch('/api/developer/custom-email');
+      const res = await fetch('/api/developer/custom-email', { signal });
       const data = await res.json();
       if (data.success) {
         setEmails(Array.isArray(data.emails) ? data.emails : []);
@@ -64,15 +64,18 @@ export default function CustomEmailPage() {
       } else {
         setNotice({ type: 'error', text: data.error || 'Failed to load custom email records.' });
       }
-    } catch {
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       setNotice({ type: 'error', text: 'Network error loading custom email history.' });
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    fetchCustomEmails();
+    const controller = new AbortController();
+    fetchCustomEmails(controller.signal);
+    return () => controller.abort();
   }, [fetchCustomEmails]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -193,7 +196,7 @@ export default function CustomEmailPage() {
 
         <button
           type="button"
-          onClick={fetchCustomEmails}
+          onClick={() => fetchCustomEmails()}
           disabled={loading}
           className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer flex items-center gap-1.5 self-start sm:self-auto"
         >

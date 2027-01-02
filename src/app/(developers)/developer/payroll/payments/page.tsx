@@ -41,13 +41,13 @@ export default function DeveloperPayrollPaymentsPage() {
         setToast({ msg, type });
         setTimeout(() => setToast(null), 3500);
     };
-    const fetchPayments = async () => {
+    const fetchPayments = async (signal?: AbortSignal) => {
         try {
             setLoading(true);
             const params = new URLSearchParams();
             if (statusFilter !== 'ALL')
                 params.append('status', statusFilter as any);
-            const res = await fetch(`/api/developer/payroll/payments?${params.toString()}`);
+            const res = await fetch(`/api/developer/payroll/payments?${params.toString()}`, { signal });
             const data = await res.json();
             if (data.success) {
                 setPayments(data.payments || []);
@@ -75,14 +75,17 @@ export default function DeveloperPayrollPaymentsPage() {
             }
         }
         catch (err: any) {
+            if (err?.name === 'AbortError') return;
             showToastMsg('Network connection error.', 'error');
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
     useEffect(() => {
-        fetchPayments();
+        const controller = new AbortController();
+        fetchPayments(controller.signal);
+        return () => controller.abort();
     }, [statusFilter]);
     const handleSelectAllocation = (allocId: any) => {
         const match = pendingAllocations.find((a: any) => String(a.id) === String(allocId));
@@ -188,7 +191,7 @@ export default function DeveloperPayrollPaymentsPage() {
             {t("Audit salary disbursement transactions, payment references, and payment proofs.")}</p>
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={fetchPayments} className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer">
+          <button type="button" onClick={() => fetchPayments()} className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer">
             <FiRefreshCw className="text-xs"/>
             <span>{t("Refresh")}</span>
           </button>

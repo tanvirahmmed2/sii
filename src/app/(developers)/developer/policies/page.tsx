@@ -50,42 +50,40 @@ export default function DeveloperPoliciesPage() {
     const [feedback, setFeedback] = useState<any>({ type: '', message: '' });
     const editorRef = useRef<any>(null);
     const { canView, canCreate, canEdit, canDelete } = getModulePermissions(user, ['policies', 'policy']);
-    const fetchPolicies = async () => {
+    const fetchPolicies = async (signal?: AbortSignal) => {
         try {
             setLoading(true);
-            const res = await fetch('/api/developer/policies');
+            const res = await fetch('/api/developer/policies', { signal });
             const data = await res.json();
             if (data.success) {
                 setPolicies(data.records || []);
             }
         }
         catch (err: any) {
+            if (err?.name === 'AbortError') return;
             console.error('Failed to fetch policies:', err);
         }
         finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
     useEffect(() => {
-        let active = true;
-        fetch('/api/developer/policies')
+        const controller = new AbortController();
+        fetch('/api/developer/policies', { signal: controller.signal })
             .then((res: any) => res.json())
             .then((data: any) => {
-            if (!active)
-                return;
             if (data.success) {
                 setPolicies(data.records || []);
             }
             setLoading(false);
         })
             .catch((err: any) => {
-            if (!active)
-                return;
+            if (err?.name === 'AbortError') return;
             console.error('Failed to fetch policies:', err);
             setLoading(false);
         });
         return () => {
-            active = false;
+            controller.abort();
         };
     }, []);
     const openCreateInPage = () => {
@@ -269,7 +267,7 @@ export default function DeveloperPoliciesPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <button type="button" onClick={fetchPolicies} className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer">
+          <button type="button" onClick={() => fetchPolicies()} className="magic-btn-secondary px-3 py-1.5 text-xs cursor-pointer">
             {t("Refresh")}</button>
 
           {canCreate && (<button type="button" onClick={() => {
