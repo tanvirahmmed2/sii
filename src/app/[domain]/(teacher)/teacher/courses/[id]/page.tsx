@@ -14,7 +14,7 @@ export default function TeacherCourseStudioPage() {
       portalLabel="Teacher Faculty Portal"
       fixedCourseId={courseId}
       backHref="/teacher/courses"
-      chatHref="/teacher/course-chat"
+      chatHref="/teacher/courses/chat"
     />
   );
 }

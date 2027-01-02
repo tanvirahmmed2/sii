@@ -25,11 +25,11 @@ interface AudienceEmailManagerProps {
 }
 
 const EMAIL_MODULE_TABS: Array<{ audience: string; label: string; href: string }> = [
-  { audience: 'creators', label: 'Creators', href: '/developer/email-creators' },
-  { audience: 'subscribers', label: 'Subscribers', href: '/developer/email-subscribers' },
-  { audience: 'developers', label: 'Developers', href: '/developer/email-developers' },
-  { audience: 'leads', label: 'Leads', href: '/developer/email-leads' },
-  { audience: 'custom-email', label: 'Custom Email', href: '/developer/custom-email' },
+  { audience: 'creators', label: 'Creators', href: '/developer/emails/creators' },
+  { audience: 'subscribers', label: 'Subscribers', href: '/developer/emails/subscribers' },
+  { audience: 'developers', label: 'Developers', href: '/developer/emails/developers' },
+  { audience: 'leads', label: 'Leads', href: '/developer/emails/leads' },
+  { audience: 'custom-email', label: 'Custom Email', href: '/developer/emails/custom' },
 ];
 
 export default function AudienceEmailManager({

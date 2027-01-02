@@ -12,7 +12,7 @@ export default function StudentCourseDetailPage() {
     <CoursePlayerView
       courseId={courseId}
       backHref="/student/courses"
-      chatHref="/student/course-chat"
+      chatHref="/student/courses/chat"
       apiEndpoint="student/courses"
     />
   );

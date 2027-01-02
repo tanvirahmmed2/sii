@@ -77,10 +77,10 @@ export default function AdminHomePage() {
             <p className="text-xs text-fg-muted">{info.address || info.domain || t('Institutional profile & academic settings')}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Link href={tenantUrl('/admin-panel/academic-expenses')} className="magic-btn-primary text-xs py-1.5 px-3">
+            <Link href={tenantUrl('/admin-panel/class/academic-expenses')} className="magic-btn-primary text-xs py-1.5 px-3">
               {t('Academic Expenses')}
             </Link>
-            <Link href={tenantUrl('/admin-panel/settings')} className="magic-btn-secondary text-xs py-1.5 px-3">
+            <Link href={tenantUrl('/admin-panel/config/settings')} className="magic-btn-secondary text-xs py-1.5 px-3">
               {t('Update Settings')}
             </Link>
           </div>

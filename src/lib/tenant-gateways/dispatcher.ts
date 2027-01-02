@@ -1234,7 +1234,7 @@ export async function verifyAndSettleTransaction({
       type: 'student_payment',
       title: `Payment Settled (${updatedTx.invoice_ref || updatedTx.purpose || 'Fee'})`,
       message: `${updatedTx.payer_name || 'Payer'} completed payment of ${updatedTx.currency || 'BDT'} ${updatedTx.gross_amount || updatedTx.amount || 0} via ${updatedTx.gateway_code}.`,
-      link: '/admin-panel/transactions',
+      link: '/admin-panel/finance/transactions',
       referenceType: 'website_payment_transaction',
       referenceId: updatedTx.id,
     }).catch(() => {});

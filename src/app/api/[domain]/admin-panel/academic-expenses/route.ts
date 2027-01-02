@@ -204,7 +204,7 @@ export async function GET(request: any, context: any) {
       permissions: getAdminModuleActionPermissions(auth, EXPENSE_MODULES),
     });
   } catch (error: any) {
-    console.error('GET /admin-panel/academic-expenses error:', error);
+    console.error('GET /admin-panel/class/academic-expenses error:', error);
     return NextResponse.json({ success: false, error: 'Failed to load academic expenses.' }, { status: 500 });
   }
 }
@@ -329,7 +329,7 @@ export async function POST(request: any, context: any) {
         : 'Academic expense created successfully.',
     });
   } catch (error: any) {
-    console.error('POST /admin-panel/academic-expenses error:', error);
+    console.error('POST /admin-panel/class/academic-expenses error:', error);
     return NextResponse.json({ success: false, error: 'Failed to create academic expense.' }, { status: 500 });
   }
 }
@@ -445,7 +445,7 @@ export async function PUT(request: any, context: any) {
       message: 'Academic expense updated successfully.',
     });
   } catch (error: any) {
-    console.error('PUT /admin-panel/academic-expenses error:', error);
+    console.error('PUT /admin-panel/class/academic-expenses error:', error);
     return NextResponse.json({ success: false, error: 'Failed to update academic expense.' }, { status: 500 });
   }
 }
@@ -481,7 +481,7 @@ export async function DELETE(request: any, context: any) {
       message: `Academic expense "${delRes.rows[0].title}" deleted successfully.`,
     });
   } catch (error: any) {
-    console.error('DELETE /admin-panel/academic-expenses error:', error);
+    console.error('DELETE /admin-panel/class/academic-expenses error:', error);
     return NextResponse.json({ success: false, error: 'Failed to delete academic expense.' }, { status: 500 });
   }
 }

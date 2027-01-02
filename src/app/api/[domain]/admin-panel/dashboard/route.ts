@@ -124,7 +124,7 @@ export async function GET(request: any, context: any) {
                                 date: adm.application_deadline,
                                 category: 'admission',
                                 badge: 'Admission',
-                                href: '/admin-panel/admission-circulars',
+                                href: '/admin-panel/admissions/circulars',
                             });
                         }
                     }

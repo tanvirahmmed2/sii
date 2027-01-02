@@ -51,12 +51,12 @@ export const PLATFORM_MODULES: PlatformModule[] = [
   { name: 'Careers & Hiring', slug: 'careers', page_path: '/developer/careers', api_path: '/api/developer/careers', icon: 'BiBriefcase', description: 'Job openings, candidate job applications, and recruitment pipelines' },
 
   // Email Campaigns
-  { name: 'Email Creators', slug: 'email-creators', page_path: '/developer/email-creators', api_path: '/api/developer/emails', icon: 'BiMailSend', description: 'Targeted broadcast emails to institution creators and website owners' },
-  { name: 'Email Subscribers', slug: 'email-subscribers', page_path: '/developer/email-subscribers', api_path: '/api/developer/emails', icon: 'BiMailSend', description: 'Newsletter broadcast campaigns to platform subscribers' },
-  { name: 'Email Developers', slug: 'email-developers', page_path: '/developer/email-developers', api_path: '/api/developer/emails', icon: 'BiMailSend', description: 'Internal platform team email broadcasts' },
-  { name: 'Email Leads', slug: 'email-leads', page_path: '/developer/email-leads', api_path: '/api/developer/emails', icon: 'BiMailSend', description: 'Outbound email campaigns to sales leads and prospects' },
-  { name: 'Custom Email Composer', slug: 'custom-email', page_path: '/developer/custom-email', api_path: '/api/developer/custom-email', icon: 'BiEnvelopeOpen', description: 'Compose direct custom emails with attachments and templates' },
-  { name: 'Platform Email Engine', slug: 'emails', page_path: '/developer/custom-email', api_path: '/api/developer/emails', icon: 'BiEnvelope', description: 'Global transactional and broadcast mailer permissions' },
+  { name: 'Email Creators', slug: 'email-creators', page_path: '/developer/emails/creators', api_path: '/api/developer/emails', icon: 'BiMailSend', description: 'Targeted broadcast emails to institution creators and website owners' },
+  { name: 'Email Subscribers', slug: 'email-subscribers', page_path: '/developer/emails/subscribers', api_path: '/api/developer/emails', icon: 'BiMailSend', description: 'Newsletter broadcast campaigns to platform subscribers' },
+  { name: 'Email Developers', slug: 'email-developers', page_path: '/developer/emails/developers', api_path: '/api/developer/emails', icon: 'BiMailSend', description: 'Internal platform team email broadcasts' },
+  { name: 'Email Leads', slug: 'email-leads', page_path: '/developer/emails/leads', api_path: '/api/developer/emails', icon: 'BiMailSend', description: 'Outbound email campaigns to sales leads and prospects' },
+  { name: 'Custom Email Composer', slug: 'custom-email', page_path: '/developer/emails/custom', api_path: '/api/developer/custom-email', icon: 'BiEnvelopeOpen', description: 'Compose direct custom emails with attachments and templates' },
+  { name: 'Platform Email Engine', slug: 'emails', page_path: '/developer/emails/custom', api_path: '/api/developer/emails', icon: 'BiEnvelope', description: 'Global transactional and broadcast mailer permissions' },
 
   // Support & Moderation
   { name: 'Support Help Desk', slug: 'support', page_path: '/developer/support', api_path: '/api/developer/support', icon: 'BiSupport', description: 'Technical support tickets, developer triage, attachments, and resolution tracking' },
@@ -67,10 +67,10 @@ export const PLATFORM_MODULES: PlatformModule[] = [
   { name: 'Spam Defense', slug: 'spams', page_path: '/developer/spams', api_path: '/api/developer/spams', icon: 'BiShieldX', description: 'IP rate-limiting, disposable email blockers, bot protection, and security filters' },
 
   // Meta Messaging
-  { name: 'Meta Integration Hub', slug: 'meta', page_path: '/developer/facebook-messages', api_path: '/api/developer/meta/config', icon: 'BiShareAlt', description: 'Shared Meta Graph API messaging configuration and webhooks' },
-  { name: 'Facebook Messages', slug: 'facebook-messages', page_path: '/developer/facebook-messages', api_path: '/api/developer/meta/messages', icon: 'BiLogoFacebook', description: 'Meta Graph API Facebook page messaging and automated webhook inbound' },
-  { name: 'Instagram Messages', slug: 'instagram-messages', page_path: '/developer/instagram-messages', api_path: '/api/developer/meta/messages', icon: 'BiLogoInstagram', description: 'Meta Instagram direct messaging sync and customer conversation threads' },
-  { name: 'WhatsApp Messages', slug: 'whatsapp-messages', page_path: '/developer/whatsapp-messages', api_path: '/api/developer/meta/messages', icon: 'BiLogoWhatsapp', description: 'WhatsApp Business API cloud conversations, message templates, and alerts' },
+  { name: 'Meta Integration Hub', slug: 'meta', page_path: '/developer/messages/facebook', api_path: '/api/developer/meta/config', icon: 'BiShareAlt', description: 'Shared Meta Graph API messaging configuration and webhooks' },
+  { name: 'Facebook Messages', slug: 'facebook-messages', page_path: '/developer/messages/facebook', api_path: '/api/developer/meta/messages', icon: 'BiLogoFacebook', description: 'Meta Graph API Facebook page messaging and automated webhook inbound' },
+  { name: 'Instagram Messages', slug: 'instagram-messages', page_path: '/developer/messages/instagram', api_path: '/api/developer/meta/messages', icon: 'BiLogoInstagram', description: 'Meta Instagram direct messaging sync and customer conversation threads' },
+  { name: 'WhatsApp Messages', slug: 'whatsapp-messages', page_path: '/developer/messages/whatsapp', api_path: '/api/developer/meta/messages', icon: 'BiLogoWhatsapp', description: 'WhatsApp Business API cloud conversations, message templates, and alerts' },
 
   // Developers & Team
   { name: 'Developers Team', slug: 'developers', page_path: '/developer/developers', api_path: '/api/developer/devs', icon: 'BiUser', description: 'Developer user accounts, authentication profiles, and team management' },

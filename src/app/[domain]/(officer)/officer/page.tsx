@@ -11,32 +11,32 @@ function resolveOfficerDestination(slug: string): string {
   if (s.includes('hostel') || s.includes('residence') || s.includes('hall')) {
     return s.includes('payment')
       ? s.includes('paid') && !s.includes('unpaid')
-        ? '/officer/payment-hostels-paid'
+        ? '/officer/finance/payments/hostels/paid'
         : s.includes('unpaid')
-          ? '/officer/payment-hostels-unpaid'
-          : '/officer/payment-hostels-list'
+          ? '/officer/finance/payments/hostels/unpaid'
+          : '/officer/finance/payments/hostels'
       : s.includes('fee')
-        ? '/officer/fees-hostels'
+        ? '/officer/finance/fees/hostels'
         : '/officer/hostels';
   }
   if (s.includes('library')) return '/officer/library';
   if (s.includes('club')) return '/officer/club';
   if (s.includes('event')) return '/officer/events';
   if (s.includes('notice')) return '/officer/notices';
-  if (s === 'finance-counter') return '/officer/finance-counter';
-  if (s === 'finance-withdraw-transactions') return '/officer/finance-withdraw-transactions';
-  if (s === 'finance-withdraw') return '/officer/finance-withdraw';
-  if (s === 'fee-accounting') return '/officer/fee-accounting';
-  if (s === 'fees-education-configure') return '/officer/fees-education-configure';
-  if (s === 'fees-education-make') return '/officer/fees-education-make';
-  if (s === 'fees-admissions' || s === 'admission-fees') return '/officer/fees-admissions';
-  if (s === 'fees-courses' || s === 'course-fees') return '/officer/fees-courses';
-  if (s === 'fees-exam' || s === 'exam-fees') return '/officer/fees-exam';
-  if (s === 'fees-others' || s === 'other-fees') return '/officer/fees-others';
-  if (s === 'configure-payments' || s === 'payment-gateways' || s === 'settings') return '/officer/configure-payments';
-  if (s === 'course-payments') return '/officer/course-payments';
-  if (s === 'course-transactions') return '/officer/course-transactions';
-  if (s === 'transactions' || s === 'accounting' || s === 'finance' || s === 'fees') return '/officer/transactions';
+  if (s === 'finance-counter') return '/officer/finance/counter';
+  if (s === 'finance-withdraw-transactions') return '/officer/finance/withdraw/transactions';
+  if (s === 'finance-withdraw') return '/officer/finance/withdraw';
+  if (s === 'fee-accounting') return '/officer/finance/fees/accounting';
+  if (s === 'fees-education-configure') return '/officer/finance/fees/education/configure';
+  if (s === 'fees-education-make') return '/officer/finance/fees/education/make';
+  if (s === 'fees-admissions' || s === 'admission-fees') return '/officer/finance/fees/admissions';
+  if (s === 'fees-courses' || s === 'course-fees') return '/officer/finance/fees/courses';
+  if (s === 'fees-exam' || s === 'exam-fees') return '/officer/finance/fees/exam';
+  if (s === 'fees-others' || s === 'other-fees') return '/officer/finance/fees/others';
+  if (s === 'configure-payments' || s === 'payment-gateways' || s === 'settings') return '/officer/finance/gateways';
+  if (s === 'course-payments') return '/officer/finance/payments/courses';
+  if (s === 'course-transactions') return '/officer/finance/transactions/courses';
+  if (s === 'transactions' || s === 'accounting' || s === 'finance' || s === 'fees') return '/officer/finance/transactions';
   if (
     s.startsWith('payment-education-') ||
     s.startsWith('payment-admission-') ||
@@ -46,7 +46,7 @@ function resolveOfficerDestination(slug: string): string {
   ) {
     return `/officer/${s}`;
   }
-  if (s === 'courses') return '/officer/fees-courses';
+  if (s === 'courses') return '/officer/finance/fees/courses';
   return '/officer';
 }
 

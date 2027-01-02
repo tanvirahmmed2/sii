@@ -169,18 +169,6 @@ const checkIsActive = (itemPath: any, currentPathname: any) => {
     const current = normalizePath(currentPathname);
     if (current === target)
         return true;
-    if (target !== '/admin-panel' && current.startsWith(`${target}/`)) {
-        return true;
-    }
-    if (target === '/admin-panel/board-members' &&
-        (current === '/admin-panel/institutional-board-members' ||
-            current.startsWith('/admin-panel/institutional-board-members/'))) {
-        return true;
-    }
-    if (target === '/admin-panel/institutional-board-members' &&
-        (current === '/admin-panel/board-members' || current.startsWith('/admin-panel/board-members/'))) {
-        return true;
-    }
     return false;
 };
 const hasActiveChild = (item: any, pathname: any) => {

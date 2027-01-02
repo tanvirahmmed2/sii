@@ -307,7 +307,7 @@ export async function verifyAcademicDimensionEnabled(
     config,
     message: enabled
       ? null
-      : `${label} module is locked because ${dimension} hierarchy is disabled in Education System settings (/admin-panel/system).`,
+      : `${label} module is locked because ${dimension} hierarchy is disabled in Education System settings (/admin-panel/config/system).`,
   };
 }
 

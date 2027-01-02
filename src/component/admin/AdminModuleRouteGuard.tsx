@@ -137,9 +137,9 @@ export default function AdminModuleRouteGuard({ children, allowedModules = null,
         <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
           <Link href="/admin-panel" className="w-full sm:w-auto px-5 py-2.5 rounded-lg bg-primary bg-surface text-light text-fg text-xs font-medium hover:bg-primary-dark hover:bg-primary transition-colors">
             {t("Return to Admin Dashboard")}</Link>
-          {isDimensionLocked && (<Link href="/admin-panel/system" className="w-full sm:w-auto px-5 py-2.5 rounded-lg border border-primary-border bg-primary-soft text-primary text-xs font-medium hover:bg-primary-soft transition-colors">
+          {isDimensionLocked && (<Link href="/admin-panel/config/system" className="w-full sm:w-auto px-5 py-2.5 rounded-lg border border-primary-border bg-primary-soft text-primary text-xs font-medium hover:bg-primary-soft transition-colors">
               {t("Configure Education System")}</Link>)}
-          {!isPkgLocked && !isDimensionLocked && (<Link href="/admin-panel/admin-profile" className="w-full sm:w-auto px-5 py-2.5 rounded-lg border border-border text-fg-muted text-xs font-medium hover:bg-bg-subtle hover:bg-surface-hover transition-colors">
+          {!isPkgLocked && !isDimensionLocked && (<Link href="/admin-panel/account/profile" className="w-full sm:w-auto px-5 py-2.5 rounded-lg border border-border text-fg-muted text-xs font-medium hover:bg-bg-subtle hover:bg-surface-hover transition-colors">
               {t("View My Permissions")}</Link>)}
         </div>
       </div>);

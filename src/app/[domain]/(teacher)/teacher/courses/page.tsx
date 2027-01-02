@@ -48,12 +48,12 @@ export default function TeacherCoursesPage() {
           >
             {t("Zoom Live Classes")}</Link>
           <Link
-            href={tenantUrl('/teacher/course-contents')}
+            href={tenantUrl('/teacher/courses/contents')}
             className="magic-btn-secondary text-xs"
           >
             {t("Content Studio")}</Link>
           <Link
-            href={tenantUrl('/teacher/course-chat')}
+            href={tenantUrl('/teacher/courses/chat')}
             className="magic-btn-primary text-xs"
           >
             {t("Discussions")}{" →"}</Link>

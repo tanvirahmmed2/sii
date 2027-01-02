@@ -352,7 +352,7 @@ export async function POST(request: any, context: any) {
       type: 'purchase_expense',
       title: `Purchase Expense Recorded (${expNo})`,
       message: `${title} — ${(resolvedLedgerFund?.currency || fund?.currency || 'BDT')} ${paidNow.toFixed(2)} paid out of ${totalAmount.toFixed(2)} from ${resolvedLedgerFund?.name || fund?.account_name || 'Fund'}.`,
-      link: '/admin-panel/inventory-expenses',
+      link: '/admin-panel/inventory/expenses',
       referenceType: 'website_purchase_expense',
       referenceId: createdExpense.id,
     }).catch(() => {});

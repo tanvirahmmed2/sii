@@ -166,7 +166,7 @@ export default function StudentExamsPage() {
         </div>
         <div className="flex items-center gap-2">
           <Link
-            href={tenantUrl('/student/cards')}
+            href={tenantUrl('/student/documents/cards')}
             className="magic-btn-secondary py-1.5 px-3 text-xs font-medium cursor-pointer"
           >
             {__t("Admit Cards Desk")}</Link>
@@ -495,7 +495,7 @@ export default function StudentExamsPage() {
                               {__t("Pay Fee")}</Link>
                           ) : (
                             <Link
-                              href={tenantUrl('/student/cards')}
+                              href={tenantUrl('/student/documents/cards')}
                               className="magic-btn-secondary py-1 px-2.5 text-xs font-medium"
                             >
                               {__t("Admit Card")}</Link>

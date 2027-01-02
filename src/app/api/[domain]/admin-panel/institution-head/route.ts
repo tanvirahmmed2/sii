@@ -84,7 +84,7 @@ export async function GET(request: any, context: any) {
       teachers: payload.teachers,
     });
   } catch (err) {
-    console.error('GET /admin-panel/institution-head error:', err);
+    console.error('GET /admin-panel/institution/head error:', err);
     return NextResponse.json({ success: false, error: 'Failed to load institution heads.' }, { status: 500 });
   }
 }
@@ -177,7 +177,7 @@ export async function POST(request: any, context: any) {
       head: inserted,
     }, { status: 201 });
   } catch (err: any) {
-    console.error('POST /admin-panel/institution-head error:', err);
+    console.error('POST /admin-panel/institution/head error:', err);
     const status = err?.statusCode === 400 ? 400 : 500;
     return NextResponse.json(
       { success: false, error: status === 400 ? err.message : 'Failed to create institution head.' },
@@ -305,7 +305,7 @@ export async function PUT(request: any, context: any) {
       head: updated,
     });
   } catch (err: any) {
-    console.error('PUT /admin-panel/institution-head error:', err);
+    console.error('PUT /admin-panel/institution/head error:', err);
     const status = err?.statusCode === 400 ? 400 : 500;
     return NextResponse.json(
       { success: false, error: status === 400 ? err.message : 'Failed to update institution head.' },
@@ -343,7 +343,7 @@ export async function DELETE(request: any, context: any) {
 
     return NextResponse.json({ success: true, message: 'Institution head removed.' });
   } catch (err) {
-    console.error('DELETE /admin-panel/institution-head error:', err);
+    console.error('DELETE /admin-panel/institution/head error:', err);
     return NextResponse.json({ success: false, error: 'Failed to delete institution head.' }, { status: 500 });
   }
 }

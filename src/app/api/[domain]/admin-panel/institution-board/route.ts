@@ -117,7 +117,7 @@ export async function GET(request: any, context: any) {
       total: data.members.length,
     });
   } catch (err) {
-    console.error('GET /admin-panel/institution-board error:', err);
+    console.error('GET /admin-panel/institution/governing-board error:', err);
     return NextResponse.json({ success: false, error: 'Failed to load institution board.' }, { status: 500 });
   }
 }
@@ -208,7 +208,7 @@ export async function POST(request: any, context: any) {
       member: res.rows[0],
     }, { status: 201 });
   } catch (err: any) {
-    console.error('POST /admin-panel/institution-board error:', err);
+    console.error('POST /admin-panel/institution/governing-board error:', err);
     const status = err?.statusCode === 400 ? 400 : 500;
     return NextResponse.json(
       { success: false, error: status === 400 ? err.message : 'Failed to create board member.' },
@@ -349,7 +349,7 @@ export async function PUT(request: any, context: any) {
       member: updated.rows[0],
     });
   } catch (err: any) {
-    console.error('PUT /admin-panel/institution-board error:', err);
+    console.error('PUT /admin-panel/institution/governing-board error:', err);
     const status = err?.statusCode === 400 ? 400 : 500;
     return NextResponse.json(
       { success: false, error: status === 400 ? err.message : 'Failed to update board member.' },
@@ -386,7 +386,7 @@ export async function DELETE(request: any, context: any) {
 
     return NextResponse.json({ success: true, message: 'Board member deleted.' });
   } catch (err) {
-    console.error('DELETE /admin-panel/institution-board error:', err);
+    console.error('DELETE /admin-panel/institution/governing-board error:', err);
     return NextResponse.json({ success: false, error: 'Failed to delete board member.' }, { status: 500 });
   }
 }

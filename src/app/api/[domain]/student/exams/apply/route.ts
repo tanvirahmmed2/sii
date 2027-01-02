@@ -156,7 +156,7 @@ export async function POST(request: any, context: any) {
         type: 'exam_application',
         title: `New Exam Application: ${exam.name}`,
         message: `${student.name || session.name || 'Student'} applied for "${exam.name}" (${reg.subjects.length} subject(s)).`,
-        link: '/admin-panel/exam-admit-cards',
+        link: '/admin-panel/exams/admit-cards',
         referenceType: 'exam_candidate',
         referenceId: reg.candidate?.id,
       }).catch(() => {}),

@@ -90,11 +90,11 @@ const Navbar = ({ adminUser = null, isCreatorAdmin = false, websiteId = null }: 
           room={(websiteId || website?.id) ? (isCreatorAdmin ? `admin:${websiteId || website?.id}:admin` : (admin?.admin_id || admin?.id) ? `admin:${websiteId || website?.id}:${admin?.admin_id || admin?.id}` : null) : null}
           socketEvent="admin:notification"
           storageKey={`admin_${websiteId || website?.id || 'web'}_${isCreatorAdmin ? 'admin' : admin?.admin_id || admin?.id || 'admin'}`}
-          pageHref={typeof tenantUrl === 'function' ? tenantUrl('/admin-panel/notifications') : '/admin-panel/notifications'}
+          pageHref={typeof tenantUrl === 'function' ? tenantUrl('/admin-panel/account/notifications') : '/admin-panel/account/notifications'}
           resolveLink={(raw) => (raw && typeof tenantUrl === 'function' ? tenantUrl(raw) : raw || null)}
         />
 
-        <Link href={typeof tenantUrl === 'function' ? tenantUrl('/admin-panel/admin-profile') : '/admin-panel/admin-profile'} className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border border-border bg-surface text-fg hover:bg-surface-hover text-xs font-medium transition-colors">
+        <Link href={typeof tenantUrl === 'function' ? tenantUrl('/admin-panel/account/profile') : '/admin-panel/account/profile'} className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border border-border bg-surface text-fg hover:bg-surface-hover text-xs font-medium transition-colors">
           <FiUser className="w-3.5 h-3.5 text-primary shrink-0"/>
           <span className="hidden sm:inline max-w-[120px] truncate">{admin ? admin.name : 'Admin Profile'}</span>
         </Link>

@@ -233,7 +233,7 @@ export async function POST(request: any, context: any) {
       type: 'hostel_application',
       title: 'New Hostel Application',
       message: `${session.name || 'Student'} submitted a hostel seat application.`,
-      link: '/admin-panel/hostels-applicants',
+      link: '/admin-panel/hostels/applicants',
       referenceType: 'hostel_application',
       referenceId: newApp.rows[0]?.id,
     });

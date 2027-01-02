@@ -333,7 +333,7 @@ export function proxy(request: any) {
       attachSsrAppearanceHeaders(request, requestHeaders, candidateTenant);
       const targetPath = pathname.startsWith('/officer-panel')
         ? pathname.replace('/officer-panel', '/officer')
-        : (pathname.startsWith('/student-verify') ? `/admin-panel/student-verify` : pathname);
+        : (pathname.startsWith('/student-verify') ? `/admin-panel/students/verify` : pathname);
       url.pathname = `/${candidateTenant}${targetPath}`;
       return NextResponse.rewrite(url, { request: { headers: requestHeaders } });
     }
@@ -381,7 +381,7 @@ export function proxy(request: any) {
   }
 
   if (pathname === '/student-verify' || pathname.startsWith('/student-verify/')) {
-    url.pathname = `/${tenantDomain}/admin-panel/student-verify`;
+    url.pathname = `/${tenantDomain}/admin-panel/students/verify`;
     return NextResponse.rewrite(url, { request: { headers: requestHeaders } });
   }
 

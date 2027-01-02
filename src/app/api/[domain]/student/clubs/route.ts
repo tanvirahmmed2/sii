@@ -203,7 +203,7 @@ export async function POST(request: any, context: any) {
       type: 'club_application',
       title: 'New Club Member Joined',
       message: `${session.name || 'Student'} joined ${clubCheck.rows[0].name}.`,
-      link: '/admin-panel/club-members',
+      link: '/admin-panel/clubs/members',
       referenceType: 'club_member',
       referenceId: memberRes.rows[0]?.id,
     });

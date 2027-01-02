@@ -360,7 +360,7 @@ export async function POST(request: any, context: any) {
       type: 'admission_application',
       title: `New Admission Application (${result.appNumber})`,
       message: `${result.applicant.applicant_name} applied for ${circular.title || 'Admission'}.`,
-      link: '/admin-panel/admission-applicants',
+      link: '/admin-panel/admissions/applicants',
       referenceType: 'admission_applicant',
       referenceId: result.applicant.id,
     }).catch(() => {});

@@ -191,7 +191,7 @@ export async function POST(request: any, context: any) {
       type: 'finance_withdraw',
       title: `Withdrawal Requested (${withdrawNo})`,
       message: `${actor.name} requested ${acc.currency} ${reqAmount.toFixed(2)} withdrawal from ${acc.account_name}.`,
-      link: '/admin-panel/finance-withdraw-transactions',
+      link: '/admin-panel/finance/withdraw/transactions',
       referenceType: 'website_balance_withdraw',
       referenceId: insRes.rows[0].id,
     }).catch(() => {});

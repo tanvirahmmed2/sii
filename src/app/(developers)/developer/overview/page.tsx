@@ -176,9 +176,9 @@ export default function PlatformOverviewPage() {
         {
             category: 'Meta & Social Channels',
             items: [
-                { label: 'Facebook Messages', path: '/developer/facebook-messages', desc: 'Meta Page messaging integration' },
-                { label: 'Instagram Messages', path: '/developer/instagram-messages', desc: 'Instagram Direct inbox messages' },
-                { label: 'WhatsApp Messages', path: '/developer/whatsapp-messages', desc: 'WhatsApp Business API threads' },
+                { label: 'Facebook Messages', path: '/developer/messages/facebook', desc: 'Meta Page messaging integration' },
+                { label: 'Instagram Messages', path: '/developer/messages/instagram', desc: 'Instagram Direct inbox messages' },
+                { label: 'WhatsApp Messages', path: '/developer/messages/whatsapp', desc: 'WhatsApp Business API threads' },
             ],
         },
         {

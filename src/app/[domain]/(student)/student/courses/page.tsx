@@ -66,7 +66,7 @@ export default function StudentCoursesPage() {
           >
             {t("Browse Courses")}</button>
           <Link
-            href={tenantUrl('/student/course-chat')}
+            href={tenantUrl('/student/courses/chat')}
             className="magic-btn-secondary py-2 px-3.5 text-xs font-semibold"
           >
             {t("Discussions")}</Link>
@@ -138,7 +138,7 @@ export default function StudentCoursesPage() {
                     {t("Complete Payment")}</Link>
                 ) : (
                   <Link
-                    href={tenantUrl('/student/course-payments')}
+                    href={tenantUrl('/student/courses/payments')}
                     className="block w-full py-2 text-center rounded-md bg-secondary hover:bg-secondary-dark text-light text-xs font-semibold transition-colors"
                   >
                     {t("View Invoice")}</Link>

@@ -177,7 +177,7 @@ export async function GET(request: any, context: any) {
       active_template: activeTemplate,
     });
   } catch (err: any) {
-    console.error('GET /admin-panel/learner-cards error:', err);
+    console.error('GET /admin-panel/documents/learner-cards error:', err);
     return NextResponse.json({ success: false, error: 'Failed to load learner cards.' }, { status: 500 });
   }
 }
@@ -349,7 +349,7 @@ export async function POST(request: any, context: any) {
       { status: 201 }
     );
   } catch (err: any) {
-    console.error('POST /admin-panel/learner-cards error:', err);
+    console.error('POST /admin-panel/documents/learner-cards error:', err);
     return NextResponse.json({ success: false, error: err.message || 'Failed to issue learner cards.' }, { status: 500 });
   }
 }

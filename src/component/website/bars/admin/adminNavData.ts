@@ -6,77 +6,77 @@ export const adminNavData = [
             {
                 "title": "Departments",
                 "module": "routine",
-                "path": "/departments"
+                "path": "/class/departments"
             },
             {
                 "title": "Info",
                 "module": "routine",
-                "path": "/department-information"
+                "path": "/class/departments/info"
             },
             {
                 "title": "Heads",
                 "module": "routine",
-                "path": "/department-head"
+                "path": "/class/departments/heads"
             },
             {
                 "title": "Classes",
                 "module": "routine",
-                "path": "/class-information"
+                "path": "/class/classes"
             },
             {
                 "title": "Year",
                 "module": "routine",
-                "path": "/academic-year"
+                "path": "/class/years"
             },
             {
                 "title": "Semesters",
                 "module": "routine",
-                "path": "/semesters"
+                "path": "/class/semesters"
             },
             {
                 "title": "Setup",
                 "module": "routine",
-                "path": "/class-setup"
+                "path": "/class/setup"
             },
             {
                 "title": "Sections",
                 "module": "routine",
-                "path": "/class-section"
+                "path": "/class/sections"
             },
             {
                 "title": "Subjects",
                 "module": "routine",
-                "path": "/subjects"
+                "path": "/class/subjects"
             },
             {
                 "title": "Academic Subjects",
                 "module": "routine",
-                "path": "/academic-subject"
+                "path": "/class/academic-subjects"
             },
             {
                 "title": "Educational Expenses",
                 "module": "routine",
-                "path": "/educational-expenses"
+                "path": "/class/educational-expenses"
             },
             {
                 "title": "Academic Expenses",
                 "module": "routine",
-                "path": "/academic-expenses"
+                "path": "/class/academic-expenses"
             },
             {
                 "title": "Routine",
                 "module": "routine",
-                "path": "/class-routine"
+                "path": "/class/routine"
             },
             {
                 "title": "Teachers",
                 "module": "routine",
-                "path": "/class-teacher"
+                "path": "/class/teachers"
             },
             {
                 "title": "Classrooms",
                 "module": "lms",
-                "path": "/classrooms"
+                "path": "/class/classrooms"
             }
         ]
     },
@@ -92,12 +92,12 @@ export const adminNavData = [
             {
                 "title": "Contents",
                 "module": "lms",
-                "path": "/course-contents"
+                "path": "/courses/contents"
             },
             {
                 "title": "Discussions",
                 "module": "lms",
-                "path": "/course-chat"
+                "path": "/courses/chat"
             }
         ]
     },
@@ -108,17 +108,17 @@ export const adminNavData = [
             {
                 "title": "Directory",
                 "module": "sis",
-                "path": "/student-data"
+                "path": "/students/directory"
             },
             {
                 "title": "Registration",
                 "module": "sis",
-                "path": "/student-registration"
+                "path": "/students/register"
             },
             {
                 "title": "Verify",
                 "module": "sis",
-                "path": "/student-verify"
+                "path": "/students/verify"
             },
             {
                 "title": "Update",
@@ -127,27 +127,27 @@ export const adminNavData = [
                     {
                         "title": "Basic",
                         "module": "sis",
-                        "path": "/student-basic-info"
+                        "path": "/students/update/basic"
                     },
                     {
                         "title": "Academic",
                         "module": "sis",
-                        "path": "/student-academic-info"
+                        "path": "/students/update/academic"
                     },
                     {
                         "title": "Address",
                         "module": "sis",
-                        "path": "/student-address-info"
+                        "path": "/students/update/address"
                     },
                     {
                         "title": "Guardians",
                         "module": "sis",
-                        "path": "/student-guardian-data"
+                        "path": "/students/update/guardians"
                     },
                     {
                         "title": "Image",
                         "module": "sis",
-                        "path": "/student-images"
+                        "path": "/students/update/images"
                     }
                 ]
             },
@@ -158,44 +158,44 @@ export const adminNavData = [
                     {
                         "title": "General",
                         "module": "sis",
-                        "path": "/student-general-migration"
+                        "path": "/students/migration/general"
                     },
                     {
                         "title": "Merit",
                         "module": "sis",
-                        "path": "/student-merit-migration"
+                        "path": "/students/migration/merit"
                     }
                 ]
             },
             {
                 "title": "Delete",
                 "module": "sis",
-                "path": "/student-delete"
+                "path": "/students/delete"
             },
             {
                 "title": "Dropout Students",
                 "module": "sis",
-                "path": "/student-drop-out"
+                "path": "/students/exits/dropout"
             },
             {
                 "title": "Transferred Students",
                 "module": "student-transferred",
-                "path": "/student-transferred"
+                "path": "/students/exits/transferred"
             },
             {
                 "title": "Graduated Students",
                 "module": "graduated-students",
-                "path": "/graduated-students"
+                "path": "/students/exits/graduated"
             },
             {
                 "title": "Rusticated Students",
                 "module": "student-rusticated",
-                "path": "/student-rusticated"
+                "path": "/students/exits/rusticated"
             },
             {
                 "title": "All Exits Registry",
                 "module": "sis",
-                "path": "/student-exits"
+                "path": "/students/exits"
             },
             {
                 "title": "Search",
@@ -204,12 +204,12 @@ export const adminNavData = [
                     {
                         "title": "Single",
                         "module": "sis",
-                        "path": "/search-single-student"
+                        "path": "/students/search/single"
                     },
                     {
                         "title": "Filtered",
                         "module": "sis",
-                        "path": "/search-filtered-students"
+                        "path": "/students/search/filtered"
                     }
                 ]
             }
@@ -222,47 +222,47 @@ export const adminNavData = [
             {
                 "title": "Circulars",
                 "module": "admissions",
-                "path": "/admission-circulars"
+                "path": "/admissions/circulars"
             },
             {
                 "title": "Update",
                 "module": "admissions",
-                "path": "/admission-circular-update"
+                "path": "/admissions/circulars/update"
             },
             {
                 "title": "Applicants",
                 "module": "admissions",
-                "path": "/admission-applicants"
+                "path": "/admissions/applicants"
             },
             {
                 "title": "Incomplete",
                 "module": "admissions",
-                "path": "/admission-incomplete"
+                "path": "/admissions/incomplete"
             },
             {
                 "title": "Marks",
                 "module": "admissions",
-                "path": "/admission-exam-marks-upload"
+                "path": "/admissions/marks"
             },
             {
                 "title": "Selection",
                 "module": "admissions",
-                "path": "/admission-exam-marks-process"
+                "path": "/admissions/selection"
             },
             {
                 "title": "Results",
                 "module": "admissions",
-                "path": "/admission-result"
+                "path": "/admissions/results"
             },
             {
                 "title": "Enrollment",
                 "module": "admissions",
-                "path": "/admission-enrollment"
+                "path": "/admissions/enrollment"
             },
             {
                 "title": "Spams",
                 "module": "admissions",
-                "path": "/admission-spam"
+                "path": "/admissions/spam"
             }
         ]
     },
@@ -273,12 +273,12 @@ export const adminNavData = [
             {
                 "title": "Days",
                 "module": "attendance",
-                "path": "/class-days"
+                "path": "/class/days"
             },
             {
                 "title": "Periods",
                 "module": "attendance",
-                "path": "/class-periods"
+                "path": "/class/periods"
             },
             {
                 "title": "Record",
@@ -287,17 +287,17 @@ export const adminNavData = [
                     {
                         "title": "Take",
                         "module": "attendance",
-                        "path": "/student-attendance-take"
+                        "path": "/students/attendance/take"
                     },
                     {
                         "title": "Update",
                         "module": "attendance",
-                        "path": "/student-attendance-update"
+                        "path": "/students/attendance/update"
                     },
                     {
                         "title": "Leaves",
                         "module": "attendance",
-                        "path": "/student-attendance-leave"
+                        "path": "/students/attendance/leaves"
                     }
                 ]
             },
@@ -308,17 +308,17 @@ export const adminNavData = [
                     {
                         "title": "Daily",
                         "module": "attendance",
-                        "path": "/student-daily-attendance-report"
+                        "path": "/students/attendance/reports/daily"
                     },
                     {
                         "title": "Monthly",
                         "module": "attendance",
-                        "path": "/student-monthly-attendance-report"
+                        "path": "/students/attendance/reports/monthly"
                     },
                     {
                         "title": "Yearly",
                         "module": "attendance",
-                        "path": "/student-yearly-attendance-report"
+                        "path": "/students/attendance/reports/yearly"
                     }
                 ]
             }
@@ -331,42 +331,42 @@ export const adminNavData = [
             {
                 "title": "Designations",
                 "module": "admin-payroll",
-                "path": "/teacher-designations"
+                "path": "/teachers/designations"
             },
             {
                 "title": "Registration",
                 "module": "admin-payroll",
-                "path": "/teacher-registration"
+                "path": "/teachers/register"
             },
             {
                 "title": "Assign",
                 "module": "admin-payroll",
-                "path": "/teacher-assign"
+                "path": "/teachers/assign"
             },
             {
                 "title": "Update",
                 "module": "admin-payroll",
-                "path": "/teacher-update"
+                "path": "/teachers/update"
             },
             {
                 "title": "Payroll",
                 "module": "admin-payroll",
-                "path": "/teacher-payroll"
+                "path": "/teachers/payroll"
             },
             {
                 "title": "Qualifications",
                 "module": "admin-payroll",
-                "path": "/teacher-qualifications"
+                "path": "/teachers/qualifications"
             },
             {
                 "title": "List",
                 "module": "admin-payroll",
-                "path": "/teacher-list"
+                "path": "/teachers/list"
             },
             {
                 "title": "Settings",
                 "module": "admin-payroll",
-                "path": "/teacher-settings"
+                "path": "/teachers/settings"
             }
         ]
     },
@@ -381,17 +381,17 @@ export const adminNavData = [
                     {
                         "title": "Take",
                         "module": "attendance",
-                        "path": "/teacher-attendance-take"
+                        "path": "/teachers/attendance/take"
                     },
                     {
                         "title": "Update",
                         "module": "attendance",
-                        "path": "/teacher-attendance-update"
+                        "path": "/teachers/attendance/update"
                     },
                     {
                         "title": "Leaves",
                         "module": "attendance",
-                        "path": "/teacher-attendance-leave"
+                        "path": "/teachers/attendance/leaves"
                     }
                 ]
             },
@@ -402,17 +402,17 @@ export const adminNavData = [
                     {
                         "title": "Daily",
                         "module": "attendance",
-                        "path": "/teacher-daily-attendance-report"
+                        "path": "/teachers/attendance/reports/daily"
                     },
                     {
                         "title": "Monthly",
                         "module": "attendance",
-                        "path": "/teacher-monthly-attendance-report"
+                        "path": "/teachers/attendance/reports/monthly"
                     },
                     {
                         "title": "Yearly",
                         "module": "attendance",
-                        "path": "/teacher-yearly-attendance-report"
+                        "path": "/teachers/attendance/reports/yearly"
                     }
                 ]
             }
@@ -425,17 +425,17 @@ export const adminNavData = [
             {
                 "title": "List",
                 "module": "exams",
-                "path": "/exam-list"
+                "path": "/exams/list"
             },
             {
                 "title": "Grades",
                 "module": "exams",
-                "path": "/exam-grade"
+                "path": "/exams/grades"
             },
             {
                 "title": "Routines",
                 "module": "exams",
-                "path": "/exam-configuration"
+                "path": "/exams/routines"
             },
             {
                 "title": "Marks",
@@ -444,12 +444,12 @@ export const adminNavData = [
                     {
                         "title": "Input",
                         "module": "exams",
-                        "path": "/exam-mark-input"
+                        "path": "/exams/marks/input"
                     },
                     {
                         "title": "Update",
                         "module": "exams",
-                        "path": "/exam-mark-update"
+                        "path": "/exams/marks/update"
                     }
                 ]
             },
@@ -460,29 +460,29 @@ export const adminNavData = [
                     {
                         "title": "List",
                         "module": "exams",
-                        "path": "/exam-result-list"
+                        "path": "/exams/results"
                     },
                     {
                         "title": "Process",
                         "module": "exams",
-                        "path": "/exam-result-process"
+                        "path": "/exams/results/process"
                     },
                     {
                         "title": "Publish",
                         "module": "exams",
-                        "path": "/exam-result-publish"
+                        "path": "/exams/results/publish"
                     }
                 ]
             },
             {
                 "title": "Marksheet",
                 "module": "exams",
-                "path": "/exam-mark-sheet"
+                "path": "/exams/marksheet"
             },
             {
                 "title": "Transcripts",
                 "module": "exams",
-                "path": "/exam-mark-sheet-download"
+                "path": "/exams/transcripts"
             },
             {
                 "title": "Attendance",
@@ -491,12 +491,12 @@ export const adminNavData = [
                     {
                         "title": "Submit",
                         "module": "exams",
-                        "path": "/exam-attendance-submit"
+                        "path": "/exams/attendance/submit"
                     },
                     {
                         "title": "List",
                         "module": "exams",
-                        "path": "/exam-attendance-list"
+                        "path": "/exams/attendance/list"
                     }
                 ]
             }
@@ -513,12 +513,12 @@ export const adminNavData = [
                     {
                         "title": "Templates",
                         "module": "documents",
-                        "path": "/student-id-card-templates"
+                        "path": "/documents/id-cards/student/templates"
                     },
                     {
                         "title": "Download",
                         "module": "documents",
-                        "path": "/student-id-card-download"
+                        "path": "/documents/id-cards/student/download"
                     }
                 ]
             },
@@ -529,12 +529,12 @@ export const adminNavData = [
                     {
                         "title": "Templates",
                         "module": "documents",
-                        "path": "/teacher-id-card-templates"
+                        "path": "/documents/id-cards/teacher/templates"
                     },
                     {
                         "title": "Download",
                         "module": "documents",
-                        "path": "/teacher-id-card-download"
+                        "path": "/documents/id-cards/teacher/download"
                     }
                 ]
             },
@@ -545,12 +545,12 @@ export const adminNavData = [
                     {
                         "title": "Templates",
                         "module": "documents",
-                        "path": "/officer-id-card-templates"
+                        "path": "/documents/id-cards/officer/templates"
                     },
                     {
                         "title": "Download",
                         "module": "documents",
-                        "path": "/officer-id-card-download"
+                        "path": "/documents/id-cards/officer/download"
                     }
                 ]
             },
@@ -561,12 +561,12 @@ export const adminNavData = [
                     {
                         "title": "Templates",
                         "module": "documents",
-                        "path": "/club-member-card-templates"
+                        "path": "/documents/id-cards/club/templates"
                     },
                     {
                         "title": "Download",
                         "module": "documents",
-                        "path": "/club-member-card-download"
+                        "path": "/documents/id-cards/club/download"
                     }
                 ]
             },
@@ -577,7 +577,7 @@ export const adminNavData = [
                     {
                         "title": "Issue & Design",
                         "module": "documents",
-                        "path": "/learner-cards"
+                        "path": "/documents/learner-cards"
                     }
                 ]
             },
@@ -588,12 +588,12 @@ export const adminNavData = [
                     {
                         "title": "Templates",
                         "module": "documents",
-                        "path": "/admit-card-templates"
+                        "path": "/documents/admit-cards/templates"
                     },
                     {
                         "title": "Download",
                         "module": "documents",
-                        "path": "/exam-admit-card-download"
+                        "path": "/documents/admit-cards/download"
                     }
                 ]
             },
@@ -604,12 +604,12 @@ export const adminNavData = [
                     {
                         "title": "Templates",
                         "module": "documents",
-                        "path": "/tc-templates"
+                        "path": "/documents/tc/templates"
                     },
                     {
                         "title": "Download",
                         "module": "documents",
-                        "path": "/tc"
+                        "path": "/documents/tc/download"
                     }
                 ]
             },
@@ -620,12 +620,12 @@ export const adminNavData = [
                     {
                         "title": "Templates",
                         "module": "documents",
-                        "path": "/testimonial-templates"
+                        "path": "/documents/testimonials/templates"
                     },
                     {
                         "title": "Download",
                         "module": "documents",
-                        "path": "/testimonials"
+                        "path": "/documents/testimonials/download"
                     }
                 ]
             },
@@ -636,12 +636,12 @@ export const adminNavData = [
                     {
                         "title": "Templates",
                         "module": "documents",
-                        "path": "/certificate-templates"
+                        "path": "/documents/certificates/templates"
                     },
                     {
                         "title": "Download",
                         "module": "documents",
-                        "path": "/certificates"
+                        "path": "/documents/certificates/download"
                     }
                 ]
             },
@@ -652,12 +652,12 @@ export const adminNavData = [
                     {
                         "title": "Templates",
                         "module": "documents",
-                        "path": "/payment-receipt-templates"
+                        "path": "/documents/receipts/templates"
                     },
                     {
                         "title": "Download",
                         "module": "documents",
-                        "path": "/payment-receipt"
+                        "path": "/documents/receipts/download"
                     }
                 ]
             }
@@ -674,27 +674,27 @@ export const adminNavData = [
                     {
                         "title": "Categories",
                         "module": "library",
-                        "path": "/library-book-category"
+                        "path": "/library/setup/categories"
                     },
                     {
                         "title": "Writers",
                         "module": "library",
-                        "path": "/library-book-writer"
+                        "path": "/library/setup/writers"
                     },
                     {
                         "title": "Books",
                         "module": "library",
-                        "path": "/library-books"
+                        "path": "/library/setup/books"
                     },
                     {
                         "title": "Publishers",
                         "module": "library",
-                        "path": "/library-books-publishers"
+                        "path": "/library/setup/publishers"
                     },
                     {
                         "title": "Shelves",
                         "module": "library",
-                        "path": "/library-bookshelf"
+                        "path": "/library/setup/shelves"
                     }
                 ]
             },
@@ -705,12 +705,12 @@ export const adminNavData = [
                     {
                         "title": "Issue",
                         "module": "library",
-                        "path": "/library-student-issue"
+                        "path": "/library/student/issue"
                     },
                     {
                         "title": "Return",
                         "module": "library",
-                        "path": "/library-student-return"
+                        "path": "/library/student/return"
                     }
                 ]
             },
@@ -721,12 +721,12 @@ export const adminNavData = [
                     {
                         "title": "Issue",
                         "module": "library",
-                        "path": "/library-teacher-issue"
+                        "path": "/library/teacher/issue"
                     },
                     {
                         "title": "Return",
                         "module": "library",
-                        "path": "/library-teacher-return"
+                        "path": "/library/teacher/return"
                     }
                 ]
             }
@@ -739,22 +739,22 @@ export const adminNavData = [
             {
                 "title": "List",
                 "module": "hostel",
-                "path": "/hostels-list"
+                "path": "/hostels/list"
             },
             {
                 "title": "Rooms & Seats",
                 "module": "hostel",
-                "path": "/hostels-room"
+                "path": "/hostels/rooms"
             },
             {
                 "title": "Allocations",
                 "module": "hostel",
-                "path": "/hostels-allocations"
+                "path": "/hostels/allocations"
             },
             {
                 "title": "Applicants",
                 "module": "hostel",
-                "path": "/hostels-applicants"
+                "path": "/hostels/applicants"
             },
             {
                 "title": "Reports",
@@ -763,24 +763,24 @@ export const adminNavData = [
                     {
                         "title": "Vacancy",
                         "module": "hostel",
-                        "path": "/hostels-report-vacancy"
+                        "path": "/hostels/reports/vacancy"
                     },
                     {
                         "title": "Fees",
                         "module": "hostel",
-                        "path": "/hostels-report-fees"
+                        "path": "/hostels/reports/fees"
                     },
                     {
                         "title": "Summary",
                         "module": "hostel",
-                        "path": "/hostels-report"
+                        "path": "/hostels/reports"
                     }
                 ]
             },
             {
                 "title": "Unallocate",
                 "module": "hostel",
-                "path": "/hostels-unallocations"
+                "path": "/hostels/unallocations"
             }
         ]
     },
@@ -801,37 +801,37 @@ export const adminNavData = [
             {
                 "title": "Categories",
                 "module": "clubs",
-                "path": "/club-category"
+                "path": "/clubs/categories"
             },
             {
                 "title": "Create",
                 "module": "clubs",
-                "path": "/club-create"
+                "path": "/clubs/create"
             },
             {
                 "title": "List",
                 "module": "clubs",
-                "path": "/club-list"
+                "path": "/clubs/list"
             },
             {
                 "title": "Moderators",
                 "module": "clubs",
-                "path": "/club-moderator"
+                "path": "/clubs/moderators"
             },
             {
                 "title": "Members",
                 "module": "clubs",
-                "path": "/club-members"
+                "path": "/clubs/members"
             },
             {
                 "title": "News",
                 "module": "clubs",
-                "path": "/club-news"
+                "path": "/clubs/news"
             },
             {
                 "title": "Notices",
                 "module": "clubs",
-                "path": "/club-notices"
+                "path": "/clubs/notices"
             }
         ]
     },
@@ -842,12 +842,12 @@ export const adminNavData = [
             {
                 "title": "List",
                 "module": "website-builder",
-                "path": "/news-list"
+                "path": "/news/list"
             },
             {
                 "title": "Create",
                 "module": "website-builder",
-                "path": "/news-create"
+                "path": "/news/create"
             }
         ]
     },
@@ -858,12 +858,12 @@ export const adminNavData = [
             {
                 "title": "List",
                 "module": "website-builder",
-                "path": "/awards-list"
+                "path": "/awards/list"
             },
             {
                 "title": "Create",
                 "module": "website-builder",
-                "path": "/awards-create"
+                "path": "/awards/create"
             }
         ]
     },
@@ -879,12 +879,12 @@ export const adminNavData = [
             {
                 "title": "List",
                 "module": "sis",
-                "path": "/alumni-list"
+                "path": "/alumni/list"
             },
             {
                 "title": "Create",
                 "module": "sis",
-                "path": "/alumni-create"
+                "path": "/alumni/create"
             }
         ]
     },
@@ -895,67 +895,67 @@ export const adminNavData = [
             {
                 "title": "About",
                 "module": "website-builder",
-                "path": "/institutional-about"
+                "path": "/institution/about"
             },
             {
                 "title": "Missions",
                 "module": "website-builder",
-                "path": "/institutional-missions"
+                "path": "/institution/missions"
             },
             {
                 "title": "Visions",
                 "module": "website-builder",
-                "path": "/institutional-visions"
+                "path": "/institution/visions"
             },
             {
                 "title": "Milestones",
                 "module": "website-builder",
-                "path": "/institutional-milestones"
+                "path": "/institution/milestones"
             },
             {
                 "title": "History",
                 "module": "website-builder",
-                "path": "/histories"
+                "path": "/institution/histories"
             },
             {
                 "title": "Infrastructure",
                 "module": "website-builder",
-                "path": "/institutional-infrastructure"
+                "path": "/institution/infrastructure"
             },
             {
                 "title": "Campus",
                 "module": "website-builder",
-                "path": "/campus-data"
+                "path": "/institution/campus"
             },
             {
                 "title": "Facilities",
                 "module": "website-builder",
-                "path": "/facilities"
+                "path": "/institution/facilities"
             },
             {
                 "title": "Board",
                 "module": "website-builder",
-                "path": "/board-members"
+                "path": "/institution/board"
             },
             {
                 "title": "Institution Head",
                 "module": "website-builder",
-                "path": "/institution-head"
+                "path": "/institution/head"
             },
             {
                 "title": "Governing Board",
                 "module": "website-builder",
-                "path": "/institution-board"
+                "path": "/institution/governing-board"
             },
             {
                 "title": "Hub",
                 "module": "website-builder",
-                "path": "/institutional"
+                "path": "/institution/hub"
             },
             {
                 "title": "Theme & Page Builder",
                 "module": "website-builder",
-                "path": "/page-builder"
+                "path": "/institution/page-builder"
             }
         ]
     },
@@ -966,42 +966,42 @@ export const adminNavData = [
             {
                 "title": "Registration",
                 "module": "officers",
-                "path": "/officer-registration"
+                "path": "/officers/register"
             },
             {
                 "title": "List",
                 "module": "officers",
-                "path": "/officer-list"
+                "path": "/officers/list"
             },
             {
                 "title": "Update",
                 "module": "officers",
-                "path": "/officer-update"
+                "path": "/officers/update"
             },
             {
                 "title": "Payroll",
                 "module": "officers",
-                "path": "/officer-payroll"
+                "path": "/officers/payroll"
             },
             {
                 "title": "Hostels",
                 "module": "officers",
-                "path": "/management-hostels"
+                "path": "/officers/management/hostels"
             },
             {
                 "title": "Library",
                 "module": "officers",
-                "path": "/management-library"
+                "path": "/officers/management/library"
             },
             {
                 "title": "Club",
                 "module": "officers",
-                "path": "/management-club"
+                "path": "/officers/management/club"
             },
             {
                 "title": "Others",
                 "module": "officers",
-                "path": "/management-others"
+                "path": "/officers/management/others"
             }
         ]
     },
@@ -1012,32 +1012,32 @@ export const adminNavData = [
             {
                 "title": "SMS",
                 "module": "communications",
-                "path": "/sms-balance"
+                "path": "/messages/sms"
             },
             {
                 "title": "Email",
                 "module": "communications",
-                "path": "/mail-balance"
+                "path": "/messages/email"
             },
             {
                 "title": "Contacts",
                 "module": "communications",
-                "path": "/contacts"
+                "path": "/messages/contacts"
             },
             {
                 "title": "Facebook",
                 "module": "communications",
-                "path": "/message-facebook"
+                "path": "/messages/facebook"
             },
             {
                 "title": "Whatsapp",
                 "module": "communications",
-                "path": "/message-whatsapp"
+                "path": "/messages/whatsapp"
             },
             {
                 "title": "Instagram",
                 "module": "communications",
-                "path": "/message-instagram"
+                "path": "/messages/instagram"
             }
         ]
     },
@@ -1048,27 +1048,27 @@ export const adminNavData = [
             {
                 "title": "Payrolls",
                 "module": "admin-payroll",
-                "path": "/salary-payrolls"
+                "path": "/salaries/payrolls"
             },
             {
                 "title": "Teachers",
                 "module": "admin-payroll",
-                "path": "/salary-teacher"
+                "path": "/salaries/teachers"
             },
             {
                 "title": "TeacherPay",
                 "module": "admin-payroll",
-                "path": "/salary-teacher-payments"
+                "path": "/salaries/teachers/payments"
             },
             {
                 "title": "Officers",
                 "module": "admin-payroll",
-                "path": "/salary-officers"
+                "path": "/salaries/officers"
             },
             {
                 "title": "OfficerPay",
                 "module": "admin-payroll",
-                "path": "/salary-officer-payments"
+                "path": "/salaries/officers/payments"
             }
         ]
     },
@@ -1083,42 +1083,42 @@ export const adminNavData = [
                     {
                         "title": "Education Configure",
                         "module": "fees",
-                        "path": "/fees-education-configure"
+                        "path": "/finance/fees/education/configure"
                     },
                     {
                         "title": "Education Dues",
                         "module": "fees",
-                        "path": "/fees-education-make"
+                        "path": "/finance/fees/education/make"
                     },
                     {
                         "title": "Admission Fee",
                         "module": "fees",
-                        "path": "/fees-admissions"
+                        "path": "/finance/fees/admissions"
                     },
                     {
                         "title": "Course Fee",
                         "module": "fees",
-                        "path": "/fees-courses"
+                        "path": "/finance/fees/courses"
                     },
                     {
                         "title": "Exam Fee",
                         "module": "fees",
-                        "path": "/fees-exam"
+                        "path": "/finance/fees/exam"
                     },
                     {
                         "title": "Hostel Fees",
                         "module": "fees",
-                        "path": "/fees-hostels"
+                        "path": "/finance/fees/hostels"
                     },
                     {
                         "title": "Other Fees",
                         "module": "fees",
-                        "path": "/fees-others"
+                        "path": "/finance/fees/others"
                     },
                     {
                         "title": "Fee Heads & Waivers",
                         "module": "fees",
-                        "path": "/fee-accounting"
+                        "path": "/finance/fees/accounting"
                     }
                 ]
             },
@@ -1129,7 +1129,7 @@ export const adminNavData = [
                     {
                         "title": "Counter Payment Desk",
                         "module": "fees",
-                        "path": "/finance-counter"
+                        "path": "/finance/counter"
                     },
                     {
                         "title": "Education",
@@ -1138,17 +1138,17 @@ export const adminNavData = [
                             {
                                 "title": "List",
                                 "module": "fees",
-                                "path": "/payment-education-list"
+                                "path": "/finance/payments/education"
                             },
                             {
                                 "title": "Paid",
                                 "module": "fees",
-                                "path": "/payment-education-paid"
+                                "path": "/finance/payments/education/paid"
                             },
                             {
                                 "title": "Unpaid",
                                 "module": "fees",
-                                "path": "/payment-education-unpaid"
+                                "path": "/finance/payments/education/unpaid"
                             }
                         ]
                     },
@@ -1159,17 +1159,17 @@ export const adminNavData = [
                             {
                                 "title": "List",
                                 "module": "fees",
-                                "path": "/payment-admission-list"
+                                "path": "/finance/payments/admission"
                             },
                             {
                                 "title": "Paid",
                                 "module": "fees",
-                                "path": "/payment-admission-paid"
+                                "path": "/finance/payments/admission/paid"
                             },
                             {
                                 "title": "Unpaid",
                                 "module": "fees",
-                                "path": "/payment-admission-unpaid"
+                                "path": "/finance/payments/admission/unpaid"
                             }
                         ]
                     },
@@ -1180,17 +1180,17 @@ export const adminNavData = [
                             {
                                 "title": "List",
                                 "module": "fees",
-                                "path": "/payment-exam-list"
+                                "path": "/finance/payments/exam"
                             },
                             {
                                 "title": "Paid",
                                 "module": "fees",
-                                "path": "/payment-exam-paid"
+                                "path": "/finance/payments/exam/paid"
                             },
                             {
                                 "title": "Unpaid",
                                 "module": "fees",
-                                "path": "/payment-exam-unpaid"
+                                "path": "/finance/payments/exam/unpaid"
                             }
                         ]
                     },
@@ -1201,24 +1201,24 @@ export const adminNavData = [
                             {
                                 "title": "List",
                                 "module": "fees",
-                                "path": "/payment-hostels-list"
+                                "path": "/finance/payments/hostels"
                             },
                             {
                                 "title": "Paid",
                                 "module": "fees",
-                                "path": "/payment-hostels-paid"
+                                "path": "/finance/payments/hostels/paid"
                             },
                             {
                                 "title": "Unpaid",
                                 "module": "fees",
-                                "path": "/payment-hostels-unpaid"
+                                "path": "/finance/payments/hostels/unpaid"
                             }
                         ]
                     },
                     {
                         "title": "Course Payments",
                         "module": "lms",
-                        "path": "/course-payments"
+                        "path": "/finance/payments/courses"
                     },
                     {
                         "title": "Other Fees",
@@ -1227,39 +1227,39 @@ export const adminNavData = [
                             {
                                 "title": "List",
                                 "module": "fees",
-                                "path": "/payment-other-list"
+                                "path": "/finance/payments/other"
                             },
                             {
                                 "title": "Paid",
                                 "module": "fees",
-                                "path": "/payment-other-paid"
+                                "path": "/finance/payments/other/paid"
                             },
                             {
                                 "title": "Unpaid",
                                 "module": "fees",
-                                "path": "/payment-other-unpaid"
+                                "path": "/finance/payments/other/unpaid"
                             }
                         ]
                     },
                     {
                         "title": "All Transactions",
                         "module": "fees",
-                        "path": "/transactions"
+                        "path": "/finance/transactions"
                     },
                     {
                         "title": "Course Transactions",
                         "module": "lms",
-                        "path": "/course-transactions"
+                        "path": "/finance/transactions/courses"
                     },
                     {
                         "title": "Payment Gateways",
                         "module": "configure-payments",
-                        "path": "/configure-payments"
+                        "path": "/finance/gateways"
                     },
                     {
                         "title": "Transaction Fee",
                         "module": "fees",
-                        "path": "/transaction-fee"
+                        "path": "/finance/transaction-fee"
                     }
                 ]
             },
@@ -1270,17 +1270,17 @@ export const adminNavData = [
                     {
                         "title": "Balance Withdraw",
                         "module": "fees",
-                        "path": "/finance-withdraw"
+                        "path": "/finance/withdraw"
                     },
                     {
                         "title": "Funds & Ledgers",
                         "module": "fees",
-                        "path": "/finance-funds"
+                        "path": "/finance/funds"
                     },
                     {
                         "title": "Withdraw Transactions",
                         "module": "fees",
-                        "path": "/finance-withdraw-transactions"
+                        "path": "/finance/withdraw/transactions"
                     }
                 ]
             },
@@ -1291,32 +1291,32 @@ export const adminNavData = [
                     {
                         "title": "Inventory List",
                         "module": "accounting",
-                        "path": "/inventory-list"
+                        "path": "/inventory/list"
                     },
                     {
                         "title": "Stock Purchase & New",
                         "module": "accounting",
-                        "path": "/inventory-new"
+                        "path": "/inventory/new"
                     },
                     {
                         "title": "Suppliers & Vendors",
                         "module": "accounting",
-                        "path": "/inventory-supplier"
+                        "path": "/inventory/suppliers"
                     },
                     {
                         "title": "Purchase Expenses",
                         "module": "accounting",
-                        "path": "/inventory-expenses"
+                        "path": "/inventory/expenses"
                     },
                     {
                         "title": "Expense Transactions",
                         "module": "accounting",
-                        "path": "/inventory-transactions"
+                        "path": "/inventory/transactions"
                     },
                     {
                         "title": "Unpaid Purchase Bills",
                         "module": "accounting",
-                        "path": "/inventory-unpaid"
+                        "path": "/inventory/unpaid"
                     }
                 ]
             }
@@ -1329,49 +1329,49 @@ export const adminNavData = [
             {
                 "title": "Admin Management",
                 "module": "admins",
-                "path": "/admins"
+                "path": "/config/admins"
             },
             {
                 "title": "Architecture",
                 "module": "system",
-                "path": "/system"
+                "path": "/config/system"
             },
             {
                 "title": "Meta",
                 "module": "configure-meta",
-                "path": "/configure-meta"
+                "path": "/config/meta"
             }
         ]
     },
     {
         "title": "Directory",
         "module": "modules",
-        "path": "/modules"
+        "path": "/config/modules"
     },
     {
         "title": "Settings",
         "module": "settings",
-        "path": "/settings"
+        "path": "/config/settings"
     },
     {
         "title": "Zoom Integration",
         "module": "settings",
-        "path": "/zoom-settings"
+        "path": "/config/zoom"
     },
     {
         "title": "Notifications",
         "module": "admin-profile",
-        "path": "/notifications"
+        "path": "/account/notifications"
     },
     {
         "title": "Profile",
         "module": "admin-profile",
-        "path": "/admin-profile"
+        "path": "/account/profile"
     },
     {
         "title": "Preferences",
         "module": "admin-settings",
-        "path": "/admin-settings"
+        "path": "/account/settings"
     }
 ];
 export default adminNavData;

@@ -79,11 +79,11 @@ export const DEVELOPER_NAV_SECTIONS_DATA: DeveloperNavSection[] = [
     {
         title: 'Emails',
         links: [
-            { href: '/developer/email-creators', label: 'Creators', iconKey: 'mail', keywords: 'email creators campaign broadcast redis' },
-            { href: '/developer/email-subscribers', label: 'Subscribers', iconKey: 'mail', keywords: 'email subscribers newsletter broadcast redis' },
-            { href: '/developer/email-developers', label: 'Developers', iconKey: 'mail', keywords: 'email developers team broadcast redis' },
-            { href: '/developer/email-leads', label: 'Leads', iconKey: 'mail', keywords: 'email leads prospects broadcast redis' },
-            { href: '/developer/custom-email', label: 'Custom Email', iconKey: 'mail', keywords: 'custom email compose attachment brevo direct mail' },
+            { href: '/developer/emails/creators', label: 'Creators', iconKey: 'mail', keywords: 'email creators campaign broadcast redis' },
+            { href: '/developer/emails/subscribers', label: 'Subscribers', iconKey: 'mail', keywords: 'email subscribers newsletter broadcast redis' },
+            { href: '/developer/emails/developers', label: 'Developers', iconKey: 'mail', keywords: 'email developers team broadcast redis' },
+            { href: '/developer/emails/leads', label: 'Leads', iconKey: 'mail', keywords: 'email leads prospects broadcast redis' },
+            { href: '/developer/emails/custom', label: 'Custom Email', iconKey: 'mail', keywords: 'custom email compose attachment brevo direct mail' },
         ],
     },
     {
@@ -99,9 +99,9 @@ export const DEVELOPER_NAV_SECTIONS_DATA: DeveloperNavSection[] = [
     {
         title: 'Meta',
         links: [
-            { href: '/developer/facebook-messages', label: 'Facebook', iconKey: 'share', keywords: 'meta fb messenger messages' },
-            { href: '/developer/instagram-messages', label: 'Instagram', iconKey: 'instagram', keywords: 'meta ig dm messages' },
-            { href: '/developer/whatsapp-messages', label: 'WhatsApp', iconKey: 'phone-call', keywords: 'meta wa business messages' },
+            { href: '/developer/messages/facebook', label: 'Facebook', iconKey: 'share', keywords: 'meta fb messenger messages' },
+            { href: '/developer/messages/instagram', label: 'Instagram', iconKey: 'instagram', keywords: 'meta ig dm messages' },
+            { href: '/developer/messages/whatsapp', label: 'WhatsApp', iconKey: 'phone-call', keywords: 'meta wa business messages' },
         ],
     },
     {

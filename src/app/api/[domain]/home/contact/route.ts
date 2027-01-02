@@ -128,7 +128,7 @@ export async function POST(request: any, context: any) {
       type: 'support_message',
       title: `New Contact Message: ${finalSubject}`,
       message: `${name} (${email}): ${message.slice(0, 180)}`,
-      link: '/admin-panel/contacts',
+      link: '/admin-panel/messages/contacts',
       referenceType: 'website_contact',
       referenceId: newInquiry?.id,
     }).catch(() => {});

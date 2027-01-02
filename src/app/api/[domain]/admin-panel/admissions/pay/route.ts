@@ -233,7 +233,7 @@ export async function POST(request: any, context: any) {
             type: 'admission_payment',
             title: `Admission Fee Paid (${applicant.application_no})`,
             message: `${applicant.applicant_name} paid ${feeCurrency} ${dueAmount} via counter (${collector.name}).`,
-            link: '/admin-panel/transactions',
+            link: '/admin-panel/finance/transactions',
             referenceType: 'website_payment',
             referenceId: txnId,
         });

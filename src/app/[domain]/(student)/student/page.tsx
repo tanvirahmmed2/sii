@@ -137,7 +137,7 @@ export default function StudentHomePage() {
             >
               <FiDownload /> {t('Download PDF')}
             </button>
-            <Link href={tenantUrl('/student/id-card')} className="magic-btn-secondary text-xs py-1.5 px-3">
+            <Link href={tenantUrl('/student/documents/id-card')} className="magic-btn-secondary text-xs py-1.5 px-3">
               {t('Full View')}
             </Link>
           </div>

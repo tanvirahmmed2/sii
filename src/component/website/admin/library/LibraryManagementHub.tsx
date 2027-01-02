@@ -83,19 +83,19 @@ export default function LibraryManagementHub({ isOfficer = false }: any) {
           <h3 className="text-xs font-semibold text-fg uppercase tracking-wider">
             {t("Setup & Entities")}</h3>
           <div className="space-y-1.5 text-xs">
-            <Link href={tenantUrl(isOfficer ? '/officer/library/setup' : '/admin-panel/library-book-category')} className="flex items-center justify-between p-2 rounded hover:bg-bg-subtle hover:bg-surface-hover text-fg-muted">
+            <Link href={tenantUrl(isOfficer ? '/officer/library/setup' : '/admin-panel/library/setup/categories')} className="flex items-center justify-between p-2 rounded hover:bg-bg-subtle hover:bg-surface-hover text-fg-muted">
               <span>{t("Book Categories")}</span>
               <span className="font-mono text-[11px] text-fg-subtle">{stats?.total_categories ?? 0}</span>
             </Link>
-            <Link href={tenantUrl(isOfficer ? '/officer/library/setup' : '/admin-panel/library-book-writer')} className="flex items-center justify-between p-2 rounded hover:bg-bg-subtle hover:bg-surface-hover text-fg-muted">
+            <Link href={tenantUrl(isOfficer ? '/officer/library/setup' : '/admin-panel/library/setup/writers')} className="flex items-center justify-between p-2 rounded hover:bg-bg-subtle hover:bg-surface-hover text-fg-muted">
               <span>{t("Authors & Writers")}</span>
               <span className="font-mono text-[11px] text-fg-subtle">{stats?.total_writers ?? 0}</span>
             </Link>
-            <Link href={tenantUrl(isOfficer ? '/officer/library/setup' : '/admin-panel/library-books-publishers')} className="flex items-center justify-between p-2 rounded hover:bg-bg-subtle hover:bg-surface-hover text-fg-muted">
+            <Link href={tenantUrl(isOfficer ? '/officer/library/setup' : '/admin-panel/library/setup/publishers')} className="flex items-center justify-between p-2 rounded hover:bg-bg-subtle hover:bg-surface-hover text-fg-muted">
               <span>{t("Publishers")}</span>
               <span className="font-mono text-[11px] text-fg-subtle">{stats?.total_publishers ?? 0}</span>
             </Link>
-            <Link href={tenantUrl(isOfficer ? '/officer/library/shelves' : '/admin-panel/library-bookshelf')} className="flex items-center justify-between p-2 rounded hover:bg-bg-subtle hover:bg-surface-hover text-fg-muted">
+            <Link href={tenantUrl(isOfficer ? '/officer/library/shelves' : '/admin-panel/library/setup/shelves')} className="flex items-center justify-between p-2 rounded hover:bg-bg-subtle hover:bg-surface-hover text-fg-muted">
               <span>{t("Shelf Locations & Capacity")}</span>
               <span className="font-mono text-[11px] text-fg-subtle">{stats?.total_shelves ?? 0} {t("racks")}</span>
             </Link>
@@ -106,7 +106,7 @@ export default function LibraryManagementHub({ isOfficer = false }: any) {
           <h3 className="text-xs font-semibold text-fg uppercase tracking-wider">
             {t("Books & Stock")}</h3>
           <div className="space-y-1.5 text-xs">
-            <Link href={tenantUrl(isOfficer ? '/officer/library/books' : '/admin-panel/library-books')} className="flex items-center justify-between p-2 rounded hover:bg-bg-subtle hover:bg-surface-hover text-fg-muted">
+            <Link href={tenantUrl(isOfficer ? '/officer/library/books' : '/admin-panel/library/setup/books')} className="flex items-center justify-between p-2 rounded hover:bg-bg-subtle hover:bg-surface-hover text-fg-muted">
               <span>{t("All Catalogued Books")}</span>
               <span className="font-mono text-[11px] text-fg-subtle">{stats?.total_titles ?? 0} {t("titles")}</span>
             </Link>
@@ -127,19 +127,19 @@ export default function LibraryManagementHub({ isOfficer = false }: any) {
           <h3 className="text-xs font-semibold text-fg uppercase tracking-wider">
             {t("Circulation Desks")}</h3>
           <div className="space-y-1.5 text-xs">
-            <Link href={tenantUrl(isOfficer ? '/officer/library/student-circulation' : '/admin-panel/library-student-issue')} className="flex items-center justify-between p-2 rounded hover:bg-bg-subtle hover:bg-surface-hover text-fg-muted">
+            <Link href={tenantUrl(isOfficer ? '/officer/library/student-circulation' : '/admin-panel/library/student/issue')} className="flex items-center justify-between p-2 rounded hover:bg-bg-subtle hover:bg-surface-hover text-fg-muted">
               <span>{t("Student Book Issue Desk")}</span>
               <span className="font-mono text-[11px] text-primary">{stats?.active_student_loans ?? 0} {t("active")}</span>
             </Link>
-            <Link href={tenantUrl(isOfficer ? '/officer/library/student-circulation' : '/admin-panel/library-student-return')} className="flex items-center justify-between p-2 rounded hover:bg-bg-subtle hover:bg-surface-hover text-fg-muted">
+            <Link href={tenantUrl(isOfficer ? '/officer/library/student-circulation' : '/admin-panel/library/student/return')} className="flex items-center justify-between p-2 rounded hover:bg-bg-subtle hover:bg-surface-hover text-fg-muted">
               <span>{t("Student Book Return Desk")}</span>
               <span className="font-mono text-[11px] text-fg-subtle">{stats?.student_return_logs ?? 0} {t("logs")}</span>
             </Link>
-            <Link href={tenantUrl(isOfficer ? '/officer/library/teacher-circulation' : '/admin-panel/library-teacher-issue')} className="flex items-center justify-between p-2 rounded hover:bg-bg-subtle hover:bg-surface-hover text-fg-muted">
+            <Link href={tenantUrl(isOfficer ? '/officer/library/teacher-circulation' : '/admin-panel/library/teacher/issue')} className="flex items-center justify-between p-2 rounded hover:bg-bg-subtle hover:bg-surface-hover text-fg-muted">
               <span>{t("Faculty Book Issue Desk")}</span>
               <span className="font-mono text-[11px] text-primary">{stats?.active_teacher_loans ?? 0} {t("active")}</span>
             </Link>
-            <Link href={tenantUrl(isOfficer ? '/officer/library/teacher-circulation' : '/admin-panel/library-teacher-return')} className="flex items-center justify-between p-2 rounded hover:bg-bg-subtle hover:bg-surface-hover text-fg-muted">
+            <Link href={tenantUrl(isOfficer ? '/officer/library/teacher-circulation' : '/admin-panel/library/teacher/return')} className="flex items-center justify-between p-2 rounded hover:bg-bg-subtle hover:bg-surface-hover text-fg-muted">
               <span>{t("Faculty Book Return Desk")}</span>
               <span className="font-mono text-[11px] text-fg-subtle">{stats?.teacher_return_logs ?? 0} {t("logs")}</span>
             </Link>

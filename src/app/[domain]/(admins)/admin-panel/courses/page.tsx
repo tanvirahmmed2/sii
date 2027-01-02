@@ -329,27 +329,27 @@ export default function AdminCoursesPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            href={tenantUrl('/admin-panel/course-contents')}
+            href={tenantUrl('/admin-panel/courses/contents')}
             className="px-3 py-2 rounded-lg border border-border bg-surface text-xs font-semibold text-fg-muted text-fg hover:border-primary/40"
           >
             {__t("Contents & Playlists")}</Link>
           <Link
-            href={tenantUrl('/admin-panel/course-payments')}
+            href={tenantUrl('/admin-panel/finance/payments/courses')}
             className="px-3 py-2 rounded-lg border border-border bg-surface text-xs font-semibold text-fg-muted text-fg hover:border-primary/40"
           >
             {__t("Payments")}</Link>
           <Link
-            href={tenantUrl('/admin-panel/course-transactions')}
+            href={tenantUrl('/admin-panel/finance/transactions/courses')}
             className="px-3 py-2 rounded-lg border border-border bg-surface text-xs font-semibold text-fg-muted text-fg hover:border-primary/40"
           >
             {__t("Transactions")}</Link>
           <Link
-            href={tenantUrl('/admin-panel/course-chat')}
+            href={tenantUrl('/admin-panel/courses/chat')}
             className="px-3 py-2 rounded-lg border border-border bg-surface text-xs font-semibold text-fg-muted text-fg hover:border-primary/40"
           >
             {__t("Discussions")}</Link>
           <Link
-            href={tenantUrl('/admin-panel/configure-payments')}
+            href={tenantUrl('/admin-panel/finance/gateways')}
             className="px-3 py-2 rounded-lg border border-primary/30 bg-primary/5 text-xs font-semibold text-primary hover:bg-primary/10"
           >
             {__t("Gateway Setup")}</Link>
