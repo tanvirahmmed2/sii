@@ -149,106 +149,89 @@ export default function AdminLoginForm() {
         setError('');
         setResendNotice('');
     };
-    return (<div className="w-full magic-card p-6 sm:p-7 space-y-5 relative overflow-hidden">
-      <div className="space-y-1.5">
-        <h1 className="text-xl font-semibold tracking-tight text-fg">
-          {SITE_NAME} {t("Developer Access")}</h1>
-        <p className="text-xs font-normal text-fg-muted">
-          {twoFactorRequired
-            ? 'Two-Factor Authentication required to verify your identity.'
-            : 'Login to the developer administration console.'}
-        </p>
-      </div>
+    return (<div className="w-full bg-surface border border-border p-5 space-y-4">
+      <h1 className="text-sm font-bold text-fg border-b border-border pb-2">
+        {twoFactorRequired ? t("Verify Code") : t("Login")}
+      </h1>
 
-      {verifiedSuccess && (<div className="p-3 rounded-lg border border-secondary-border bg-secondary-soft text-secondary text-xs font-normal space-y-0.5">
-          <p className="font-medium">{t("Account verified successfully.")}</p>
-          <p>{t("Your administrator account is now active. Please login below.")}</p>
+      {verifiedSuccess && (<div className="p-2.5 border border-secondary-border bg-secondary-soft text-secondary text-xs">
+          {t("Account verified.")}
         </div>)}
 
-      {unverifiedInfo && (<div className="p-3 rounded-lg border border-primary-border bg-primary-soft text-primary text-xs font-normal space-y-2">
+      {unverifiedInfo && (<div className="p-2.5 border border-primary-border bg-primary-soft text-primary text-xs space-y-2">
           <p>{unverifiedInfo.message}</p>
 
           {resendNotice ? (<p className="text-secondary font-medium">
               {resendNotice}
-            </p>) : (<div className="flex items-center gap-3 pt-1">
-              <button type="button" onClick={handleResendLink} disabled={resending} className="magic-btn-primary text-xs py-1.5 px-3 disabled:opacity-50 cursor-pointer">
-                {resending ? 'Sending Link...' : 'Resend Verification Link'}
+            </p>) : (<div className="flex items-center gap-3">
+              <button type="button" onClick={handleResendLink} disabled={resending} className="magic-btn-primary text-xs py-1 px-2.5 disabled:opacity-50 cursor-pointer">
+                {resending ? t('Sending...') : t('Resend')}
               </button>
 
               <Link href={`/developer-auth/verify?email=${encodeURIComponent(unverifiedInfo.email)}`} className="text-xs text-primary hover:underline font-medium">
-                {t("Enter code manually")}</Link>
+                {t("Enter Code")}</Link>
             </div>)}
         </div>)}
 
-      {error && !unverifiedInfo && (<div className="p-3 rounded-lg border border-primary-border bg-primary-soft text-primary text-xs font-normal">
+      {error && !unverifiedInfo && (<div className="p-2.5 border border-primary-border bg-primary-soft text-primary text-xs">
           {error}
         </div>)}
 
-      {resendNotice && twoFactorRequired && !error && (<div className="p-3 rounded-lg border border-secondary-border bg-secondary-soft text-secondary text-xs font-normal">
+      {resendNotice && twoFactorRequired && !error && (<div className="p-2.5 border border-secondary-border bg-secondary-soft text-secondary text-xs">
           {resendNotice}
         </div>)}
 
-      {twoFactorRequired ? (<form onSubmit={handleLogin} autoComplete="off" className="space-y-4">
-          <div className="p-3 rounded-lg border border-secondary-border bg-secondary-soft text-secondary text-xs space-y-1">
-            <p className="font-medium">
-              {t("Email Code Dispatched")}</p>
-            <p>
-              {t("Please enter the 6-digit verification code sent to your registered email address.")}</p>
+      {twoFactorRequired ? (<form onSubmit={handleLogin} autoComplete="off" className="space-y-3">
+          <div>
+            <label className="block text-xs font-medium text-fg-muted mb-1">
+              {t("6-Digit Code")} *</label>
+            <input type="text" name="dev_2fa_code" autoComplete="one-time-code" required maxLength={6} value={twoFactorCode} onChange={(e: any) => setTwoFactorCode(e.target.value.replace(/\D/g, ''))} className="input-style w-full text-center text-base tracking-widest font-mono font-semibold tabular-nums"/>
           </div>
 
-          <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-fg">
-              {t("Verification Code")}{" *"}</label>
-            <input type="text" name="dev_2fa_code" autoComplete="one-time-code" required maxLength={6} value={twoFactorCode} onChange={(e: any) => setTwoFactorCode(e.target.value.replace(/\D/g, ''))} className="input-style text-center text-lg tracking-widest font-mono font-semibold tabular-nums"/>
-          </div>
+          <button type="submit" disabled={loading || twoFactorCode.length < 6} className="w-full magic-btn-primary py-2 text-xs font-semibold disabled:opacity-50 cursor-pointer">
+            {loading ? t('Verifying...') : t('Verify')}
+          </button>
 
-          <div className="space-y-2 pt-1">
-            <button type="submit" disabled={loading || twoFactorCode.length < 6} className="w-full magic-btn-primary py-2.5 text-xs disabled:opacity-50 cursor-pointer">
-              {loading ? 'Verifying...' : 'Verify & Continue'}
+          <div className="flex items-center justify-between text-xs pt-2 border-t border-border">
+            <button type="button" onClick={handleCancelTwoFactor} disabled={loading} className="text-fg-muted hover:text-fg hover:underline cursor-pointer">
+              {t("Back")}</button>
+            <button type="button" disabled={cooldown > 0 || channelSwitching || loading} onClick={() => handleSelectChannel('email')} className="text-primary hover:underline disabled:opacity-50 cursor-pointer">
+              {cooldown > 0 ? `${cooldown}s` : t('Resend')}
             </button>
-
-            <div className="flex items-center justify-end text-xs pt-1">
-              <button type="button" disabled={cooldown > 0 || channelSwitching || loading} onClick={() => handleSelectChannel('email')} className="text-xs text-fg-muted hover:text-fg disabled:opacity-50 cursor-pointer transition-colors">
-                {cooldown > 0 ? `Resend code (${cooldown}s)` : 'Resend code to email'}
-              </button>
-            </div>
-
-            <button type="button" onClick={handleCancelTwoFactor} disabled={loading} className="w-full magic-btn-secondary py-2 text-xs cursor-pointer">
-              {t("Cancel & Re-enter Credentials")}</button>
           </div>
-        </form>) : (<form onSubmit={handleLogin} autoComplete="off" className="space-y-4">
+        </form>) : (<form onSubmit={handleLogin} autoComplete="off" className="space-y-3">
           <input type="text" name="decoy_username_prevent_autofill" tabIndex={-1} aria-hidden="true" autoComplete="username" className="sr-only opacity-0 absolute -z-50 pointer-events-none h-0 w-0"/>
           <input type="password" name="decoy_password_prevent_autofill" tabIndex={-1} aria-hidden="true" autoComplete="current-password" className="sr-only opacity-0 absolute -z-50 pointer-events-none h-0 w-0"/>
 
-          <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-fg">
-              {t("Email or Phone Number")}{" *"}</label>
-            <input type="text" name="dev_auth_identifier" autoComplete="off" required readOnly={readOnly} onFocus={() => setReadOnly(false)} onPointerDown={() => setReadOnly(false)} value={identifier} onChange={(e: any) => setIdentifier(e.target.value)} className="input-style text-xs"/>
+          <div>
+            <label className="block text-xs font-medium text-fg-muted mb-1">
+              {t("Email or Phone")} *</label>
+            <input type="text" name="dev_auth_identifier" autoComplete="off" required readOnly={readOnly} onFocus={() => setReadOnly(false)} onPointerDown={() => setReadOnly(false)} value={identifier} onChange={(e: any) => setIdentifier(e.target.value)} className="input-style w-full text-xs"/>
           </div>
 
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-medium text-fg">
-                {t("Password")}{" *"}</label>
-              <Link href="/developer-auth/recovery" className="text-xs font-normal text-fg-muted hover:text-primary hover:underline transition-colors">
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-xs font-medium text-fg-muted">
+                {t("Password")} *</label>
+              <Link href="/developer-auth/recovery" className="text-xs text-primary hover:underline">
                 {t("Forgot password?")}</Link>
             </div>
             <div className="relative">
-              <input type={showPassword ? 'text' : 'password'} name="dev_auth_secret" autoComplete="new-password" required readOnly={readOnly} onFocus={() => setReadOnly(false)} onPointerDown={() => setReadOnly(false)} value={password} onChange={(e: any) => setPassword(e.target.value)} className="input-style text-xs pr-12"/>
-              <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-medium text-fg-muted hover:text-fg cursor-pointer transition-colors">
-                {showPassword ? 'Hide' : 'Show'}
+              <input type={showPassword ? 'text' : 'password'} name="dev_auth_secret" autoComplete="new-password" required readOnly={readOnly} onFocus={() => setReadOnly(false)} onPointerDown={() => setReadOnly(false)} value={password} onChange={(e: any) => setPassword(e.target.value)} className="input-style w-full text-xs pr-12"/>
+              <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-medium text-fg-subtle hover:text-fg cursor-pointer">
+                {showPassword ? t('Hide') : t('Show')}
               </button>
             </div>
           </div>
 
-          <button type="submit" disabled={loading} className="w-full magic-btn-primary py-2.5 text-xs disabled:opacity-50 cursor-pointer">
-            {loading ? 'Authenticating...' : 'Login'}
+          <button type="submit" disabled={loading} className="w-full magic-btn-primary py-2 text-xs font-semibold disabled:opacity-50 cursor-pointer">
+            {loading ? t('Signing in...') : t('Sign In')}
           </button>
         </form>)}
 
-      <div className="pt-3 border-t border-border text-center">
-        <Link href="/" className="text-xs font-normal text-fg-muted hover:text-fg hover:underline transition-colors">
-          {t("Return to Home")}</Link>
+      <div className="pt-2 border-t border-border text-center">
+        <Link href="/" className="text-xs text-fg-muted hover:text-fg hover:underline">
+          {t("Home")}</Link>
       </div>
     </div>);
 }

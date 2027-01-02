@@ -298,6 +298,221 @@
   user-select: none;
 }
 
+/* ==========================================================================
+   CLASSIC BOXED ADMIN PANEL THEME (cPanel / phpMyAdmin Aesthetic)
+   Scoped strictly to [data-panel-theme="classic"] using ONLY existing tokens.
+   Public marketing pages, tenant storefronts, and visual studios stay untouched.
+   ========================================================================== */
+[data-panel-theme="classic"] {
+  background-color: var(--bg-subtle);
+  color: var(--fg);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+[data-panel-theme="classic"] *:not(.loader):not(.loader *):not(.gjs-cv-canvas *):not([data-studio-canvas="true"] *) {
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transition: none !important;
+}
+
+[data-panel-theme="classic"] :is(
+  .magic-card,
+  .glass,
+  .magic-btn-primary,
+  .magic-btn-secondary,
+  .magic-pill,
+  .input-style,
+  button,
+  input,
+  select,
+  textarea,
+  fieldset,
+  legend,
+  table,
+  aside a,
+  nav a
+):not(.loader):not([data-studio-canvas="true"] *) {
+  border-radius: 0 !important;
+}
+
+[data-panel-theme="classic"] :is(
+  [class*="rounded-lg"],
+  [class*="rounded-xl"],
+  [class*="rounded-2xl"],
+  [class*="rounded-3xl"],
+  [class*="rounded-md"],
+  [class*="rounded-sm"]
+):not(.loader):not([data-studio-canvas="true"] *) {
+  border-radius: 2px !important;
+}
+
+[data-panel-theme="classic"] .magic-card,
+[data-panel-theme="classic"] .glass {
+  background-color: var(--surface) !important;
+  border: 1px solid var(--border) !important;
+  color: var(--fg);
+}
+
+[data-panel-theme="classic"] .magic-card:hover {
+  border-color: var(--border) !important;
+}
+
+[data-panel-theme="classic"] .magic-pill {
+  border-radius: 0 !important;
+  border: 1px solid var(--border);
+  background-color: var(--surface-muted);
+  color: var(--fg-muted);
+  padding: 2px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+[data-panel-theme="classic"] .magic-pill-primary {
+  border-color: var(--primary-border);
+  background-color: var(--primary-soft);
+  color: var(--primary);
+}
+
+.dark [data-panel-theme="classic"] .magic-pill-primary {
+  color: var(--primary-light);
+}
+
+[data-panel-theme="classic"] .magic-pill-secondary {
+  border-color: var(--secondary-border);
+  background-color: var(--secondary-soft);
+  color: var(--secondary-dark);
+}
+
+.dark [data-panel-theme="classic"] .magic-pill-secondary {
+  color: var(--secondary-light);
+}
+
+[data-panel-theme="classic"] .magic-btn-primary {
+  border: 1px solid var(--primary);
+  background-color: var(--primary);
+  color: var(--light);
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+[data-panel-theme="classic"] .magic-btn-primary:hover {
+  background-color: var(--primary-dark);
+  border-color: var(--primary-dark);
+}
+
+[data-panel-theme="classic"] .magic-btn-secondary {
+  border: 1px solid var(--border);
+  background-color: var(--surface-muted);
+  color: var(--fg);
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+[data-panel-theme="classic"] .magic-btn-secondary:hover {
+  background-color: var(--surface-hover);
+  border-color: var(--border-hover);
+}
+
+[data-panel-theme="classic"] .input-style,
+[data-panel-theme="classic"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([data-studio-canvas="true"] *),
+[data-panel-theme="classic"] select:not([data-studio-canvas="true"] *),
+[data-panel-theme="classic"] textarea:not([data-studio-canvas="true"] *) {
+  border: 1px solid var(--border);
+  background-color: var(--bg);
+  color: var(--fg);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+[data-panel-theme="classic"] .input-style:focus,
+[data-panel-theme="classic"] input:not([type="checkbox"]):not([type="radio"]):focus,
+[data-panel-theme="classic"] select:focus,
+[data-panel-theme="classic"] textarea:focus {
+  border-color: var(--primary) !important;
+  outline: none;
+  box-shadow: none !important;
+}
+
+/* Classic bordered zebra-striped tables */
+[data-panel-theme="classic"] table:not([data-studio-canvas="true"] *) {
+  border-collapse: collapse;
+  width: 100%;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  font-size: 12px;
+}
+
+[data-panel-theme="classic"] table:not([data-studio-canvas="true"] *) thead tr {
+  background-color: var(--surface-muted);
+  color: var(--fg);
+}
+
+[data-panel-theme="classic"] table:not([data-studio-canvas="true"] *) th,
+[data-panel-theme="classic"] table:not([data-studio-canvas="true"] *) td {
+  border: 1px solid var(--border);
+  padding: 6px 10px;
+}
+
+[data-panel-theme="classic"] table:not([data-studio-canvas="true"] *) th {
+  font-weight: 700;
+  font-size: 11.5px;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--fg);
+}
+
+[data-panel-theme="classic"] table:not([data-studio-canvas="true"] *) tbody tr:nth-child(even) {
+  background-color: var(--bg-subtle);
+}
+
+[data-panel-theme="classic"] table:not([data-studio-canvas="true"] *) tbody tr:nth-child(odd) {
+  background-color: var(--surface);
+}
+
+/* Classic fieldset / legend forms */
+[data-panel-theme="classic"] fieldset:not([data-studio-canvas="true"] *) {
+  border: 1px solid var(--border);
+  background-color: var(--bg-subtle);
+  padding: 12px 14px;
+}
+
+[data-panel-theme="classic"] legend:not([data-studio-canvas="true"] *) {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  background-color: var(--surface-muted);
+  color: var(--fg);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* Classic crisp flat main page heading rule */
+[data-panel-theme="classic"] main h1 {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--fg);
+}
+
+/* Flat background (no dot/grid texture inside classic admin panels) */
+[data-panel-theme="classic"] .magic-grid-bg {
+  background-image: none !important;
+}
+
+/* Keep classic panel loaders compact */
+[data-panel-theme="classic"] .animate-fade-up,
+[data-panel-theme="classic"] .animate-fade-in,
+[data-panel-theme="classic"] .animate-float,
+[data-panel-theme="classic"] .animate-pulse-glow {
+  animation: none !important;
+}
+
 @media print {
   @page {
     margin: 8mm;

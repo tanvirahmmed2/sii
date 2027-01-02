@@ -137,40 +137,40 @@ const Sidebar = () => {
         };
     }, [teacherSidebar, setTeacherSidebar]);
     return (<>
-      {teacherSidebar && (<div className="fixed inset-0 top-14 bg-dark/60 backdrop-blur-xs z-30 md:hidden transition-opacity" onClick={() => setTeacherSidebar(false)}/>)}
+      {teacherSidebar && (<div className="fixed inset-0 top-11 bg-dark/50 z-30 md:hidden" onClick={() => setTeacherSidebar(false)}/>)}
 
-      <aside className={`fixed md:sticky top-14 left-0 z-30 h-[calc(100dvh-3.5rem)] max-h-[calc(100dvh-3.5rem)] w-60 shrink-0 bg-surface border-r border-border flex flex-col justify-between overflow-hidden transition-transform duration-200 ease-in-out md:translate-x-0 ${teacherSidebar ? 'translate-x-0' : '-translate-x-full'}`}>
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 space-y-1">
-          <p className="text-[10px] font-semibold text-fg-subtle uppercase tracking-wider px-2.5 pt-2 pb-1">
+      <aside className={`fixed md:sticky top-11 left-0 z-30 h-[calc(100dvh-2.75rem)] max-h-[calc(100dvh-2.75rem)] w-[200px] shrink-0 bg-surface border-r border-border flex flex-col justify-between overflow-hidden md:translate-x-0 ${teacherSidebar ? 'translate-x-0' : '-translate-x-full'}`}>
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 space-y-1">
+          <p className="text-[10px] font-bold text-fg-subtle uppercase px-2 pt-1 pb-1 border-b border-border">
             {t('Teacher')}
           </p>
 
-          <nav className="flex flex-col space-y-0.5">
+          <nav className="flex flex-col">
             {teacherLinks.map((link: any) => {
             const target = tenantUrl(link.href);
             const isRoot = link.href === '/teacher';
             const isActive = pathname === target || pathname === link.href || (!isRoot && (pathname?.startsWith(`${target}/`) || pathname?.startsWith(`${link.href}/`)));
-            return (<Link key={link.href} href={target} onClick={() => setTeacherSidebar(false)} className={`px-2.5 py-1.5 rounded-md text-xs transition-colors flex items-center justify-between border ${isActive
-                    ? 'bg-primary-soft text-primary border-primary-border font-semibold'
-                    : 'text-fg-muted border-transparent hover:bg-surface-hover hover:text-fg font-medium'}`}>
-                  <span>{t(link.label)}</span>
+            return (<Link key={link.href} href={target} onClick={() => setTeacherSidebar(false)} className={`px-2 py-1.5 text-xs block truncate ${isActive
+                    ? 'bg-primary text-light font-semibold'
+                    : 'text-fg-muted hover:bg-surface-hover hover:text-fg font-medium'}`}>
+                  {t(link.label)}
                 </Link>);
         })}
 
-            {isClubAdmin && (<div className="flex flex-col space-y-0.5 pt-1">
-                <button type="button" onClick={() => setClubDropdownOpen(!clubDropdownOpen)} className="flex items-center justify-between w-full px-2.5 py-1.5 rounded-md text-xs font-medium text-fg-muted hover:bg-surface-hover hover:text-fg transition-colors cursor-pointer">
+            {isClubAdmin && (<div className="flex flex-col pt-1 border-t border-border mt-1">
+                <button type="button" onClick={() => setClubDropdownOpen(!clubDropdownOpen)} className="flex items-center justify-between w-full px-2 py-1.5 text-xs font-semibold text-fg hover:bg-surface-hover cursor-pointer">
                   <span>{t('Clubs')}</span>
                   <span className="text-[10px] text-fg-subtle font-mono">
                     {clubDropdownOpen ? '−' : '+'}
                   </span>
                 </button>
 
-                {clubDropdownOpen && (<div className="flex flex-col space-y-0.5 pl-3 border-l border-border ml-2 py-0.5">
+                {clubDropdownOpen && (<div className="flex flex-col pl-2 border-l border-border ml-1.5 py-0.5">
                     {clubSubLinks.map((sub: any) => {
                     const target = tenantUrl(sub.href);
                     const isSubActive = pathname === target || pathname === sub.href || (sub.href !== '/teacher/clubs' && pathname?.startsWith(`${target}/`));
-                    return (<Link key={sub.href} href={target} onClick={() => setTeacherSidebar(false)} className={`px-2 py-1 rounded-md text-xs transition-colors ${isSubActive
-                            ? 'bg-primary-soft text-primary font-semibold'
+                    return (<Link key={sub.href} href={target} onClick={() => setTeacherSidebar(false)} className={`px-2 py-1 text-[11.5px] block truncate ${isSubActive
+                            ? 'bg-primary text-light font-semibold'
                             : 'text-fg-muted hover:text-fg hover:bg-surface-hover'}`}>
                           {t(sub.label)}
                         </Link>);
@@ -178,20 +178,20 @@ const Sidebar = () => {
                   </div>)}
               </div>)}
 
-            {isAcademicHead && (<div className="flex flex-col space-y-0.5 pt-1">
-                <button type="button" onClick={() => setHeadDropdownOpen(!headDropdownOpen)} className="flex items-center justify-between w-full px-2.5 py-1.5 rounded-md text-xs font-medium text-fg-muted hover:bg-surface-hover hover:text-fg transition-colors cursor-pointer">
-                  <span>{academicHeadLabel ? `${academicHeadLabel} ${t('Head')}` : t('Academic Head')}</span>
+            {isAcademicHead && (<div className="flex flex-col pt-1 border-t border-border mt-1">
+                <button type="button" onClick={() => setHeadDropdownOpen(!headDropdownOpen)} className="flex items-center justify-between w-full px-2 py-1.5 text-xs font-semibold text-fg hover:bg-surface-hover cursor-pointer">
+                  <span className="truncate">{academicHeadLabel ? `${academicHeadLabel} ${t('Head')}` : t('Academic Head')}</span>
                   <span className="text-[10px] text-fg-subtle font-mono">
                     {headDropdownOpen ? '−' : '+'}
                   </span>
                 </button>
 
-                {headDropdownOpen && (<div className="flex flex-col space-y-0.5 pl-3 border-l border-border ml-2 py-0.5">
+                {headDropdownOpen && (<div className="flex flex-col pl-2 border-l border-border ml-1.5 py-0.5">
                     {academicHeadSubLinks.map((sub: any) => {
                     const target = tenantUrl(sub.href);
                     const isSubActive = pathname === target || pathname === sub.href || (sub.href !== '/teacher/academic-head' && pathname?.startsWith(`${target}/`));
-                    return (<Link key={sub.href} href={target} onClick={() => setTeacherSidebar(false)} className={`px-2 py-1 rounded-md text-xs transition-colors ${isSubActive
-                            ? 'bg-primary-soft text-primary font-semibold'
+                    return (<Link key={sub.href} href={target} onClick={() => setTeacherSidebar(false)} className={`px-2 py-1 text-[11.5px] block truncate ${isSubActive
+                            ? 'bg-primary text-light font-semibold'
                             : 'text-fg-muted hover:text-fg hover:bg-surface-hover'}`}>
                           {t(sub.label)}
                         </Link>);
@@ -201,8 +201,8 @@ const Sidebar = () => {
           </nav>
         </div>
 
-        <div className="p-3 border-t border-border bg-bg-subtle shrink-0">
-          <Link href={tenantUrl('/')} className="inline-flex items-center justify-center w-full h-8 rounded-md border border-border bg-surface text-fg hover:bg-surface-hover text-xs font-medium transition-colors">
+        <div className="p-2 border-t border-border bg-surface-muted shrink-0">
+          <Link href={tenantUrl('/')} className="inline-flex items-center justify-center w-full h-7 border border-border bg-surface text-fg hover:bg-surface-hover text-xs font-medium">
             {t('Portal')}
           </Link>
         </div>

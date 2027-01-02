@@ -23,53 +23,27 @@ export default function AccessPortalSelectionPage() {
             allowed: website?.is_available_officer_panel !== false,
         },
     ].filter((opt) => opt.allowed);
-    return (<div className="w-full min-h-screen flex flex-col items-center justify-center py-12 px-4 sm:px-6 lg:px-8 animate-fade-in">
-      <div className="w-full max-w-md magic-card p-6 sm:p-8 shadow-xs space-y-6 animate-fade-up">
-        
-        <div className="text-center space-y-2 border-b border-border pb-5">
-          {website?.logo && (
-            <img
-              src={website.logo}
-              alt={website.name || 'Campus Logo'}
-              className="h-10 w-auto mx-auto object-contain mb-2"
-            />
-          )}
-          <span className="magic-pill magic-pill-primary">
-            {website?.name || t("Administration")}
-          </span>
-          <h1 className="text-xl sm:text-2xl font-semibold text-fg tracking-tight pt-1">
-            {t("Institutional Access")}</h1>
-          <p className="text-xs text-fg-muted">
-            {t("Select your assigned faculty, admin, or department officer desk.")}</p>
-        </div>
+    return (<div className="w-full min-h-screen flex flex-col items-center justify-center p-4">
+      <div className="w-full max-w-sm bg-surface border border-border p-5 space-y-4">
+        <h1 className="text-sm font-bold text-fg border-b border-border pb-2">
+          {t("Select Access")}
+        </h1>
 
-        <div className="space-y-2.5">
-          {accessOptions.map((option: any) => (<Link key={option.title} href={option.href} className="group flex items-center justify-between gap-3 p-4 rounded-xl border border-border hover:border-primary-border hover:bg-primary-soft bg-bg-subtle transition-all cursor-pointer">
-              <div className="flex-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-semibold text-fg group-hover:text-primary transition-colors">
-                    {option.title}
-                  </span>
-                  {option.tag && (
-                    <span className="magic-pill magic-pill-primary text-[10px] uppercase">
-                      {option.tag}
-                    </span>
-                  )}
-                </div>
-              </div>
-              <span className="text-fg-subtle group-hover:text-primary group-hover:translate-x-0.5 transition-all text-sm">
-                &rarr;
-              </span>
+        <div className="space-y-1.5">
+          {accessOptions.map((option: any) => (<Link key={option.title} href={option.href} className="flex items-center justify-between px-3 py-2 border border-border bg-bg hover:bg-surface-hover text-xs font-medium text-fg">
+              <span>{option.title}</span>
+              <span className="text-fg-subtle">&rarr;</span>
             </Link>))}
         </div>
 
-        <div className="pt-3 border-t border-border flex items-center justify-between text-xs">
-          <Link href={tenantUrl('/auth')} className="font-medium text-fg-muted hover:text-fg transition-colors">
-            {"← "}{t("Change Portal")}</Link>
-          <Link href={tenantUrl('/')} className="font-medium text-fg-muted hover:text-fg transition-colors">
-            {t("Home")}</Link>
+        <div className="pt-2 border-t border-border flex items-center justify-between text-xs">
+          <Link href={tenantUrl('/auth')} className="text-fg-muted hover:text-fg hover:underline">
+            {t("Back")}
+          </Link>
+          <Link href={tenantUrl('/')} className="text-fg-muted hover:text-fg hover:underline">
+            {t("Home")}
+          </Link>
         </div>
-
       </div>
     </div>);
 }

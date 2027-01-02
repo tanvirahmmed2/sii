@@ -4,13 +4,13 @@ import OfficerNavbar from './Navbar';
 import OfficerSidebar from './Sidebar';
 export default function OfficerShell({ children }: any) {
     const [sidebarOpen, setSidebarOpen] = useState<any>(false);
-    return (<div className="min-h-screen bg-bg-subtle bg-surface text-fg flex flex-col transition-colors">
+    return (<div data-panel-theme="classic" className="min-h-screen bg-bg-subtle text-fg flex flex-col">
       <OfficerNavbar onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}/>
 
-      <div className="flex flex-1 relative pt-14">
+      <div className="flex flex-1 relative pt-11 min-h-[calc(100vh-2.75rem)]">
         <OfficerSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)}/>
 
-        <main className="flex-1 w-full min-w-0 p-4 sm:p-6 md:p-8 transition-all duration-200">
+        <main className="flex-1 w-full min-w-0 p-4">
           {children}
         </main>
       </div>

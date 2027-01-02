@@ -97,35 +97,17 @@ export default function StudentLoginPage() {
   };
 
   return (
-    <div className="w-full min-h-screen flex flex-col items-center justify-center py-12 px-4 sm:px-6 lg:px-8 animate-fade-in">
-      <div className="w-full max-w-md magic-card p-6 sm:p-8 shadow-xs space-y-6 animate-fade-up">
-        <div className="text-center space-y-2 border-b border-border pb-5">
-          {website?.logo && (
-            <img
-              src={website.logo}
-              alt={website.name || 'Campus Logo'}
-              className="h-10 w-auto mx-auto object-contain mb-2"
-            />
-          )}
-          <span className="magic-pill magic-pill-primary">
-            {website?.name || t("Student Desk")}
-          </span>
-          <h1 className="text-xl sm:text-2xl font-semibold text-fg tracking-tight pt-1">
-            {t("Student Portal Login")}
-          </h1>
-          <p className="text-xs text-fg-muted">
-            {t("Log in with your verified student registration credentials.")}
-          </p>
-        </div>
+    <div className="w-full min-h-screen flex flex-col items-center justify-center p-4">
+      <div className="w-full max-w-sm bg-surface border border-border p-5 space-y-4">
+        <h1 className="text-sm font-bold text-fg border-b border-border pb-2">
+          {t("Login")}
+        </h1>
 
         {lockoutState.isLocked && (
-          <div className="p-3.5 rounded-lg border border-primary-border bg-primary-soft text-primary space-y-2">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider">{t("Account Locked")}</span>
-            </div>
-            <p className="text-xs leading-relaxed text-fg">{lockoutState.message}</p>
-            <div className="flex items-center justify-between text-xs font-mono font-semibold pt-1.5 border-t border-primary-border tabular-nums">
-              <span>{t("Time Remaining")}{":"}</span>
+          <div className="p-2.5 border border-primary-border bg-primary-soft text-primary text-xs space-y-1">
+            <p className="text-fg">{lockoutState.message}</p>
+            <div className="flex items-center justify-between font-mono font-semibold pt-1 border-t border-primary-border tabular-nums">
+              <span>{t("Time Remaining")}:</span>
               <span>{formatLockoutTimer(lockoutState.remainingSeconds)}</span>
             </div>
           </div>
@@ -133,43 +115,35 @@ export default function StudentLoginPage() {
 
         {statusFeedback && (
           <div
-            className={`p-3.5 rounded-lg text-xs space-y-1.5 border ${
+            className={`p-2.5 text-xs space-y-1 border ${
               statusFeedback.status === 'submitted'
                 ? 'bg-secondary-soft border-secondary-border text-secondary-dark dark:text-secondary-light'
                 : 'bg-primary-soft border-primary-border text-primary'
             }`}
           >
-            <p className="font-semibold">
-              {statusFeedback.status === 'admission_fee_pending' && 'Admission Fee Payment Required'}
-              {statusFeedback.status === 'submitted' && 'Account Under Review'}
-              {statusFeedback.status === 'pending_setup' && 'Incomplete Setup'}
-              {statusFeedback.status === 'rejected' && 'Profile Rejected'}
-            </p>
-            <p className="text-[11px] leading-relaxed text-fg-muted">{statusFeedback.message}</p>
+            <p className="text-fg-muted">{statusFeedback.message}</p>
             {statusFeedback.status === 'pending_setup' && (
-              <div className="pt-1">
-                <Link href={tenantUrl('/auth/student/setup')} className="font-bold underline text-primary">
-                  {t("Go to Account Setup")}{" →"}
-                </Link>
-              </div>
+              <Link href={tenantUrl('/auth/student/setup')} className="font-semibold underline text-primary inline-block">
+                {t("Account Setup")}
+              </Link>
             )}
             {statusFeedback.status === 'admission_fee_pending' && (
-              <div className="pt-1 flex flex-wrap gap-3">
-                <Link href={tenantUrl('/pay/education-fees')} className="font-bold underline text-primary">
-                  {t("Pay Admission Fee")}{" →"}
+              <div className="flex flex-wrap gap-3">
+                <Link href={tenantUrl('/pay/education-fees')} className="font-semibold underline text-primary">
+                  {t("Pay Fee")}
                 </Link>
-                <Link href={tenantUrl('/contact')} className="font-medium underline text-fg-muted hover:text-fg">
-                  {t("Contact Campus Authority")}
+                <Link href={tenantUrl('/contact')} className="underline text-fg-muted hover:text-fg">
+                  {t("Contact")}
                 </Link>
               </div>
             )}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-3">
           <div>
-            <label className="block text-xs font-medium text-fg-muted uppercase tracking-wider mb-1.5">
-              {t("Registration Number, Email, or Phone Number")}{" *"}
+            <label className="block text-xs font-medium text-fg-muted mb-1">
+              {t("Registration No, Email, or Phone")} *
             </label>
             <input
               type="text"
@@ -177,20 +151,20 @@ export default function StudentLoginPage() {
               value={identifier}
               onChange={(e: any) => setIdentifier(e.target.value)}
               disabled={loading || lockoutState.isLocked}
-              className="input-style text-xs"
+              className="input-style w-full text-xs"
             />
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">
-                {t("Password")}{" *"}
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-xs font-medium text-fg-muted">
+                {t("Password")} *
               </label>
               <Link
                 href={tenantUrl('/auth/student/recovery')}
-                className="text-xs font-medium text-primary hover:underline transition"
+                className="text-xs text-primary hover:underline"
               >
-                {t("Forgot Password?")}
+                {t("Forgot password?")}
               </Link>
             </div>
             <div className="relative">
@@ -200,14 +174,14 @@ export default function StudentLoginPage() {
                 value={password}
                 onChange={(e: any) => setPassword(e.target.value)}
                 disabled={loading || lockoutState.isLocked}
-                className="input-style pr-12 text-xs"
+                className="input-style w-full pr-12 text-xs"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-fg-subtle hover:text-fg cursor-pointer select-none transition-colors"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-medium text-fg-subtle hover:text-fg cursor-pointer select-none"
               >
-                {showPassword ? 'Hide' : 'Show'}
+                {showPassword ? t('Hide') : t('Show')}
               </button>
             </div>
           </div>
@@ -215,25 +189,18 @@ export default function StudentLoginPage() {
           <button
             type="submit"
             disabled={loading || lockoutState.isLocked}
-            className="w-full magic-btn-primary py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
+            className="w-full magic-btn-primary py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
           >
-            {loading ? 'Authenticating Credentials...' : 'Student Portal →'}
+            {loading ? t('Signing in...') : t('Sign In')}
           </button>
-
-          <div className="text-center text-xs text-fg-muted pt-3 border-t border-border">
-            {t("Received your enrollment invitation?")}{' '}
-            <Link href={tenantUrl('/auth/student/setup')} className="font-semibold text-primary hover:underline">
-              {t("Setup your account here")}
-            </Link>
-          </div>
         </form>
 
-        <div className="pt-3 border-t border-border flex items-center justify-between text-xs text-fg-muted">
-          <Link href={tenantUrl('/auth/access')} className="hover:text-fg transition-colors">
-            {"← "}{t("Switch Role")}
+        <div className="pt-2 border-t border-border flex items-center justify-between text-xs text-fg-muted">
+          <Link href={tenantUrl('/auth')} className="hover:text-fg hover:underline">
+            {t("Back")}
           </Link>
-          <Link href={tenantUrl('/')} className="hover:text-fg transition-colors">
-            {t("Homepage")}
+          <Link href={tenantUrl('/auth/student/setup')} className="text-primary hover:underline">
+            {t("Account Setup")}
           </Link>
         </div>
       </div>

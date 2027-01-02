@@ -142,52 +142,24 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="w-full min-h-screen flex flex-col items-center justify-center py-12 px-4 sm:px-6 lg:px-8 animate-fade-in">
-      <div className="w-full max-w-md magic-card p-6 sm:p-8 shadow-xs space-y-6 animate-fade-up">
-        <div className="text-center space-y-2 border-b border-border pb-5">
-          {website?.logo && (
-            <img
-              src={website.logo}
-              alt={website.name || 'Campus Logo'}
-              className="h-10 w-auto mx-auto object-contain mb-2"
-            />
-          )}
-          <span className="magic-pill magic-pill-primary">
-            {website?.name || t("Admin Desk")}
-          </span>
-          <h1 className="text-xl sm:text-2xl font-semibold text-fg tracking-tight pt-1">
-            {t("Admin Portal Login")}
-          </h1>
-          <p className="text-xs text-fg-muted">
-            {t("Log in to access")}{' '}{website?.name || 'institution'} operational desks & management workstations.
-          </p>
-        </div>
+    <div className="w-full min-h-screen flex flex-col items-center justify-center p-4">
+      <div className="w-full max-w-sm bg-surface border border-border p-5 space-y-4">
+        <h1 className="text-sm font-bold text-fg border-b border-border pb-2">
+          {step === '2fa' ? t("Verify Code") : t("Login")}
+        </h1>
 
         {lockoutError && (
-          <div className="p-3.5 bg-primary-soft border border-primary-border rounded-lg flex items-start gap-2.5">
-            <FiAlertCircle className="text-primary mt-0.5 shrink-0" />
-            <div className="text-xs text-primary">
-              {lockoutError}
-            </div>
+          <div className="p-2.5 bg-primary-soft border border-primary-border flex items-start gap-2 text-xs text-primary">
+            <FiAlertCircle className="mt-0.5 shrink-0" />
+            <div>{lockoutError}</div>
           </div>
         )}
 
         {step === '2fa' ? (
-          <form onSubmit={handleOtpSubmit} className="space-y-4">
-            <div className="p-3.5 bg-primary-soft border border-primary-border rounded-lg text-center space-y-1">
-              <span className="magic-pill magic-pill-primary text-[10px] uppercase tracking-wider">
-                {t("Two-Factor Security Verification")}
-              </span>
-              <p className="text-xs text-fg-muted pt-1">
-                {t("A 6-digit passcode was dispatched to")}{' '}
-                <strong className="text-fg font-medium">{maskedTarget || identifier}</strong>{' '}
-                {t("via EMAIL.")}
-              </p>
-            </div>
-
+          <form onSubmit={handleOtpSubmit} className="space-y-3">
             <div>
-              <label className="block text-xs font-medium text-fg-muted uppercase tracking-wider mb-1.5">
-                {t("6-Digit Security Code")}{" *"}
+              <label className="block text-xs font-medium text-fg-muted mb-1">
+                {t("6-Digit Code")} ({maskedTarget || identifier}) *
               </label>
               <input
                 type="text"
@@ -197,43 +169,42 @@ export default function AdminLoginPage() {
                 value={twoFactorCode}
                 onChange={(e: any) => setTwoFactorCode(e.target.value.replace(/[^0-9]/g, ''))}
                 disabled={loading}
-                placeholder="123456"
-                className="input-style text-center text-lg font-mono tracking-widest tabular-nums"
+                className="input-style w-full text-center text-base font-mono tracking-widest tabular-nums"
               />
             </div>
 
             <button
               type="submit"
               disabled={loading || twoFactorCode.length !== 6}
-              className="w-full magic-btn-primary py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
+              className="w-full magic-btn-primary py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
-              {loading ? 'Verifying Code...' : 'Authenticate & Enter Desk →'}
+              {loading ? t('Verifying...') : t('Verify')}
             </button>
 
-            <div className="flex items-center justify-between pt-3 border-t border-border text-xs">
+            <div className="flex items-center justify-between pt-2 border-t border-border text-xs">
               <button
                 type="button"
                 onClick={() => setStep('credentials')}
-                className="text-fg-muted hover:text-fg cursor-pointer transition-colors"
+                className="text-fg-muted hover:text-fg hover:underline cursor-pointer"
               >
-                {"← "}{t("Back to credentials")}
+                {t("Back")}
               </button>
 
               <button
                 type="button"
                 onClick={() => handleResendCode(channel)}
                 disabled={resending || cooldown > 0}
-                className="text-primary hover:underline font-semibold cursor-pointer disabled:opacity-50 tabular-nums"
+                className="text-primary hover:underline font-medium cursor-pointer disabled:opacity-50 tabular-nums"
               >
-                {cooldown > 0 ? `Resend in ${cooldown}s` : (resending ? 'Sending...' : 'Resend Code')}
+                {cooldown > 0 ? `${cooldown}s` : (resending ? t('Sending...') : t('Resend'))}
               </button>
             </div>
           </form>
         ) : (
-          <form onSubmit={(e: any) => handleCredentialsSubmit(e)} className="space-y-4">
+          <form onSubmit={(e: any) => handleCredentialsSubmit(e)} className="space-y-3">
             <div>
-              <label className="block text-xs font-medium text-fg-muted uppercase tracking-wider mb-1.5">
-                {t("Admin Email Address or Phone Number")}{" *"}
+              <label className="block text-xs font-medium text-fg-muted mb-1">
+                {t("Email or Phone")} *
               </label>
               <input
                 type="text"
@@ -242,20 +213,20 @@ export default function AdminLoginPage() {
                 value={identifier}
                 onChange={(e: any) => setIdentifier(e.target.value)}
                 disabled={loading}
-                className="input-style text-xs"
+                className="input-style w-full text-xs"
               />
             </div>
 
             <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">
-                  {t("Password")}{" *"}
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-xs font-medium text-fg-muted">
+                  {t("Password")} *
                 </label>
                 <Link
                   href={tenantUrl('/auth/access/admin/recovery')}
-                  className="text-xs font-medium text-primary hover:underline transition"
+                  className="text-xs text-primary hover:underline"
                 >
-                  {t("Forgot Password?")}
+                  {t("Forgot password?")}
                 </Link>
               </div>
               <div className="relative">
@@ -266,14 +237,14 @@ export default function AdminLoginPage() {
                   value={password}
                   onChange={(e: any) => setPassword(e.target.value)}
                   disabled={loading}
-                  className="input-style pr-10 text-xs"
+                  className="input-style w-full pr-10 text-xs"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-fg-subtle hover:text-fg cursor-pointer transition-colors"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-fg-subtle hover:text-fg cursor-pointer"
                 >
-                  {showPassword ? <FiEyeOff size={16} /> : <FiEye size={16} />}
+                  {showPassword ? <FiEyeOff size={14} /> : <FiEye size={14} />}
                 </button>
               </div>
             </div>
@@ -281,19 +252,16 @@ export default function AdminLoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full magic-btn-primary py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
+              className="w-full magic-btn-primary py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
-              {loading ? 'Authenticating...' : 'Login to Admin Desk →'}
+              {loading ? t('Signing in...') : t('Sign In')}
             </button>
           </form>
         )}
 
-        <div className="pt-4 flex items-center justify-between text-xs text-fg-muted border-t border-border">
-          <Link href={tenantUrl('/auth/access')} className="hover:text-fg transition-colors">
-            {"← "}{t("Switch Role")}
-          </Link>
-          <Link href={tenantUrl('/')} className="hover:text-fg transition-colors">
-            {t("Homepage")}
+        <div className="pt-2 border-t border-border flex items-center justify-between text-xs text-fg-muted">
+          <Link href={tenantUrl('/auth/access')} className="hover:text-fg hover:underline">
+            {t("Back")}
           </Link>
         </div>
       </div>

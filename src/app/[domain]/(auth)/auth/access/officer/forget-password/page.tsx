@@ -85,69 +85,50 @@ function OfficerForgetPasswordContent() {
             setResetLoading(false);
         }
     };
-    return (<div className="w-full min-h-screen flex flex-col items-center justify-center py-12 px-4 sm:px-6 animate-fade-in">
-      <div className="w-full max-w-md magic-card p-6 sm:p-8 shadow-xs space-y-6 animate-fade-up">
+    return (<div className="w-full min-h-screen flex flex-col items-center justify-center p-4">
+      <div className="w-full max-w-sm bg-surface border border-border p-5 space-y-4">
+        <h1 className="text-sm font-bold text-fg border-b border-border pb-2">
+          {step === 'reset' ? t('Reset Password') : t('Password Recovery')}
+        </h1>
 
-        <div className="text-center space-y-2 border-b border-border pb-5">
-          {website?.logo && (
-            <img
-              src={website.logo}
-              alt={website.name || 'Campus Logo'}
-              className="h-10 w-auto mx-auto object-contain mb-2"
-            />
-          )}
-          <span className="magic-pill magic-pill-primary">
-            {website?.name || t("Officer Recovery")}
-          </span>
-          <h1 className="text-xl sm:text-2xl font-semibold text-fg tracking-tight pt-1">
-            {step === 'reset' ? 'Reset Officer Password' : 'Officer Password Recovery'}
-          </h1>
-          <p className="text-xs text-fg-muted">
-            {step === 'reset'
-            ? 'Enter your recovery code and establish a new secure password.'
-            : 'Enter your registered officer email to receive a secure recovery code.'}
-          </p>
-        </div>
-
-        {step === 'reset' ? (<form onSubmit={handleResetSubmit} className="space-y-4">
+        {step === 'reset' ? (<form onSubmit={handleResetSubmit} className="space-y-3">
             {!tokenParam && (<div>
-                <label className="block text-xs font-medium text-fg-muted uppercase tracking-wider mb-1.5">
-                  {t("Recovery Passcode")}{" *"}</label>
-                <input type="text" required value={token} onChange={(e: any) => setToken(e.target.value)} className="input-style text-xs font-mono"/>
+                <label className="block text-xs font-medium text-fg-muted mb-1">
+                  {t("Recovery Code")} *</label>
+                <input type="text" required value={token} onChange={(e: any) => setToken(e.target.value)} className="input-style w-full text-xs font-mono"/>
               </div>)}
 
             <div>
-              <label className="block text-xs font-medium text-fg-muted uppercase tracking-wider mb-1.5">
-                {t("New Password")}{" *"}</label>
-              <input type="password" required minLength={6} value={newPassword} onChange={(e: any) => setNewPassword(e.target.value)} className="input-style text-xs"/>
+              <label className="block text-xs font-medium text-fg-muted mb-1">
+                {t("New Password")} *</label>
+              <input type="password" required minLength={6} value={newPassword} onChange={(e: any) => setNewPassword(e.target.value)} className="input-style w-full text-xs"/>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-fg-muted uppercase tracking-wider mb-1.5">
-                {t("Confirm New Password")}{" *"}</label>
-              <input type="password" required minLength={6} value={confirmPassword} onChange={(e: any) => setConfirmPassword(e.target.value)} className="input-style text-xs"/>
+              <label className="block text-xs font-medium text-fg-muted mb-1">
+                {t("Confirm Password")} *</label>
+              <input type="password" required minLength={6} value={confirmPassword} onChange={(e: any) => setConfirmPassword(e.target.value)} className="input-style w-full text-xs"/>
             </div>
 
-            <button type="submit" disabled={resetLoading} className="w-full magic-btn-primary py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-50">
-              {resetLoading ? 'Saving New Password...' : 'Update Password & Return to Login'}
+            <button type="submit" disabled={resetLoading} className="w-full magic-btn-primary py-2 text-xs font-semibold cursor-pointer disabled:opacity-50">
+              {resetLoading ? t('Updating...') : t('Reset Password')}
             </button>
-          </form>) : (<form onSubmit={handleRequestSubmit} className="space-y-4">
+          </form>) : (<form onSubmit={handleRequestSubmit} className="space-y-3">
             <div>
-              <label className="block text-xs font-medium text-fg-muted uppercase tracking-wider mb-1.5">
-                {t("Registered Officer Email")}{" *"}</label>
-              <input type="email" required value={email} onChange={(e: any) => setEmail(e.target.value)} className="input-style text-xs"/>
+              <label className="block text-xs font-medium text-fg-muted mb-1">
+                {t("Email")} *</label>
+              <input type="email" required value={email} onChange={(e: any) => setEmail(e.target.value)} className="input-style w-full text-xs"/>
             </div>
 
-            <button type="submit" disabled={requestLoading} className="w-full magic-btn-primary py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-50">
-              {requestLoading ? 'Dispatching Recovery Code...' : 'Send Password Recovery Code'}
+            <button type="submit" disabled={requestLoading} className="w-full magic-btn-primary py-2 text-xs font-semibold cursor-pointer disabled:opacity-50">
+              {requestLoading ? t('Sending...') : t('Send Code')}
             </button>
           </form>)}
 
-        <div className="border-t border-border pt-4 text-center">
-          <Link href={tenantUrl('/auth/access/officer/login')} className="text-xs text-fg-muted hover:text-primary font-medium transition-colors">
-            {"← "}{t("Back to Officer Portal Login")}</Link>
+        <div className="border-t border-border pt-2 text-xs">
+          <Link href={tenantUrl('/auth/access/officer/login')} className="text-primary hover:underline">
+            {t("Back to Login")}</Link>
         </div>
-
       </div>
     </div>);
 }

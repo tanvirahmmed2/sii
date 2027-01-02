@@ -52,23 +52,23 @@ export default function CreatorNavbar({
   };
 
   return (
-    <nav className="w-full flex flex-row items-center justify-between glass px-4 h-12 sticky top-0 z-30 border-b border-border text-xs">
-      <div className="flex items-center gap-3">
+    <nav className="fixed top-0 left-0 right-0 w-full flex flex-row items-center justify-between bg-surface px-3 h-11 z-40 border-b border-border text-xs">
+      <div className="flex items-center gap-2">
         <button
           type="button"
           onClick={onToggleSidebar}
-          className="md:hidden magic-btn-secondary px-2.5 py-1 text-xs cursor-pointer"
+          className="md:hidden inline-flex items-center justify-center h-7 px-2 border border-border bg-surface-muted text-fg text-xs font-medium cursor-pointer"
           aria-label={t('Toggle navigation menu')}
         >
           {t('Menu')}
         </button>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           <Link
             href={`/creator/${creatorId}`}
-            className="text-sm font-semibold tracking-tight text-fg hover:text-primary transition-colors"
+            className="text-xs sm:text-[13px] font-bold text-fg hover:text-primary"
           >
-            {t('Studio')}
+            {t('Creator Panel')}
           </Link>
 
           {websites.length > 0 && (
@@ -76,7 +76,7 @@ export default function CreatorNavbar({
               <button
                 type="button"
                 onClick={() => setWebsiteDropdownOpen((p: any) => !p)}
-                className="flex items-center gap-1.5 bg-surface-muted hover:bg-surface-hover border border-border hover:border-border-hover px-2.5 py-1 rounded-md text-xs text-fg font-medium transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 bg-surface-muted hover:bg-surface-hover border border-border px-2 h-7 text-xs text-fg font-medium cursor-pointer"
               >
                 <span className="font-medium text-fg truncate max-w-[140px]">
                   {primaryWebsite?.subdomain}
@@ -90,15 +90,15 @@ export default function CreatorNavbar({
                     className="fixed inset-0 z-40"
                     onClick={() => setWebsiteDropdownOpen(false)}
                   />
-                  <div className="absolute left-0 mt-1.5 w-64 magic-card p-2 z-50 shadow-lg">
-                    <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-fg-subtle border-b border-border">
+                  <div className="absolute left-0 mt-1 w-64 bg-surface border border-border p-2 z-50">
+                    <div className="px-2 py-1 text-[10px] font-bold uppercase text-fg-subtle border-b border-border">
                       Websites ({websites.length})
                     </div>
-                    <div className="max-h-56 overflow-y-auto space-y-1 py-1">
+                    <div className="max-h-56 overflow-y-auto divide-y divide-border py-1">
                       {websites.map((w: any) => (
                         <div
                           key={w.id}
-                          className="flex items-center justify-between p-1.5 rounded-md hover:bg-surface-hover transition-colors"
+                          className="flex items-center justify-between p-1.5 hover:bg-surface-hover"
                         >
                           <div className="min-w-0 pr-2">
                             <p className="text-xs font-medium text-fg truncate">{w.name}</p>
@@ -120,7 +120,7 @@ export default function CreatorNavbar({
                       <Link
                         href={`/creator/${creatorId}/workspace`}
                         onClick={() => setWebsiteDropdownOpen(false)}
-                        className="magic-btn-secondary w-full py-1 text-xs"
+                        className="magic-btn-secondary w-full py-1 text-xs text-center block"
                       >
                         {t('Manage All Websites')}
                       </Link>
@@ -133,20 +133,20 @@ export default function CreatorNavbar({
         </div>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5">
         <LanguageSwitcher scope="platform" variant="compact" />
         {hasActiveSub ? (
           <button
             type="button"
             onClick={onOpenCreateWebsite}
-            className="magic-btn-primary px-2.5 py-1 text-xs cursor-pointer"
+            className="magic-btn-primary px-2 h-7 text-xs cursor-pointer"
           >
             {t('nav.newWebsite')}
           </button>
         ) : (
           <Link
             href={`/creator/${creatorId}/purchases`}
-            className="magic-btn-primary px-2.5 py-1 text-xs"
+            className="magic-btn-primary px-2 h-7 inline-flex items-center text-xs"
           >
             {t('nav.selectPlan')}
           </Link>
@@ -157,7 +157,7 @@ export default function CreatorNavbar({
             href={`/${primaryWebsite.subdomain}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="hidden lg:inline-flex magic-btn-secondary px-2.5 py-1 text-xs"
+            className="hidden lg:inline-flex items-center magic-btn-secondary px-2 h-7 text-xs"
           >
             {t('nav.liveSite')}
           </a>
@@ -165,7 +165,7 @@ export default function CreatorNavbar({
 
         <Link
           href={`/creator/${creatorId}/updates`}
-          className="magic-btn-secondary px-2.5 py-1 text-xs"
+          className="inline-flex items-center gap-1 h-7 px-2 border border-border bg-surface text-fg hover:bg-surface-hover text-xs font-medium"
           title="Product Updates"
         >
           <span>{t('nav.updates')}</span>
@@ -185,14 +185,14 @@ export default function CreatorNavbar({
           resolveLink={(raw) =>
             raw && creatorId ? raw.replace(/\{creatorId\}/g, String(creatorId)) : raw || null
           }
-          buttonClassName="relative magic-btn-secondary px-2 py-1 text-xs cursor-pointer"
+          buttonClassName="relative inline-flex items-center h-7 px-2 border border-border bg-surface text-fg hover:bg-surface-hover text-xs cursor-pointer"
         />
 
         <div className="relative">
           <button
             type="button"
             onClick={() => setProfileDropdownOpen((p: any) => !p)}
-            className="flex items-center gap-1.5 bg-surface-muted hover:bg-surface-hover border border-border hover:border-border-hover px-2.5 py-1 rounded-md text-xs text-fg font-medium transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 bg-surface-muted hover:bg-surface-hover border border-border px-2 h-7 text-xs text-fg font-medium cursor-pointer"
           >
             <span className="font-medium text-fg max-w-[100px] truncate">
               {creator?.name || 'Account'}
@@ -206,11 +206,11 @@ export default function CreatorNavbar({
                 className="fixed inset-0 z-40"
                 onClick={() => setProfileDropdownOpen(false)}
               />
-              <div className="absolute right-0 mt-1.5 w-56 magic-card p-2 z-50 shadow-lg">
+              <div className="absolute right-0 mt-1 w-56 bg-surface border border-border p-2 z-50">
                 <div className="px-2 py-1.5 border-b border-border space-y-1">
-                  <p className="text-xs font-semibold text-fg truncate">{creator?.name}</p>
+                  <p className="text-xs font-bold text-fg truncate">{creator?.name}</p>
                   <p className="text-[10px] text-fg-muted font-mono truncate">{creator?.email}</p>
-                  <span className="magic-pill text-[10px]">
+                  <span className="magic-pill text-[10px] inline-block">
                     {activeSubscription?.package_name || 'Creator Tier'}
                   </span>
                 </div>
@@ -219,21 +219,21 @@ export default function CreatorNavbar({
                   <Link
                     href={`/creator/${creatorId}/profile`}
                     onClick={() => setProfileDropdownOpen(false)}
-                    className="block px-2 py-1.5 rounded-md text-fg-muted hover:text-fg hover:bg-surface-hover font-normal transition-colors"
+                    className="block px-2 py-1.5 text-fg-muted hover:text-fg hover:bg-surface-hover"
                   >
                     {t('Profile')}
                   </Link>
                   <Link
                     href={`/creator/${creatorId}/purchases`}
                     onClick={() => setProfileDropdownOpen(false)}
-                    className="block px-2 py-1.5 rounded-md text-fg-muted hover:text-fg hover:bg-surface-hover font-normal transition-colors"
+                    className="block px-2 py-1.5 text-fg-muted hover:text-fg hover:bg-surface-hover"
                   >
                     {t('Purchases & Plan')}
                   </Link>
                   <Link
                     href={`/creator/${creatorId}/settings`}
                     onClick={() => setProfileDropdownOpen(false)}
-                    className="block px-2 py-1.5 rounded-md text-fg-muted hover:text-fg hover:bg-surface-hover font-normal transition-colors"
+                    className="block px-2 py-1.5 text-fg-muted hover:text-fg hover:bg-surface-hover"
                   >
                     {t('Security & Sessions')}
                   </Link>
@@ -243,7 +243,7 @@ export default function CreatorNavbar({
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="w-full text-left px-2 py-1.5 rounded-md text-xs font-medium text-primary hover:bg-primary-soft transition-colors cursor-pointer"
+                    className="w-full text-left px-2 py-1.5 text-xs font-semibold text-primary hover:bg-primary-soft cursor-pointer"
                   >
                     {t('Sign Out')}
                   </button>

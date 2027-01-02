@@ -71,57 +71,41 @@ export default function LearnerLoginPage() {
   };
 
   return (
-    <div className="w-full min-h-screen flex flex-col items-center justify-center py-12 px-4 sm:px-6 lg:px-8 animate-fade-in">
-      <div className="w-full max-w-md magic-card p-6 sm:p-8 shadow-xs space-y-6 animate-fade-up">
-        <div className="text-center space-y-2 border-b border-border pb-5">
-          {website?.logo && (
-            <img
-              src={website.logo}
-              alt={website.name || 'Campus Logo'}
-              className="h-10 w-auto mx-auto object-contain mb-2"
-            />
-          )}
-          <span className="magic-pill magic-pill-primary">
-            {website?.name || t("Course Portal")}
-          </span>
-          <h1 className="text-xl sm:text-2xl font-semibold text-fg tracking-tight pt-1">
-            {t("Course Learner Login")}
-          </h1>
-          <p className="text-xs text-fg-muted">
-            {t("Sign in with your Enrollment ID (CRS-... or LRN-...) or registered email address.")}
-          </p>
-        </div>
+    <div className="w-full min-h-screen flex flex-col items-center justify-center p-4">
+      <div className="w-full max-w-sm bg-surface border border-border p-5 space-y-4">
+        <h1 className="text-sm font-bold text-fg border-b border-border pb-2">
+          {t("Login")}
+        </h1>
 
         {lockoutState.isLocked && (
-          <div className="p-3.5 rounded-lg bg-primary-soft border border-primary-border text-xs text-primary space-y-1">
-            <p className="font-semibold">{lockoutState.message}</p>
-            <p className="font-mono tabular-nums">{t("Retry in")}{":"}{' '}{formatTimer(lockoutState.remainingSeconds)}</p>
+          <div className="p-2.5 bg-primary-soft border border-primary-border text-xs text-primary space-y-1">
+            <p className="font-medium">{lockoutState.message}</p>
+            <p className="font-mono tabular-nums">{t("Time Remaining")}: {formatTimer(lockoutState.remainingSeconds)}</p>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-fg-muted uppercase tracking-wider">
-              {t("Enrollment ID or Email Address")}
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <div>
+            <label className="block text-xs font-medium text-fg-muted mb-1">
+              {t("Enrollment ID or Email")} *
             </label>
             <input
               type="text"
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
-              placeholder={t("CRS-2026-XXXXXX or you@example.com")}
-              className="input-style text-xs"
+              className="input-style w-full text-xs"
               required
             />
           </div>
 
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-medium text-fg-muted uppercase tracking-wider block">
-                {t("Password")}
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-xs font-medium text-fg-muted">
+                {t("Password")} *
               </label>
               <Link
                 href={tenantUrl('/auth/learner/recovery')}
-                className="text-xs text-primary hover:underline font-medium transition"
+                className="text-xs text-primary hover:underline"
               >
                 {t("Forgot password?")}
               </Link>
@@ -131,16 +115,15 @@ export default function LearnerLoginPage() {
                 type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder={t("Enter password sent to your email")}
-                className="input-style pr-16 text-xs"
+                className="input-style w-full pr-12 text-xs"
                 required
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-fg-subtle hover:text-fg cursor-pointer transition-colors"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-medium text-fg-subtle hover:text-fg cursor-pointer"
               >
-                {showPassword ? 'Hide' : 'Show'}
+                {showPassword ? t('Hide') : t('Show')}
               </button>
             </div>
           </div>
@@ -148,24 +131,19 @@ export default function LearnerLoginPage() {
           <button
             type="submit"
             disabled={loading || lockoutState.isLocked}
-            className="w-full magic-btn-primary py-2.5 min-h-[38px] text-xs font-semibold cursor-pointer disabled:opacity-50"
+            className="w-full magic-btn-primary py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
           >
-            {loading ? 'Signing in...' : 'Access My Courses'}
+            {loading ? t('Signing in...') : t('Sign In')}
           </button>
         </form>
 
-        <div className="pt-4 border-t border-border flex flex-col gap-2 text-center text-xs">
-          <Link href={tenantUrl('/courses')} className="text-primary hover:underline font-semibold">
-            {t("Browse & Enroll in Courses")}{" →"}
+        <div className="pt-2 border-t border-border flex items-center justify-between text-xs text-fg-muted">
+          <Link href={tenantUrl('/auth')} className="hover:text-fg hover:underline">
+            {t("Back")}
           </Link>
-          <div className="flex items-center justify-between text-fg-muted pt-1">
-            <Link href={tenantUrl('/auth/student/login')} className="hover:text-fg hover:underline transition-colors">
-              {t("Institutional Student Login")}
-            </Link>
-            <Link href={tenantUrl('/')} className="hover:text-fg hover:underline transition-colors">
-              {"← "}{t("Homepage")}
-            </Link>
-          </div>
+          <Link href={tenantUrl('/courses')} className="text-primary hover:underline">
+            {t("Courses")}
+          </Link>
         </div>
       </div>
     </div>

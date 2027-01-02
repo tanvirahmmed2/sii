@@ -36,18 +36,18 @@ export default function DeveloperLayout({ children }: any) {
   const isAllowed = !segments[1] || isDeveloperLinkAllowed({ href: pathname }, user);
 
   if (!isAllowed) {
-    return (<div className="min-h-screen w-full bg-bg text-fg flex antialiased">
-      <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} currentUser={user}/>
-      <div className="flex-1 flex flex-col min-w-0 w-full">
-        <Navbar onToggleSidebar={() => setSidebarOpen((prev: any) => !prev)} currentUser={user}/>
-        <main className="flex-1 p-6 flex items-center justify-center">
-          <div className="max-w-md w-full magic-card p-6 text-center space-y-3">
-            <h2 className="text-sm font-semibold text-fg tracking-tight">{t("Access Restricted")}</h2>
-            <p className="text-xs font-normal text-fg-muted">
+    return (<div data-panel-theme="classic" className="min-h-screen w-full bg-bg-subtle text-fg flex flex-col">
+      <Navbar onToggleSidebar={() => setSidebarOpen((prev: any) => !prev)} currentUser={user}/>
+      <div className="flex flex-1 pt-11 min-h-[calc(100vh-2.75rem)]">
+        <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} currentUser={user}/>
+        <main className="flex-1 p-4 flex items-center justify-center">
+          <div className="max-w-md w-full bg-surface border border-border p-6 text-center space-y-3">
+            <h2 className="text-base font-bold text-fg border-b border-border pb-2">{t("Access Restricted")}</h2>
+            <p className="text-xs text-fg-muted">
               Your account ({user.roleName || user.role_name || user.role || 'Developer'}) does not have permission to access the module <span className="font-mono">/{moduleName}</span>.
             </p>
             <div className="pt-2">
-              <Link href="/developer" className="magic-btn-primary text-xs">
+              <Link href="/developer" className="magic-btn-primary text-xs inline-block">
                 {t("Return to Overview")}
               </Link>
             </div>
@@ -59,15 +59,14 @@ export default function DeveloperLayout({ children }: any) {
 
   const isBuilder = pathname.includes('/builder');
   if (isBuilder) {
-    return <div className="h-screen w-screen overflow-hidden bg-bg text-fg">{children}</div>;
+    return <div data-studio-canvas="true" className="h-screen w-screen overflow-hidden bg-bg text-fg">{children}</div>;
   }
 
-  return (<div className="min-h-screen w-full bg-bg text-fg flex antialiased">
-    <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} currentUser={user}/>
-
-    <div className="flex-1 flex flex-col min-w-0 w-full">
-      <Navbar onToggleSidebar={() => setSidebarOpen((prev: any) => !prev)} currentUser={user}/>
-      <main className="flex-1 p-4 sm:p-6 w-full space-y-4">
+  return (<div data-panel-theme="classic" className="min-h-screen w-full bg-bg-subtle text-fg flex flex-col">
+    <Navbar onToggleSidebar={() => setSidebarOpen((prev: any) => !prev)} currentUser={user}/>
+    <div className="flex flex-1 pt-11 min-h-[calc(100vh-2.75rem)]">
+      <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} currentUser={user}/>
+      <main className="flex-1 min-w-0 p-4 w-full space-y-4">
         {children}
       </main>
     </div>

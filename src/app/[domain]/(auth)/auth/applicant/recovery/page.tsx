@@ -89,85 +89,66 @@ function RecoveryForm() {
   };
 
   return (
-    <div className="w-full min-h-screen flex flex-col items-center justify-center py-12 px-4 sm:px-6 lg:px-8 animate-fade-in">
-      <div className="w-full max-w-md magic-card p-6 sm:p-8 shadow-xs space-y-6 animate-fade-up">
-        <div className="text-center space-y-2 border-b border-border pb-5">
-          {website?.logo && (
-            <img
-              src={website.logo}
-              alt={website.name || 'Campus Logo'}
-              className="h-10 w-auto mx-auto object-contain mb-2"
-            />
-          )}
-          <span className="magic-pill magic-pill-primary">
-            {website?.name || t("Applicant Recovery")}
-          </span>
-          <h1 className="text-xl sm:text-2xl font-semibold text-fg tracking-tight pt-1">
-            {t("Applicant Password Recovery")}
-          </h1>
-          <p className="text-xs text-fg-muted">
-            {step === 'request'
-              ? 'Request a 6-digit recovery code via your registered email.'
-              : 'Enter the recovery code and choose a new password.'}
-          </p>
-        </div>
+    <div className="w-full min-h-screen flex flex-col items-center justify-center p-4">
+      <div className="w-full max-w-sm bg-surface border border-border p-5 space-y-4">
+        <h1 className="text-sm font-bold text-fg border-b border-border pb-2">
+          {step === 'request' ? t("Password Recovery") : t("Reset Password")}
+        </h1>
 
         {step === 'request' ? (
-          <form onSubmit={handleRequestCode} className="space-y-4">
+          <form onSubmit={handleRequestCode} className="space-y-3">
             <div>
-              <label className="block text-xs font-medium text-fg-muted uppercase tracking-wider mb-1.5">
-                {t("Registered Email")}
+              <label className="block text-xs font-medium text-fg-muted mb-1">
+                {t("Email")} *
               </label>
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder={t("applicant@example.com")}
-                className="input-style text-xs"
+                className="input-style w-full text-xs"
               />
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full magic-btn-primary py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
+              className="w-full magic-btn-primary py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
-              {loading ? 'Sending...' : 'Send Recovery Code'}
+              {loading ? t('Sending...') : t('Send Code')}
             </button>
           </form>
         ) : (
-          <form onSubmit={handleReset} className="space-y-4">
+          <form onSubmit={handleReset} className="space-y-3">
             <div>
-              <label className="block text-xs font-medium text-fg-muted uppercase tracking-wider mb-1.5">
-                {t("Registered Email")}
+              <label className="block text-xs font-medium text-fg-muted mb-1">
+                {t("Email")} *
               </label>
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="input-style text-xs"
+                className="input-style w-full text-xs"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-fg-muted uppercase tracking-wider mb-1.5">
-                {t("6-Digit Recovery Code")}
+              <label className="block text-xs font-medium text-fg-muted mb-1">
+                {t("Recovery Code")} *
               </label>
               <input
                 type="text"
                 required
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
-                placeholder="123456"
-                className="input-style text-center font-mono tracking-widest text-lg tabular-nums"
+                className="input-style w-full text-center font-mono tracking-widest text-base tabular-nums"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-fg-muted uppercase tracking-wider mb-1.5">
-                New Password (min 8 characters)
+              <label className="block text-xs font-medium text-fg-muted mb-1">
+                {t("New Password")} *
               </label>
               <input
                 type="password"
@@ -175,13 +156,13 @@ function RecoveryForm() {
                 minLength={8}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                className="input-style text-xs"
+                className="input-style w-full text-xs"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-fg-muted uppercase tracking-wider mb-1.5">
-                {t("Confirm New Password")}
+              <label className="block text-xs font-medium text-fg-muted mb-1">
+                {t("Confirm Password")} *
               </label>
               <input
                 type="password"
@@ -189,7 +170,7 @@ function RecoveryForm() {
                 minLength={8}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                className="input-style text-xs"
+                className="input-style w-full text-xs"
               />
             </div>
 
@@ -197,24 +178,24 @@ function RecoveryForm() {
               <button
                 type="button"
                 onClick={() => setStep('request')}
-                className="magic-btn-secondary py-2.5 px-3 text-xs font-semibold cursor-pointer"
+                className="magic-btn-secondary py-2 px-3 text-xs cursor-pointer"
               >
                 {t("Back")}
               </button>
               <button
                 type="submit"
                 disabled={loading}
-                className="flex-1 magic-btn-primary py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                className="flex-1 magic-btn-primary py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
               >
-                {loading ? 'Updating...' : 'Reset Password'}
+                {loading ? t('Updating...') : t('Reset Password')}
               </button>
             </div>
           </form>
         )}
 
-        <div className="pt-4 border-t border-border text-center text-xs text-fg-muted">
-          <Link href={tenantUrl('/auth/applicant/login')} className="text-primary font-semibold hover:underline">
-            {t("Return to Applicant Sign In")}
+        <div className="pt-2 border-t border-border text-xs">
+          <Link href={tenantUrl('/auth/applicant/login')} className="text-primary hover:underline">
+            {t("Back to Login")}
           </Link>
         </div>
       </div>

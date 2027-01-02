@@ -91,32 +91,31 @@ export default function LearnerShell({ children }: { children: React.ReactNode }
   }, [sidebarOpen]);
 
   return (
-    <div className="min-h-screen bg-bg-subtle text-fg flex flex-col transition-colors">
-      <nav className="fixed top-0 left-0 right-0 h-14 bg-surface/95 backdrop-blur-md border-b border-border flex items-center justify-between gap-2 px-4 md:px-6 z-40 transition-colors">
-        <div className="flex items-center gap-3 min-w-0 flex-1">
+    <div data-panel-theme="classic" className="min-h-screen bg-bg-subtle text-fg flex flex-col">
+      <nav className="fixed top-0 left-0 right-0 h-11 bg-surface border-b border-border flex items-center justify-between gap-2 px-3 z-40">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           <button
             type="button"
             onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="inline-flex items-center justify-center h-8 px-2.5 text-xs font-medium rounded-md border border-border bg-surface text-fg-muted hover:bg-surface-hover hover:text-fg md:hidden shrink-0 cursor-pointer transition-colors"
+            className="inline-flex items-center justify-center h-7 px-2 text-xs font-medium border border-border bg-surface text-fg-muted hover:bg-surface-hover hover:text-fg md:hidden shrink-0 cursor-pointer"
           >
             {t("Menu")}</button>
-          <Link href={tenantUrl('/learner')} className="font-semibold tracking-tight text-fg text-xs sm:text-sm flex items-center gap-2 min-w-0">
-            <span className="h-2 w-2 rounded-full bg-primary inline-block shrink-0" />
-            <span className="truncate">{website?.name ? `${website.name} — Learner Portal` : 'Course Learner Portal'}</span>
+          <Link href={tenantUrl('/learner')} className="font-bold text-fg text-xs sm:text-[13px] flex items-center gap-2 min-w-0">
+            <span className="truncate">{website?.name ? `${website.name} — Learner Panel` : 'Learner Panel'}</span>
           </Link>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           <LanguageSwitcher scope="website" variant="compact" />
           <button
             type="button"
             onClick={toggleTheme}
-            className="inline-flex items-center justify-center h-8 px-2.5 rounded-md border border-border bg-surface text-fg-muted hover:bg-surface-hover hover:text-fg text-xs font-medium cursor-pointer transition-colors"
+            className="inline-flex items-center justify-center h-7 px-2 border border-border bg-surface-muted text-fg hover:bg-surface-hover text-xs font-medium cursor-pointer"
           >
             {isDark ? t('controls.light') : t('controls.dark')}
           </button>
           <Link
             href={tenantUrl('/learner/profile')}
-            className="inline-flex items-center h-8 px-2.5 rounded-md border border-border bg-surface text-fg hover:bg-surface-hover text-xs font-medium transition-colors max-w-[130px] truncate"
+            className="inline-flex items-center h-7 px-2 border border-border bg-surface text-fg hover:bg-surface-hover text-xs font-medium max-w-[130px] truncate"
           >
             <span className="truncate">{learner?.name || 'Profile'}</span>
           </Link>
@@ -124,28 +123,28 @@ export default function LearnerShell({ children }: { children: React.ReactNode }
             type="button"
             onClick={handleLogout}
             disabled={loggingOut}
-            className="inline-flex items-center justify-center h-8 px-2.5 min-w-[68px] rounded-md border border-secondary-border bg-secondary-soft text-secondary text-xs font-medium cursor-pointer disabled:opacity-50 hover:opacity-90 transition-opacity"
+            className="inline-flex items-center justify-center h-7 px-2 min-w-[64px] border border-secondary-border bg-secondary-soft text-secondary-dark dark:text-secondary-light hover:bg-secondary hover:text-light text-xs font-semibold cursor-pointer disabled:opacity-50"
           >
             {loggingOut ? <div className="loader loader-sm" /> : 'Sign Out'}
           </button>
         </div>
       </nav>
 
-      <div className="flex flex-1 pt-14 min-h-[calc(100vh-3.5rem)]">
+      <div className="flex flex-1 pt-11 min-h-[calc(100vh-2.75rem)]">
         {sidebarOpen && (
           <div
-            className="fixed inset-0 top-14 bg-dark/60 z-30 md:hidden"
+            className="fixed inset-0 top-11 bg-dark/50 z-30 md:hidden"
             onClick={() => setSidebarOpen(false)}
           />
         )}
         <aside
-          className={`fixed md:sticky top-14 left-0 z-30 h-[calc(100dvh-3.5rem)] max-h-[calc(100dvh-3.5rem)] w-60 shrink-0 bg-surface border-r border-border flex flex-col justify-between overflow-hidden transition-transform duration-200 md:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+          className={`fixed md:sticky top-11 left-0 z-30 h-[calc(100dvh-2.75rem)] max-h-[calc(100dvh-2.75rem)] w-[200px] shrink-0 bg-surface border-r border-border flex flex-col justify-between overflow-hidden md:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'
             }`}
         >
-          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 space-y-1">
-            <p className="text-[10px] font-semibold text-fg-subtle uppercase tracking-wider px-2.5 pt-2 pb-1">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 space-y-1">
+            <p className="text-[10px] font-bold text-fg-subtle uppercase px-2 pt-1 pb-1 border-b border-border">
               {t("Course Learner")}</p>
-            <nav className="flex flex-col space-y-0.5">
+            <nav className="flex flex-col">
               {links.map((l) => {
                 const target = tenantUrl(l.href);
                 const isRoot = l.href === '/learner';
@@ -157,9 +156,9 @@ export default function LearnerShell({ children }: { children: React.ReactNode }
                     key={l.href}
                     href={target}
                     onClick={() => setSidebarOpen(false)}
-                    className={`px-3 py-2 rounded-md text-xs transition-colors ${active
-                        ? 'bg-primary-soft text-primary border border-primary-border font-semibold'
-                        : 'text-fg-muted hover:bg-surface-hover hover:text-fg font-medium border border-transparent'
+                    className={`px-2 py-1.5 text-xs block truncate ${active
+                        ? 'bg-primary text-light font-semibold'
+                        : 'text-fg-muted hover:bg-surface-hover hover:text-fg font-medium'
                       }`}
                   >
                     {l.label}
@@ -168,14 +167,14 @@ export default function LearnerShell({ children }: { children: React.ReactNode }
               })}
             </nav>
             {learner?.enrollment_uid && (
-              <div className="mt-4 mx-1 p-3 rounded-lg bg-surface-muted border border-border text-[11px] space-y-1">
-                <p className="text-fg-subtle uppercase font-semibold text-[10px] tracking-wider">{t("Learner ID")}</p>
+              <div className="mt-3 p-2 bg-surface-muted border border-border text-[11px] space-y-0.5">
+                <p className="text-fg-subtle uppercase font-bold text-[10px]">{t("Learner ID")}</p>
                 <p className="font-mono font-bold text-fg tabular-nums">{learner.enrollment_uid}</p>
               </div>
             )}
           </div>
         </aside>
-        <main className="flex-1 w-full min-w-0 p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="flex-1 w-full min-w-0 p-4">{children}</main>
       </div>
     </div>
   );

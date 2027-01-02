@@ -129,66 +129,50 @@ export default function CreatorSidebar({
 
   const navContent = (
     <div className="flex flex-col h-full overflow-y-auto bg-surface text-fg text-xs">
-      <div className="h-12 px-4 flex items-center justify-between border-b border-border bg-surface sticky top-0 z-10">
-        <Link
-          href={basePath}
-          className="font-semibold text-fg tracking-tight text-sm hover:text-primary transition-colors"
-        >
-          {t('Creator')}
-        </Link>
-
-        {onClose && (
+      {onClose && (
+        <div className="h-11 px-3 flex items-center justify-between border-b border-border bg-surface md:hidden sticky top-0 z-10">
+          <span className="font-bold text-fg text-xs">{t('Creator')}</span>
           <button
             type="button"
             onClick={onClose}
-            className="md:hidden magic-btn-secondary px-2 py-1 text-xs cursor-pointer"
+            className="inline-flex items-center gap-1 border border-border bg-surface-muted px-2 py-0.5 text-xs cursor-pointer"
             aria-label={t('Close')}
           >
-            <FiX className="w-3.5 h-3.5" />
+            <FiX className="w-3 h-3" />
             <span>{t('Close')}</span>
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
-      <div className="p-2.5 space-y-4 flex-1">
+      <div className="p-2 space-y-2.5 flex-1">
         {CREATOR_NAV_SECTIONS.map((section: any) => (
           <div key={section.title} className="space-y-0.5">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-fg-subtle px-2.5 py-1">
+            <div className="text-[10px] font-bold uppercase text-fg-subtle px-2 py-1 border-b border-border">
               {t(section.title)}
             </div>
             {section.links.map((link: any) => {
               const active = isLinkActive(link);
               const targetHref = `${basePath}${link.href}`;
-              const Icon = link.icon || getCreatorModuleIcon(link.iconKey);
               return (
                 <Link
                   key={link.label}
                   href={targetHref}
                   onClick={onClose}
-                  className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs transition-colors ${
+                  className={`flex items-center justify-between gap-1.5 px-2 py-1.5 text-xs ${
                     active
-                      ? 'bg-primary-soft text-primary font-semibold border border-primary-border'
-                      : 'text-fg-muted hover:text-fg hover:bg-surface-hover font-normal border border-transparent'
+                      ? 'bg-primary text-light font-semibold'
+                      : 'text-fg-muted hover:text-fg hover:bg-surface-hover font-medium'
                   }`}
                 >
-                  <span className="flex items-center gap-2 min-w-0">
-                    {Icon && (
-                      <Icon
-                        className={`w-3.5 h-3.5 shrink-0 ${
-                          active ? 'text-primary' : 'text-fg-subtle'
-                        }`}
-                      />
-                    )}
-                    <span className="truncate">{t(link.label)}</span>
-                  </span>
+                  <span className="truncate">{t(link.label)}</span>
 
                   {link.href === '/workspace' && websitesCount > 0 && (
-                    <span className="magic-pill text-[10px] tabular-nums">
+                    <span className={`text-[10px] font-mono tabular-nums px-1 border ${active ? 'border-light/40 text-light' : 'border-border bg-surface-muted text-fg-muted'}`}>
                       {websitesCount}
                     </span>
                   )}
                   {link.href === '/updates' && unreadUpdatesCount > 0 && (
-                    <span className="magic-pill-primary text-[10px] tabular-nums">
+                    <span className={`text-[10px] font-mono tabular-nums px-1 border ${active ? 'border-light/40 text-light' : 'border-primary-border bg-primary-soft text-primary'}`}>
                       {unreadUpdatesCount}
                     </span>
                   )}
@@ -199,16 +183,16 @@ export default function CreatorSidebar({
         ))}
       </div>
 
-      <div className="p-3 m-2.5 rounded-lg border border-border bg-bg-subtle space-y-2 text-xs">
-        <div className="flex items-center justify-between text-[11px] font-medium">
-          <span className="text-fg-muted">{t('Websites Quota')}</span>
+      <div className="p-2 m-2 border border-border bg-surface-muted space-y-1.5 text-xs">
+        <div className="flex items-center justify-between text-[11px] font-semibold">
+          <span className="text-fg-muted">{t('Websites')}</span>
           <span className="text-fg font-mono tabular-nums">
             {websitesCount} / {maxWebsites}
           </span>
         </div>
-        <div className="w-full h-1.5 bg-surface-muted rounded-full overflow-hidden border border-border">
+        <div className="w-full h-1.5 bg-bg border border-border overflow-hidden">
           <div
-            className="h-full bg-primary rounded-full transition-all"
+            className="h-full bg-primary"
             style={{
               width: `${
                 maxWebsites > 0
@@ -222,45 +206,45 @@ export default function CreatorSidebar({
           <span>
             {hasActivePlan
               ? daysRemaining > 0
-                ? `${daysRemaining}d remaining`
+                ? `${daysRemaining}d left`
                 : 'Active'
               : hasPurchaseHistory
-              ? 'Plan expired'
-              : 'No purchases'}
+              ? 'Expired'
+              : 'No plan'}
           </span>
           {hasActivePlan || hasPurchaseHistory ? (
             <Link
               href={`${basePath}/purchases`}
               className="text-primary font-semibold hover:underline"
             >
-              {t('Renew / Change')}
+              {t('Renew')}
             </Link>
           ) : (
             <Link
               href="/packages"
               className="text-primary font-semibold hover:underline"
             >
-              {t('Purchase Plan')}
+              {t('Buy Plan')}
             </Link>
           )}
         </div>
       </div>
 
-      <div className="p-2.5 border-t border-border bg-surface space-y-1.5 sticky bottom-0">
+      <div className="p-2 border-t border-border bg-surface-muted space-y-1 sticky bottom-0">
         <Link
           href="/"
           onClick={onClose}
-          className="magic-btn-secondary w-full py-1.5 px-3 text-xs"
+          className="w-full inline-flex items-center justify-center gap-1.5 border border-border bg-surface hover:bg-surface-hover py-1 px-2 text-xs font-medium text-fg"
         >
-          <FiHome className="w-3.5 h-3.5 shrink-0" />
+          <FiHome className="w-3 h-3 shrink-0" />
           <span>{t('Home')}</span>
         </Link>
         <button
           type="button"
           onClick={handleLogout}
-          className="w-full flex items-center justify-center gap-1.5 border border-primary-border bg-primary-soft text-primary hover:bg-primary hover:text-light py-1.5 px-3 rounded-md font-medium transition-colors text-xs cursor-pointer"
+          className="w-full inline-flex items-center justify-center gap-1.5 border border-secondary-border bg-secondary-soft text-secondary-dark dark:text-secondary-light hover:bg-secondary hover:text-light py-1 px-2 font-semibold text-xs cursor-pointer"
         >
-          <FiLogOut className="w-3.5 h-3.5 shrink-0" />
+          <FiLogOut className="w-3 h-3 shrink-0" />
           <span>{t('Logout')}</span>
         </button>
       </div>
@@ -270,7 +254,7 @@ export default function CreatorSidebar({
   return (
     <>
       <div
-        className={`fixed inset-0 bg-dark/40 z-50 md:hidden transition-opacity duration-200 ${
+        className={`fixed inset-0 top-11 bg-dark/50 z-40 md:hidden ${
           isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
         onClick={onClose}
@@ -278,7 +262,7 @@ export default function CreatorSidebar({
       />
 
       <aside
-        className={`fixed top-0 left-0 bottom-0 w-64 max-w-[85vw] bg-surface z-50 md:hidden flex flex-col justify-between border-r border-border transition-transform duration-200 ease-in-out ${
+        className={`fixed top-11 left-0 bottom-0 w-[200px] bg-surface z-50 md:hidden flex flex-col justify-between border-r border-border ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
         aria-label={t('Creator Mobile Navigation')}
@@ -287,7 +271,7 @@ export default function CreatorSidebar({
       </aside>
 
       <aside
-        className="hidden md:flex md:w-56 md:flex-col md:shrink-0 bg-surface border-r border-border h-screen sticky top-0 z-30"
+        className="hidden md:flex md:w-[200px] md:flex-col md:shrink-0 bg-surface border-r border-border h-[calc(100vh-2.75rem)] sticky top-11 z-30"
         aria-label={t('Creator Desktop Navigation')}
       >
         {navContent}

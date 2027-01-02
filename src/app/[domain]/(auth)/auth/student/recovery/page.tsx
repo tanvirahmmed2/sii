@@ -94,36 +94,17 @@ function StudentRecoveryContent() {
   };
 
   return (
-    <div className="w-full min-h-screen flex flex-col items-center justify-center py-12 px-4 sm:px-6 lg:px-8 animate-fade-in">
-      <div className="w-full max-w-md magic-card p-6 sm:p-8 shadow-xs space-y-6 animate-fade-up">
-        <div className="text-center space-y-2 border-b border-border pb-5">
-          {website?.logo && (
-            <img
-              src={website.logo}
-              alt={website.name || 'Campus Logo'}
-              className="h-10 w-auto mx-auto object-contain mb-2"
-            />
-          )}
-          <span className="magic-pill magic-pill-primary">
-            {website?.name || t("Student Recovery")}
-          </span>
-          <h1 className="text-xl sm:text-2xl font-semibold text-fg tracking-tight pt-1">
-            {t("Student Password Recovery")}
-          </h1>
-          <p className="text-xs text-fg-muted">
-            {step === 1
-              ? 'Enter your registration number, email, or phone number to receive a verification code.'
-              : urlToken
-              ? 'Verification code loaded. Establish your new password below.'
-              : 'Enter your verification code and set your new password.'}
-          </p>
-        </div>
+    <div className="w-full min-h-screen flex flex-col items-center justify-center p-4">
+      <div className="w-full max-w-sm bg-surface border border-border p-5 space-y-4">
+        <h1 className="text-sm font-bold text-fg border-b border-border pb-2">
+          {step === 1 ? t("Password Recovery") : t("Reset Password")}
+        </h1>
 
         {step === 1 ? (
-          <form onSubmit={handleRequestToken} className="space-y-4">
+          <form onSubmit={handleRequestToken} className="space-y-3">
             <div>
-              <label className="block text-xs font-medium text-fg-muted uppercase tracking-wider mb-1.5">
-                {t("Registration No, Email, or Phone")}{" *"}
+              <label className="block text-xs font-medium text-fg-muted mb-1">
+                {t("Registration No, Email, or Phone")} *
               </label>
               <input
                 type="text"
@@ -131,27 +112,23 @@ function StudentRecoveryContent() {
                 value={identifier}
                 onChange={(e: any) => setIdentifier(e.target.value)}
                 disabled={loading}
-                className="input-style text-xs"
+                className="input-style w-full text-xs"
               />
-            </div>
-
-            <div className="p-3 rounded-lg border border-border bg-bg-subtle text-xs text-fg-muted">
-              {t("Verification code & recovery link will be sent to your registered email address.")}
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full magic-btn-primary py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
+              className="w-full magic-btn-primary py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
-              {loading ? 'Dispatching Code...' : 'Request Verification Code →'}
+              {loading ? t('Sending...') : t('Send Code')}
             </button>
           </form>
         ) : (
-          <form onSubmit={handleResetPassword} className="space-y-4">
+          <form onSubmit={handleResetPassword} className="space-y-3">
             <div>
-              <label className="block text-xs font-medium text-fg-muted uppercase tracking-wider mb-1.5">
-                {t("Verification Code or Token")}{" *"}
+              <label className="block text-xs font-medium text-fg-muted mb-1">
+                {t("Verification Code")} *
               </label>
               <input
                 type="text"
@@ -159,13 +136,13 @@ function StudentRecoveryContent() {
                 value={token}
                 onChange={(e: any) => setToken(e.target.value)}
                 disabled={loading}
-                className="input-style text-center text-sm font-mono tracking-widest tabular-nums"
+                className="input-style w-full text-center text-sm font-mono tracking-widest tabular-nums"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-fg-muted uppercase tracking-wider mb-1.5">
-                {t("New Password")}{" *"}
+              <label className="block text-xs font-medium text-fg-muted mb-1">
+                {t("New Password")} *
               </label>
               <div className="relative">
                 <input
@@ -174,21 +151,21 @@ function StudentRecoveryContent() {
                   value={password}
                   onChange={(e: any) => setPassword(e.target.value)}
                   disabled={loading}
-                  className="input-style pr-12 text-xs"
+                  className="input-style w-full pr-12 text-xs"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-fg-subtle hover:text-fg cursor-pointer select-none transition-colors"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-medium text-fg-subtle hover:text-fg cursor-pointer select-none"
                 >
-                  {showPassword ? 'Hide' : 'Show'}
+                  {showPassword ? t('Hide') : t('Show')}
                 </button>
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-fg-muted uppercase tracking-wider mb-1.5">
-                {t("Confirm New Password")}{" *"}
+              <label className="block text-xs font-medium text-fg-muted mb-1">
+                {t("Confirm Password")} *
               </label>
               <div className="relative">
                 <input
@@ -197,14 +174,14 @@ function StudentRecoveryContent() {
                   value={confirmPassword}
                   onChange={(e: any) => setConfirmPassword(e.target.value)}
                   disabled={loading}
-                  className="input-style pr-12 text-xs"
+                  className="input-style w-full pr-12 text-xs"
                 />
                 <button
                   type="button"
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-fg-subtle hover:text-fg cursor-pointer select-none transition-colors"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-medium text-fg-subtle hover:text-fg cursor-pointer select-none"
                 >
-                  {showConfirmPassword ? 'Hide' : 'Show'}
+                  {showConfirmPassword ? t('Hide') : t('Show')}
                 </button>
               </div>
             </div>
@@ -212,9 +189,9 @@ function StudentRecoveryContent() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full magic-btn-primary py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
+              className="w-full magic-btn-primary py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
-              {loading ? 'Updating Password...' : 'Reset Student Password →'}
+              {loading ? t('Updating...') : t('Reset Password')}
             </button>
 
             <button
@@ -224,19 +201,16 @@ function StudentRecoveryContent() {
                 setToken('');
               }}
               disabled={loading}
-              className="w-full text-center text-xs text-fg-muted hover:text-fg cursor-pointer transition-colors"
+              className="w-full text-center text-xs text-fg-muted hover:text-fg hover:underline cursor-pointer"
             >
-              {t("Request a new verification code")}
+              {t("Resend Code")}
             </button>
           </form>
         )}
 
-        <div className="pt-3 flex items-center justify-between text-xs text-fg-muted border-t border-border">
-          <Link href={tenantUrl('/auth/student/login')} className="hover:underline font-medium text-primary">
-            {"← "}{t("Back to Student Login")}
-          </Link>
-          <Link href={tenantUrl('/')} className="hover:text-fg transition-colors">
-            {t("Homepage")}
+        <div className="pt-2 border-t border-border text-xs">
+          <Link href={tenantUrl('/auth/student/login')} className="text-primary hover:underline">
+            {t("Back to Login")}
           </Link>
         </div>
       </div>

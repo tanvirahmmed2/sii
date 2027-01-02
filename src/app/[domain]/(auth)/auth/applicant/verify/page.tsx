@@ -83,76 +83,59 @@ function VerifyForm() {
   };
 
   return (
-    <div className="w-full min-h-screen flex flex-col items-center justify-center py-12 px-4 sm:px-6 lg:px-8 animate-fade-in">
-      <div className="w-full max-w-md magic-card p-6 sm:p-8 shadow-xs space-y-6 animate-fade-up">
-        <div className="text-center space-y-2 border-b border-border pb-5">
-          {website?.logo && (
-            <img
-              src={website.logo}
-              alt={website.name || 'Campus Logo'}
-              className="h-10 w-auto mx-auto object-contain mb-2"
-            />
-          )}
-          <span className="magic-pill magic-pill-primary">
-            {website?.name || t("Applicant Verification")}
-          </span>
-          <h1 className="text-xl sm:text-2xl font-semibold text-fg tracking-tight pt-1">
-            {t("Verify Applicant Email")}
-          </h1>
-          <p className="text-xs text-fg-muted">
-            {t("Enter the 6-digit verification code sent to your email address.")}
-          </p>
-        </div>
+    <div className="w-full min-h-screen flex flex-col items-center justify-center p-4">
+      <div className="w-full max-w-sm bg-surface border border-border p-5 space-y-4">
+        <h1 className="text-sm font-bold text-fg border-b border-border pb-2">
+          {t("Verify Email")}
+        </h1>
 
-        <form onSubmit={handleVerify} className="space-y-4">
+        <form onSubmit={handleVerify} className="space-y-3">
           <div>
-            <label className="block text-xs font-medium text-fg-muted uppercase tracking-wider mb-1.5">
-              {t("Registered Email")}
+            <label className="block text-xs font-medium text-fg-muted mb-1">
+              {t("Email")} *
             </label>
             <input
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder={t("applicant@example.com")}
-              className="input-style text-xs"
+              className="input-style w-full text-xs"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-fg-muted uppercase tracking-wider mb-1.5">
-              {t("6-Digit Verification Code")}
+            <label className="block text-xs font-medium text-fg-muted mb-1">
+              {t("Verification Code")} *
             </label>
             <input
               type="text"
               required
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              placeholder="123456"
-              className="input-style text-center font-mono tracking-widest text-lg tabular-nums"
+              className="input-style w-full text-center font-mono tracking-widest text-base tabular-nums"
             />
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full magic-btn-primary py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
+            className="w-full magic-btn-primary py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
           >
-            {loading ? 'Verifying...' : 'Verify Email & Sign In'}
+            {loading ? t('Verifying...') : t('Verify')}
           </button>
         </form>
 
-        <div className="pt-4 border-t border-border flex items-center justify-between text-xs text-fg-muted">
+        <div className="pt-2 border-t border-border flex items-center justify-between text-xs text-fg-muted">
           <button
             type="button"
             disabled={resending}
             onClick={handleResend}
-            className="text-primary font-semibold hover:underline cursor-pointer disabled:opacity-50"
+            className="text-primary hover:underline cursor-pointer disabled:opacity-50"
           >
-            {resending ? 'Sending...' : 'Resend Verification Code'}
+            {resending ? t('Sending...') : t('Resend Code')}
           </button>
-          <Link href={tenantUrl('/auth/applicant/login')} className="hover:text-fg hover:underline transition-colors">
-            {t("Back to Sign In")}
+          <Link href={tenantUrl('/auth/applicant/login')} className="hover:text-fg hover:underline">
+            {t("Back to Login")}
           </Link>
         </div>
       </div>

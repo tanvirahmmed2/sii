@@ -23,11 +23,11 @@ export default function AdminPanelChromeFrame({
     adminPermissions: any;
 }) {
     const pathname = usePathname() || '';
-    const isFullScreenStudio = pathname.includes('/templates/editor');
+    const isFullScreenStudio = pathname.includes('/documents/editor') || pathname.includes('/templates/editor');
 
     if (isFullScreenStudio) {
         return (
-            <div className="h-screen w-screen overflow-hidden bg-primary text-fg-muted">
+            <div data-studio-canvas="true" className="h-screen w-screen overflow-hidden bg-bg text-fg">
                 <AdminModuleRouteGuard
                     allowedModules={allowedModules}
                     allowedPaths={allowedPaths}
@@ -40,16 +40,16 @@ export default function AdminPanelChromeFrame({
     }
 
     return (
-        <div className="min-h-screen bg-bg-subtle bg-surface text-fg flex flex-col transition-colors">
+        <div data-panel-theme="classic" className="min-h-screen bg-bg-subtle text-fg flex flex-col">
             <Navbar adminUser={adminUser} isCreatorAdmin={isCreatorAdmin} websiteId={websiteId} />
-            <div className="flex flex-1 pt-14 min-h-[calc(100vh-3.5rem)]">
+            <div className="flex flex-1 pt-11 min-h-[calc(100vh-2.75rem)]">
                 <Sidebar
                     allowedModules={allowedModules}
                     allowedPaths={allowedPaths}
                     isDevAdmin={isCreatorAdmin}
                     adminPermissions={adminPermissions}
                 />
-                <main className="flex-1 w-full min-w-0 p-4 sm:p-6 lg:p-8 transition-all duration-200">
+                <main className="flex-1 w-full min-w-0 p-4">
                     <AdminModuleRouteGuard
                         allowedModules={allowedModules}
                         allowedPaths={allowedPaths}

@@ -92,35 +92,16 @@ function TeacherRecoveryInner() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="text-center space-y-2 border-b border-border pb-5">
-        {website?.logo && (
-          <img
-            src={website.logo}
-            alt={website.name || 'Campus Logo'}
-            className="h-10 w-auto mx-auto object-contain mb-2"
-          />
-        )}
-        <span className="magic-pill magic-pill-primary">
-          {website?.name || t("Faculty Recovery")}
-        </span>
-        <h1 className="text-xl sm:text-2xl font-semibold text-fg tracking-tight pt-1">
-          {t("Teacher Password Recovery")}
-        </h1>
-        <p className="text-xs text-fg-muted">
-          {step === 1
-            ? 'Enter your registered faculty email or phone number to receive a security recovery code.'
-            : urlToken
-            ? 'Security token verified. Establish your new faculty password.'
-            : 'Enter your recovery code and establish your new faculty password.'}
-        </p>
-      </div>
+    <div className="space-y-4">
+      <h1 className="text-sm font-bold text-fg border-b border-border pb-2">
+        {step === 1 ? t("Password Recovery") : t("Reset Password")}
+      </h1>
 
       {step === 1 ? (
-        <form onSubmit={handleRequestToken} className="space-y-4">
+        <form onSubmit={handleRequestToken} className="space-y-3">
           <div>
-            <label className="block text-xs font-medium text-fg-muted uppercase tracking-wider mb-1.5">
-              {t("Faculty Email Address or Phone Number")}{" *"}
+            <label className="block text-xs font-medium text-fg-muted mb-1">
+              {t("Email or Phone")} *
             </label>
             <input
               type="text"
@@ -128,27 +109,23 @@ function TeacherRecoveryInner() {
               value={identifier}
               onChange={(e: any) => setIdentifier(e.target.value)}
               disabled={loading}
-              className="input-style text-xs"
+              className="input-style w-full text-xs"
             />
-          </div>
-
-          <div className="p-3 rounded-lg border border-border bg-bg-subtle text-xs text-fg-muted">
-            {t("Recovery code & reset link will be sent to your registered email address.")}
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full magic-btn-primary py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
+            className="w-full magic-btn-primary py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
           >
-            {loading ? 'Dispatching Recovery Code...' : 'Request Recovery Code →'}
+            {loading ? t('Sending...') : t('Send Code')}
           </button>
         </form>
       ) : (
-        <form onSubmit={handleResetPassword} className="space-y-4">
+        <form onSubmit={handleResetPassword} className="space-y-3">
           <div>
-            <label className="block text-xs font-medium text-fg-muted uppercase tracking-wider mb-1.5">
-              {t("Recovery Code or Token")}{" *"}
+            <label className="block text-xs font-medium text-fg-muted mb-1">
+              {t("Recovery Code")} *
             </label>
             <input
               type="text"
@@ -156,13 +133,13 @@ function TeacherRecoveryInner() {
               value={recoveryToken}
               onChange={(e: any) => setRecoveryToken(e.target.value)}
               disabled={loading}
-              className="input-style text-center text-sm font-mono tracking-widest tabular-nums"
+              className="input-style w-full text-center text-sm font-mono tracking-widest tabular-nums"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-fg-muted uppercase tracking-wider mb-1.5">
-              {t("New Password")}{" *"}
+            <label className="block text-xs font-medium text-fg-muted mb-1">
+              {t("New Password")} *
             </label>
             <div className="relative">
               <input
@@ -171,21 +148,21 @@ function TeacherRecoveryInner() {
                 value={newPassword}
                 onChange={(e: any) => setNewPassword(e.target.value)}
                 disabled={loading}
-                className="input-style pr-12 text-xs"
+                className="input-style w-full pr-12 text-xs"
               />
               <button
                 type="button"
                 onClick={() => setShowNewPassword(!showNewPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-fg-subtle hover:text-fg cursor-pointer select-none transition-colors"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-medium text-fg-subtle hover:text-fg cursor-pointer select-none"
               >
-                {showNewPassword ? 'Hide' : 'Show'}
+                {showNewPassword ? t('Hide') : t('Show')}
               </button>
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-fg-muted uppercase tracking-wider mb-1.5">
-              {t("Confirm New Password")}{" *"}
+            <label className="block text-xs font-medium text-fg-muted mb-1">
+              {t("Confirm Password")} *
             </label>
             <div className="relative">
               <input
@@ -194,14 +171,14 @@ function TeacherRecoveryInner() {
                 value={confirmPassword}
                 onChange={(e: any) => setConfirmPassword(e.target.value)}
                 disabled={loading}
-                className="input-style pr-12 text-xs"
+                className="input-style w-full pr-12 text-xs"
               />
               <button
                 type="button"
                 onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-fg-subtle hover:text-fg cursor-pointer select-none transition-colors"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-medium text-fg-subtle hover:text-fg cursor-pointer select-none"
               >
-                {showConfirmPassword ? 'Hide' : 'Show'}
+                {showConfirmPassword ? t('Hide') : t('Show')}
               </button>
             </div>
           </div>
@@ -209,9 +186,9 @@ function TeacherRecoveryInner() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full magic-btn-primary py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
+            className="w-full magic-btn-primary py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
           >
-            {loading ? 'Updating Password...' : 'Reset Teacher Password →'}
+            {loading ? t('Updating...') : t('Reset Password')}
           </button>
 
           <button
@@ -221,19 +198,16 @@ function TeacherRecoveryInner() {
               setRecoveryToken('');
             }}
             disabled={loading}
-            className="w-full text-center text-xs text-fg-muted hover:text-fg cursor-pointer transition-colors"
+            className="w-full text-center text-xs text-fg-muted hover:text-fg hover:underline cursor-pointer"
           >
-            {t("Request a new recovery code")}
+            {t("Resend Code")}
           </button>
         </form>
       )}
 
-      <div className="pt-3 flex items-center justify-between text-xs text-fg-muted border-t border-border">
-        <Link href={tenantUrl('/auth/access/teacher/login')} className="hover:underline font-medium text-primary">
-          {"← "}{t("Back to Teacher Login")}
-        </Link>
-        <Link href={tenantUrl('/')} className="hover:text-fg transition-colors">
-          {t("Homepage")}
+      <div className="pt-2 border-t border-border flex items-center justify-between text-xs text-fg-muted">
+        <Link href={tenantUrl('/auth/access/teacher/login')} className="hover:underline text-primary">
+          {t("Back to Login")}
         </Link>
       </div>
     </div>
@@ -242,11 +216,11 @@ function TeacherRecoveryInner() {
 
 export default function TeacherRecoveryPage() {
   return (
-    <div className="w-full min-h-screen flex flex-col items-center justify-center py-12 px-4 sm:px-6 lg:px-8 animate-fade-in">
-      <div className="w-full max-w-md magic-card p-6 sm:p-8 shadow-xs animate-fade-up">
+    <div className="w-full min-h-screen flex flex-col items-center justify-center p-4">
+      <div className="w-full max-w-sm bg-surface border border-border p-5">
         <Suspense
           fallback={
-            <div className="py-12 flex justify-center items-center">
+            <div className="py-8 flex justify-center items-center">
               <div className="loader loader-md" />
             </div>
           }

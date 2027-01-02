@@ -138,60 +138,48 @@ export default function AdminVerifyForm() {
         }
     };
     if (autoVerifying) {
-        return (<div className="w-full magic-card p-6 sm:p-7 space-y-3 text-center">
-        <h2 className="text-xl font-semibold tracking-tight text-fg">{t("Verifying Account")}</h2>
-        <p className="text-xs font-normal text-fg-muted">
-          {t("Please wait while your activation token is being verified...")}</p>
+        return (<div className="w-full bg-surface border border-border p-5 text-center text-xs text-fg-muted">
+        {t("Verifying...")}
       </div>);
     }
-    return (<div className="w-full magic-card p-6 sm:p-7 space-y-5">
-      <div className="space-y-1.5">
-        <h1 className="text-xl font-semibold tracking-tight text-fg">
-          {SITE_NAME} {t("Developer Verification")}</h1>
-        <p className="text-xs font-normal text-fg-muted">
-          {t("Activate your developer account using the verification code or token.")}</p>
-      </div>
+    return (<div className="w-full bg-surface border border-border p-5 space-y-4">
+      <h1 className="text-sm font-bold text-fg border-b border-border pb-2">
+        {t("Verify Account")}
+      </h1>
 
-      {error && (<div className="p-3 rounded-lg border border-primary-border bg-primary-soft text-primary text-xs font-normal">
+      {error && (<div className="p-2.5 border border-primary-border bg-primary-soft text-primary text-xs">
           {error}
         </div>)}
 
-      {success && (<div className="p-3 rounded-lg border border-secondary-border bg-secondary-soft text-secondary text-xs font-normal">
+      {success && (<div className="p-2.5 border border-secondary-border bg-secondary-soft text-secondary text-xs">
           {success}
         </div>)}
 
-      <form onSubmit={handleVerify} autoComplete="off" className="space-y-4">
+      <form onSubmit={handleVerify} autoComplete="off" className="space-y-3">
         <input type="text" name="decoy_username_prevent_autofill" tabIndex={-1} aria-hidden="true" autoComplete="username" className="sr-only opacity-0 absolute -z-50 pointer-events-none h-0 w-0"/>
-        <div className="space-y-1.5">
-          <label className="block text-xs font-medium text-fg">
-            {t("Email or Phone Number")}{" *"}</label>
-          <input type="text" name="dev_verify_identifier" autoComplete="off" required readOnly={readOnly} onFocus={() => setReadOnly(false)} onPointerDown={() => setReadOnly(false)} value={identifier} onChange={(e: any) => setIdentifier(e.target.value)} className="input-style text-xs"/>
+        <div>
+          <label className="block text-xs font-medium text-fg-muted mb-1">
+            {t("Email or Phone")} *</label>
+          <input type="text" name="dev_verify_identifier" autoComplete="off" required readOnly={readOnly} onFocus={() => setReadOnly(false)} onPointerDown={() => setReadOnly(false)} value={identifier} onChange={(e: any) => setIdentifier(e.target.value)} className="input-style w-full text-xs"/>
         </div>
 
-        <div className="space-y-1.5">
-          <label className="block text-xs font-medium text-fg">
-            {t("Verification Code")}{" *"}</label>
-          <input type="text" name="dev_verify_code" autoComplete="off" required readOnly={readOnly} onFocus={() => setReadOnly(false)} onPointerDown={() => setReadOnly(false)} value={code} onChange={(e: any) => setCode(e.target.value)} className="input-style text-xs font-mono"/>
+        <div>
+          <label className="block text-xs font-medium text-fg-muted mb-1">
+            {t("Verification Code")} *</label>
+          <input type="text" name="dev_verify_code" autoComplete="off" required readOnly={readOnly} onFocus={() => setReadOnly(false)} onPointerDown={() => setReadOnly(false)} value={code} onChange={(e: any) => setCode(e.target.value)} className="input-style w-full text-xs font-mono"/>
         </div>
 
-        <button type="submit" disabled={loading || Boolean(success)} className="w-full magic-btn-primary py-2.5 text-xs disabled:opacity-50 cursor-pointer">
-          {loading ? 'Verifying...' : 'Verify & Activate'}
+        <button type="submit" disabled={loading || Boolean(success)} className="w-full magic-btn-primary py-2 text-xs font-semibold disabled:opacity-50 cursor-pointer">
+          {loading ? t('Verifying...') : t('Verify')}
         </button>
       </form>
 
-      <div className="pt-3 border-t border-border flex items-center justify-end text-xs">
-        <button type="button" disabled={resending || resendCooldown > 0} onClick={() => handleResend('email')} className="text-xs font-medium text-fg-muted hover:text-fg hover:underline disabled:opacity-50 cursor-pointer transition-colors">
-          {resending
-            ? 'Sending code...'
-            : resendCooldown > 0
-                ? `Resend code (${resendCooldown}s)`
-                : 'Resend code to email'}
+      <div className="pt-2 border-t border-border flex items-center justify-between text-xs">
+        <Link href="/developer-auth/login" className="text-fg-muted hover:text-fg hover:underline">
+          {t("Back to Login")}</Link>
+        <button type="button" disabled={resending || resendCooldown > 0} onClick={() => handleResend('email')} className="text-primary hover:underline disabled:opacity-50 cursor-pointer">
+          {resending ? t('Sending...') : resendCooldown > 0 ? `${resendCooldown}s` : t('Resend')}
         </button>
-      </div>
-
-      <div className="pt-3 border-t border-border text-center">
-        <Link href="/developer-auth/login" className="text-xs font-normal text-fg-muted hover:text-fg hover:underline transition-colors">
-          {t("Return to Login")}</Link>
       </div>
     </div>);
 }

@@ -127,74 +127,52 @@ export default function CreatorRegisterPage() {
   };
 
   return (
-    <CreatorAuthLayout
-      headline="Register Creator Account"
-      description="Create your educational institution websites, drag-and-drop studio, and subdomain."
-    >
-      <div className="w-full magic-card p-5 sm:p-6 space-y-4 text-xs text-fg shadow-sm">
-        <div>
-          <h1 className="text-lg sm:text-xl font-bold tracking-tight text-fg">
-            {t('Register New Creator')}
-          </h1>
-          <p className="text-fg-muted text-xs mt-1 leading-relaxed">
-            {t('Register to deploy and manage educational websites.')}
-          </p>
-        </div>
+    <CreatorAuthLayout>
+      <div className="w-full bg-surface border border-border p-5 space-y-4 text-xs text-fg">
+        <h1 className="text-sm font-bold text-fg border-b border-border pb-2">
+          {t('Register')}
+        </h1>
 
         {error && (
-          <div className="p-3 rounded-lg bg-primary-soft border border-primary-border text-primary font-medium text-xs space-y-1.5">
+          <div className="p-2.5 bg-primary-soft border border-primary-border text-primary font-medium text-xs space-y-1">
             <div>{error}</div>
             {(error.toLowerCase().includes('already exists') ||
               error.toLowerCase().includes('log in')) && (
-              <div className="pt-0.5">
-                <Link
-                  href="/creator/login"
-                  className="font-semibold text-primary underline hover:opacity-80 text-xs"
-                >
-                  {t('Go to Login page')}
-                  {' →'}
-                </Link>
-              </div>
+              <Link
+                href="/creator/login"
+                className="font-semibold text-primary underline text-xs inline-block"
+              >
+                {t('Login')}
+              </Link>
             )}
           </div>
         )}
 
         {resendMsg && (
-          <div className="p-3 rounded-lg bg-secondary-soft border border-secondary-border text-secondary font-medium text-xs">
+          <div className="p-2.5 bg-secondary-soft border border-secondary-border text-secondary font-medium text-xs">
             {resendMsg}
           </div>
         )}
 
         {registered ? (
-          <div className="space-y-3 pt-1">
-            <p className="text-fg-muted text-xs leading-relaxed">
-              {t(
-                'Account created. A 6-digit confirmation code was sent to your registered email address.'
-              )}
-            </p>
-            <div className="flex flex-col sm:flex-row gap-2 pt-1">
-              <Link
-                href={`/creator/verify?email=${encodeURIComponent(registeredEmail)}`}
-                className="magic-btn-primary flex-1 py-2.5 px-3 text-xs sm:text-sm"
-              >
-                {t('Verify Account')}
-              </Link>
-              <button
-                type="button"
-                disabled={resending || cooldown > 0}
-                onClick={handleResend}
-                className="magic-btn-secondary px-4 py-2.5 text-xs sm:text-sm cursor-pointer disabled:opacity-50"
-              >
-                {resending
-                  ? 'Sending...'
-                  : cooldown > 0
-                  ? `Resend (${cooldown}s)`
-                  : 'Resend Code'}
-              </button>
-            </div>
+          <div className="flex gap-2">
+            <Link
+              href={`/creator/verify?email=${encodeURIComponent(registeredEmail)}`}
+              className="magic-btn-primary flex-1 py-2 text-center text-xs"
+            >
+              {t('Verify')}
+            </Link>
+            <button
+              type="button"
+              disabled={resending || cooldown > 0}
+              onClick={handleResend}
+              className="magic-btn-secondary px-3 py-2 text-xs cursor-pointer disabled:opacity-50"
+            >
+              {resending ? t('Sending...') : cooldown > 0 ? `${cooldown}s` : t('Resend')}
+            </button>
           </div>
         ) : (
-          <form onSubmit={handleRegister} autoComplete="off" className="space-y-3.5">
+          <form onSubmit={handleRegister} autoComplete="off" className="space-y-3">
             <input
               type="text"
               name="bot_trap"
@@ -222,9 +200,8 @@ export default function CreatorRegisterPage() {
               className="sr-only opacity-0 absolute -z-50 pointer-events-none h-0 w-0"
             />
             <div>
-              <label className="block text-xs font-medium text-fg-muted mb-1.5">
-                {t('Full Name')}
-                {' *'}
+              <label className="block text-xs font-medium text-fg-muted mb-1">
+                {t('Full Name')} *
               </label>
               <input
                 type="text"
@@ -236,14 +213,13 @@ export default function CreatorRegisterPage() {
                 onPointerDown={() => setReadOnly(false)}
                 value={name}
                 onChange={(e: any) => setName(e.target.value)}
-                className="input-style text-xs sm:text-sm"
+                className="input-style w-full text-xs"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-fg-muted mb-1.5">
-                {t('Email Address')}
-                {' *'}
+              <label className="block text-xs font-medium text-fg-muted mb-1">
+                {t('Email')} *
               </label>
               <input
                 type="email"
@@ -255,14 +231,13 @@ export default function CreatorRegisterPage() {
                 onPointerDown={() => setReadOnly(false)}
                 value={email}
                 onChange={(e: any) => setEmail(e.target.value)}
-                className="input-style text-xs sm:text-sm"
+                className="input-style w-full text-xs"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-fg-muted mb-1.5">
-                {t('Password')}
-                {' *'}
+              <label className="block text-xs font-medium text-fg-muted mb-1">
+                {t('Password')} *
               </label>
               <div className="relative flex items-center">
                 <input
@@ -276,22 +251,21 @@ export default function CreatorRegisterPage() {
                   onPointerDown={() => setReadOnly(false)}
                   value={password}
                   onChange={(e: any) => setPassword(e.target.value)}
-                  className="input-style text-xs sm:text-sm pr-14"
+                  className="input-style w-full text-xs pr-12"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev: any) => !prev)}
-                  className="absolute right-2 px-1.5 py-1 text-[11px] font-semibold text-fg-subtle hover:text-fg cursor-pointer font-mono"
+                  className="absolute right-2.5 text-[11px] font-medium text-fg-subtle hover:text-fg cursor-pointer"
                 >
-                  {showPassword ? 'HIDE' : 'SHOW'}
+                  {showPassword ? t('Hide') : t('Show')}
                 </button>
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-fg-muted mb-1.5">
-                {t('Phone Number')}
-                {' *'}
+              <label className="block text-xs font-medium text-fg-muted mb-1">
+                {t('Phone')} *
               </label>
               <input
                 type="tel"
@@ -303,23 +277,22 @@ export default function CreatorRegisterPage() {
                 onPointerDown={() => setReadOnly(false)}
                 value={phone}
                 onChange={(e: any) => setPhone(e.target.value)}
-                className="input-style text-xs sm:text-sm font-mono"
+                className="input-style w-full text-xs font-mono"
               />
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="magic-btn-primary w-full py-2.5 px-3 text-xs sm:text-sm cursor-pointer disabled:opacity-50 mt-1"
+              className="magic-btn-primary w-full py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
-              {loading ? 'Creating Account...' : 'Create Account'}
+              {loading ? t('Creating...') : t('Register')}
             </button>
           </form>
         )}
 
-        <div className="pt-3 border-t border-border text-center text-fg-muted text-xs">
-          {t('Already have an account?')}{' '}
-          <Link href="/creator/login" className="font-semibold text-primary hover:underline">
+        <div className="pt-2 border-t border-border text-center text-xs">
+          <Link href="/creator/login" className="text-primary hover:underline font-medium">
             {t('Login')}
           </Link>
         </div>

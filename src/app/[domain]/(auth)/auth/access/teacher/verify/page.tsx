@@ -149,53 +149,30 @@ function TeacherVerifyInner() {
 
   if (status === 'success') {
     return (
-      <div className="space-y-3 text-center py-6">
-        <span className="magic-pill magic-pill-secondary">Verified</span>
-        <h2 className="text-base font-semibold text-fg">
-          {__t("Account Setup Completed")}
-        </h2>
-        <p className="text-xs text-fg-muted">
-          {__t("Redirecting to Teacher Login...")}
-        </p>
+      <div className="space-y-2 text-center py-4">
+        <p className="text-xs font-semibold text-secondary">{__t("Verified")}</p>
+        <p className="text-xs text-fg-muted">{__t("Redirecting to login...")}</p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-5">
-      <div className="p-3.5 bg-primary-soft border border-primary-border rounded-lg space-y-1">
-        <span className="magic-pill magic-pill-primary text-[10px] uppercase tracking-wider">
-          {__t("Identity Authenticated")}
-        </span>
-        <p className="text-xs text-fg-muted pt-1">
-          {__t("Welcome")}{","}{' '}
-          <strong className="text-fg font-medium">{teacher?.name}</strong>{". "}{__t("Configure your credentials below")}{"."}
-        </p>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3 bg-bg-subtle p-3.5 rounded-xl border border-border text-xs">
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-2.5 bg-bg-subtle p-2.5 border border-border text-xs">
         <div>
-          <span className="text-[10px] text-fg-subtle uppercase block">{__t("Full Name")}</span>
+          <span className="text-[10px] text-fg-subtle uppercase block">{__t("Name")}</span>
           <span className="font-semibold text-fg">{teacher?.name}</span>
         </div>
         <div>
           <span className="text-[10px] text-fg-subtle uppercase block">{__t("Email")}</span>
           <span className="font-semibold text-fg break-all">{teacher?.email}</span>
         </div>
-        <div>
-          <span className="text-[10px] text-fg-subtle uppercase block">{__t("Contact")}</span>
-          <span className="font-semibold text-fg font-mono">{teacher?.phone || teacher?.number || 'N/A'}</span>
-        </div>
-        <div>
-          <span className="text-[10px] text-fg-subtle uppercase block">{__t("Designation")}</span>
-          <span className="font-semibold text-fg">{teacher?.designation || 'Faculty'}</span>
-        </div>
       </div>
 
-      <form onSubmit={handleCompleteSetup} className="space-y-3.5 text-xs">
+      <form onSubmit={handleCompleteSetup} className="space-y-3 text-xs">
         <div>
-          <label className="block text-[11px] font-medium text-fg-muted uppercase tracking-wider mb-1.5">
-            {__t("Residential Address")}{" *"}
+          <label className="block text-xs font-medium text-fg-muted mb-1">
+            {__t("Address")} *
           </label>
           <textarea
             required
@@ -203,13 +180,13 @@ function TeacherVerifyInner() {
             value={address}
             onChange={(e: any) => setAddress(e.target.value)}
             disabled={submitting}
-            className="input-style text-xs resize-none"
+            className="input-style w-full text-xs resize-none"
           />
         </div>
 
         <div>
-          <label className="block text-[11px] font-medium text-fg-muted uppercase tracking-wider mb-1.5">
-            {__t("Create Password")}{" *"}
+          <label className="block text-xs font-medium text-fg-muted mb-1">
+            {__t("Password")} *
           </label>
           <div className="relative">
             <input
@@ -218,21 +195,21 @@ function TeacherVerifyInner() {
               value={password}
               onChange={(e: any) => setPassword(e.target.value)}
               disabled={submitting}
-              className="input-style pr-12 text-xs"
+              className="input-style w-full pr-12 text-xs"
             />
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-fg-subtle hover:text-fg cursor-pointer select-none transition-colors"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-medium text-fg-subtle hover:text-fg cursor-pointer select-none"
             >
-              {showPassword ? 'Hide' : 'Show'}
+              {showPassword ? __t('Hide') : __t('Show')}
             </button>
           </div>
         </div>
 
         <div>
-          <label className="block text-[11px] font-medium text-fg-muted uppercase tracking-wider mb-1.5">
-            {__t("Confirm Password")}{" *"}
+          <label className="block text-xs font-medium text-fg-muted mb-1">
+            {__t("Confirm Password")} *
           </label>
           <div className="relative">
             <input
@@ -241,14 +218,14 @@ function TeacherVerifyInner() {
               value={confirmPassword}
               onChange={(e: any) => setConfirmPassword(e.target.value)}
               disabled={submitting}
-              className="input-style pr-12 text-xs"
+              className="input-style w-full pr-12 text-xs"
             />
             <button
               type="button"
               onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-fg-subtle hover:text-fg cursor-pointer select-none transition-colors"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-medium text-fg-subtle hover:text-fg cursor-pointer select-none"
             >
-              {showConfirmPassword ? 'Hide' : 'Show'}
+              {showConfirmPassword ? __t('Hide') : __t('Show')}
             </button>
           </div>
         </div>
@@ -256,9 +233,9 @@ function TeacherVerifyInner() {
         <button
           type="submit"
           disabled={submitting}
-          className="w-full magic-btn-primary py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
+          className="w-full magic-btn-primary py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
         >
-          {submitting ? 'Finalizing Profile...' : 'Complete Teacher Setup →'}
+          {submitting ? __t('Saving...') : __t('Complete Setup')}
         </button>
       </form>
     </div>
@@ -270,30 +247,15 @@ export default function TeacherVerifyPage() {
   const { website, tenantUrl } = useTenantWebsite();
 
   return (
-    <div className="w-full min-h-screen flex flex-col items-center justify-center py-12 px-4 sm:px-6 lg:px-8 animate-fade-in">
-      <div className="w-full max-w-lg magic-card p-6 sm:p-8 shadow-xs space-y-6 animate-fade-up">
-        <div className="text-center space-y-2 border-b border-border pb-5">
-          {website?.logo && (
-            <img
-              src={website.logo}
-              alt={website.name || 'Campus Logo'}
-              className="h-10 w-auto mx-auto object-contain mb-2"
-            />
-          )}
-          <span className="magic-pill magic-pill-primary">
-            {website?.name || __t("Faculty Onboarding")}
-          </span>
-          <h1 className="text-xl sm:text-2xl font-semibold text-fg tracking-tight pt-1">
-            {__t("Teacher Profile Verification")}
-          </h1>
-          <p className="text-xs text-fg-muted">
-            {__t("Verify your faculty invitation credentials and set up your login password.")}
-          </p>
-        </div>
+    <div className="w-full min-h-screen flex flex-col items-center justify-center p-4">
+      <div className="w-full max-w-md bg-surface border border-border p-5 space-y-4">
+        <h1 className="text-sm font-bold text-fg border-b border-border pb-2">
+          {__t("Verify Account")}
+        </h1>
 
         <Suspense
           fallback={
-            <div className="py-12 flex justify-center items-center">
+            <div className="py-8 flex justify-center items-center">
               <div className="loader loader-md" />
             </div>
           }
@@ -301,10 +263,9 @@ export default function TeacherVerifyPage() {
           <TeacherVerifyInner />
         </Suspense>
 
-        <div className="pt-4 text-center text-xs text-fg-muted border-t border-border">
-          {__t("Already configured?")}{' '}
-          <Link href={tenantUrl('/auth/access/teacher/login')} className="font-semibold text-primary hover:underline">
-            {__t("Go to Teacher Login")}
+        <div className="pt-2 border-t border-border text-xs">
+          <Link href={tenantUrl('/auth/access/teacher/login')} className="text-primary hover:underline">
+            {__t("Back to Login")}
           </Link>
         </div>
       </div>

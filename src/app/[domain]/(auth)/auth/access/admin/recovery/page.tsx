@@ -114,23 +114,11 @@ function AdminRecoveryInner() {
 
   if (success) {
     return (
-      <div className="space-y-4 text-center py-6">
-        <div className="w-12 h-12 bg-secondary-soft border border-secondary-border text-secondary rounded-full flex items-center justify-center mx-auto text-xl">
-          <FiCheckCircle />
-        </div>
-        <div className="space-y-1">
-          <h2 className="text-base font-semibold text-fg">
-            {t("Password Reset Complete")}
-          </h2>
-          <p className="text-xs text-fg-muted max-w-sm mx-auto leading-relaxed">
-            {t("Your admin account credentials have been updated successfully. Redirecting you to the admin portal login...")}
-          </p>
-        </div>
-        <div className="pt-2">
-          <Link href={tenantUrl('/auth/access/admin/login')} className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline">
-            {t("Go to Admin Login Now")}{" →"}
-          </Link>
-        </div>
+      <div className="space-y-3 text-center py-4">
+        <p className="text-xs font-semibold text-secondary">{t("Password updated.")}</p>
+        <Link href={tenantUrl('/auth/access/admin/login')} className="inline-block magic-btn-primary text-xs px-4 py-1.5">
+          {t("Login")}
+        </Link>
       </div>
     );
   }
@@ -138,10 +126,10 @@ function AdminRecoveryInner() {
   return (
     <div className="space-y-5">
       {step === 'request' ? (
-        <form onSubmit={(e: any) => handleRequestCode(e)} className="space-y-4">
+        <form onSubmit={(e: any) => handleRequestCode(e)} className="space-y-3">
           <div>
-            <label className="block text-xs font-medium text-fg-muted uppercase tracking-wider mb-1.5">
-              {t("Admin Email Address or Phone Number")}{" *"}
+            <label className="block text-xs font-medium text-fg-muted mb-1">
+              {t("Email or Phone")} *
             </label>
             <input
               type="text"
@@ -151,38 +139,23 @@ function AdminRecoveryInner() {
               value={identifier}
               onChange={(e: any) => setIdentifier(e.target.value)}
               disabled={loading}
-              className="input-style text-xs"
+              className="input-style w-full text-xs"
             />
-          </div>
-
-          <div className="p-3 rounded-lg border border-border bg-bg-subtle text-xs text-fg-muted">
-            {t("Recovery code & reset link will be dispatched to your registered email address.")}
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full magic-btn-primary py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
+            className="w-full magic-btn-primary py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
           >
-            {loading ? 'Dispatching Recovery Code...' : 'Send Recovery Code →'}
+            {loading ? t('Sending...') : t('Send Code')}
           </button>
         </form>
       ) : (
-        <form onSubmit={handleResetPassword} className="space-y-4">
-          <div className="p-3.5 bg-primary-soft border border-primary-border rounded-lg text-center space-y-1">
-            <span className="magic-pill magic-pill-primary text-[10px] uppercase tracking-wider">
-              {t("Verification Code Dispatched")}
-            </span>
-            <p className="text-xs text-fg-muted pt-1">
-              {t("Code dispatched to")}{' '}
-              <strong className="text-fg font-medium">{identifier || 'your account'}</strong>{' '}
-              {t("via")}{' '}{channel.toUpperCase()}.
-            </p>
-          </div>
-
+        <form onSubmit={handleResetPassword} className="space-y-3">
           <div>
-            <label className="block text-xs font-medium text-fg-muted uppercase tracking-wider mb-1.5">
-              {t("6-Digit Recovery Code")}{" *"}
+            <label className="block text-xs font-medium text-fg-muted mb-1">
+              {t("Recovery Code")} ({identifier || 'account'}) *
             </label>
             <input
               type="text"
@@ -192,14 +165,13 @@ function AdminRecoveryInner() {
               value={token}
               onChange={(e: any) => setToken(e.target.value.replace(/[^0-9]/g, ''))}
               disabled={loading}
-              placeholder="123456"
-              className="input-style text-center text-lg font-mono tracking-widest tabular-nums"
+              className="input-style w-full text-center text-base font-mono tracking-widest tabular-nums"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-fg-muted uppercase tracking-wider mb-1.5">
-              {t("New Password")}{" *"}
+            <label className="block text-xs font-medium text-fg-muted mb-1">
+              {t("New Password")} *
             </label>
             <div className="relative">
               <input
@@ -209,21 +181,21 @@ function AdminRecoveryInner() {
                 value={newPassword}
                 onChange={(e: any) => setNewPassword(e.target.value)}
                 disabled={loading}
-                className="input-style pr-10 text-xs"
+                className="input-style w-full pr-10 text-xs"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-fg-subtle hover:text-fg cursor-pointer transition-colors"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-fg-subtle hover:text-fg cursor-pointer"
               >
-                {showPassword ? <FiEyeOff size={16} /> : <FiEye size={16} />}
+                {showPassword ? <FiEyeOff size={14} /> : <FiEye size={14} />}
               </button>
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-fg-muted uppercase tracking-wider mb-1.5">
-              {t("Confirm New Password")}{" *"}
+            <label className="block text-xs font-medium text-fg-muted mb-1">
+              {t("Confirm Password")} *
             </label>
             <div className="relative">
               <input
@@ -233,14 +205,14 @@ function AdminRecoveryInner() {
                 value={confirmPassword}
                 onChange={(e: any) => setConfirmPassword(e.target.value)}
                 disabled={loading}
-                className="input-style pr-10 text-xs"
+                className="input-style w-full pr-10 text-xs"
               />
               <button
                 type="button"
                 onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-fg-subtle hover:text-fg cursor-pointer transition-colors"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-fg-subtle hover:text-fg cursor-pointer"
               >
-                {showConfirmPassword ? <FiEyeOff size={16} /> : <FiEye size={16} />}
+                {showConfirmPassword ? <FiEyeOff size={14} /> : <FiEye size={14} />}
               </button>
             </div>
           </div>
@@ -248,38 +220,35 @@ function AdminRecoveryInner() {
           <button
             type="submit"
             disabled={loading || token.length !== 6 || newPassword.length < 6}
-            className="w-full magic-btn-primary py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
+            className="w-full magic-btn-primary py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
           >
-            {loading ? 'Updating Password...' : 'Reset Password & Re-authenticate →'}
+            {loading ? t('Updating...') : t('Reset Password')}
           </button>
 
-          <div className="flex items-center justify-between pt-3 border-t border-border text-xs">
+          <div className="flex items-center justify-between pt-2 border-t border-border text-xs">
             <button
               type="button"
               onClick={() => setStep('request')}
-              className="text-fg-muted hover:text-fg cursor-pointer transition-colors"
+              className="text-fg-muted hover:text-fg hover:underline cursor-pointer"
             >
-              {"← "}{t("Change identifier")}
+              {t("Back")}
             </button>
 
             <button
               type="button"
               onClick={(e: any) => handleRequestCode(e, channel)}
               disabled={loading || cooldown > 0}
-              className="text-primary hover:underline font-semibold cursor-pointer disabled:opacity-50 tabular-nums"
+              className="text-primary hover:underline font-medium cursor-pointer disabled:opacity-50 tabular-nums"
             >
-              {cooldown > 0 ? `Resend code in ${cooldown}s` : 'Resend Code'}
+              {cooldown > 0 ? `${cooldown}s` : t('Resend')}
             </button>
           </div>
         </form>
       )}
 
-      <div className="pt-3 flex items-center justify-between text-xs text-fg-muted border-t border-border">
-        <Link href={tenantUrl('/auth/access/admin/login')} className="hover:text-fg transition-colors">
-          {"← "}{t("Back to Admin Login")}
-        </Link>
-        <Link href={tenantUrl('/')} className="hover:text-fg transition-colors">
-          {t("Homepage")}
+      <div className="pt-2 text-xs border-t border-border">
+        <Link href={tenantUrl('/auth/access/admin/login')} className="text-primary hover:underline">
+          {t("Back to Login")}
         </Link>
       </div>
     </div>
@@ -288,29 +257,13 @@ function AdminRecoveryInner() {
 
 export default function AdminRecoveryPage() {
   const { t } = useTranslation('common');
-  const { website } = useTenantWebsite();
 
   return (
-    <div className="w-full min-h-screen flex flex-col items-center justify-center py-12 px-4 sm:px-6 lg:px-8 animate-fade-in">
-      <div className="w-full max-w-md magic-card p-6 sm:p-8 shadow-xs space-y-6 animate-fade-up">
-        <div className="text-center space-y-2 border-b border-border pb-5">
-          {website?.logo && (
-            <img
-              src={website.logo}
-              alt={website.name || 'Campus Logo'}
-              className="h-10 w-auto mx-auto object-contain mb-2"
-            />
-          )}
-          <span className="magic-pill magic-pill-primary">
-            {website?.name || t("Admin Recovery")}
-          </span>
-          <h1 className="text-xl sm:text-2xl font-semibold text-fg tracking-tight pt-1">
-            {t("Admin Account Recovery")}
-          </h1>
-          <p className="text-xs text-fg-muted">
-            {t("Reset credentials for your")}{' '}{website?.name || 'institution'} {t("admin account.")}
-          </p>
-        </div>
+    <div className="w-full min-h-screen flex flex-col items-center justify-center p-4">
+      <div className="w-full max-w-sm bg-surface border border-border p-5 space-y-4">
+        <h1 className="text-sm font-bold text-fg border-b border-border pb-2">
+          {t("Password Recovery")}
+        </h1>
 
         <Suspense
           fallback={

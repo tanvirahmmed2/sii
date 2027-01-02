@@ -188,86 +188,61 @@ function CreatorLoginForm() {
 
   if (checkingAuth) {
     return (
-      <div className="magic-card p-8 text-center text-xs text-fg-muted font-medium">
-        {t('Verifying session...')}
+      <div className="bg-surface border border-border p-5 text-center text-xs text-fg-muted">
+        {t('Loading...')}
       </div>
     );
   }
 
   return (
-    <div className="w-full magic-card p-5 sm:p-6 space-y-4 text-xs text-fg shadow-sm">
-      <div>
-        <h1 className="text-lg sm:text-xl font-bold tracking-tight text-fg">
-          {t('Login')}
-        </h1>
-        <p className="text-fg-muted text-xs mt-1 leading-relaxed">
-          {is2FARequired
-            ? 'Two-Factor Authentication required to verify your identity.'
-            : 'Access your websites workspace and creator studio.'}
-        </p>
-      </div>
+    <div className="w-full bg-surface border border-border p-5 space-y-4 text-xs text-fg">
+      <h1 className="text-sm font-bold text-fg border-b border-border pb-2">
+        {is2FARequired ? t('Verify Code') : t('Login')}
+      </h1>
 
       {error && (
-        <div className="p-3 rounded-lg bg-primary-soft border border-primary-border text-primary font-medium text-xs space-y-1.5">
+        <div className="p-2.5 bg-primary-soft border border-primary-border text-primary font-medium text-xs space-y-1">
           <div>{error}</div>
           {(error.toLowerCase().includes('register') ||
             error.toLowerCase().includes('no creator account')) && (
-              <div className="pt-0.5">
-                <Link
-                  href="/creator/register"
-                  className="font-semibold text-primary underline hover:opacity-80 text-xs"
-                >
-                  {t('Create a new Creator account')}
-                  {' →'}
-                </Link>
-              </div>
+              <Link
+                href="/creator/register"
+                className="font-semibold text-primary underline text-xs inline-block"
+              >
+                {t('Register')}
+              </Link>
             )}
         </div>
       )}
 
       {resendMsg && (
-        <div className="p-3 rounded-lg bg-secondary-soft border border-secondary-border text-secondary font-medium text-xs">
+        <div className="p-2.5 bg-secondary-soft border border-secondary-border text-secondary font-medium text-xs">
           {resendMsg}
         </div>
       )}
 
       {isUnverified ? (
-        <div className="space-y-3 pt-1">
-          <p className="text-fg-muted text-xs leading-relaxed">
-            {t('A 6-digit confirmation code was sent to your registered email address.')}
-          </p>
-          <div className="flex flex-col sm:flex-row gap-2 pt-1">
-            <Link
-              href={`/creator/verify?email=${encodeURIComponent(unverifiedEmail)}`}
-              className="magic-btn-primary flex-1 py-2.5 px-3 text-xs sm:text-sm"
-            >
-              {t('Enter Code')}
-            </Link>
-            <button
-              type="button"
-              disabled={resending}
-              onClick={handleResendVerification}
-              className="magic-btn-secondary px-4 py-2.5 text-xs sm:text-sm cursor-pointer disabled:opacity-50"
-            >
-              {resending ? 'Sending...' : 'Resend'}
-            </button>
-          </div>
+        <div className="flex gap-2">
+          <Link
+            href={`/creator/verify?email=${encodeURIComponent(unverifiedEmail)}`}
+            className="magic-btn-primary flex-1 py-2 text-center text-xs"
+          >
+            {t('Enter Code')}
+          </Link>
+          <button
+            type="button"
+            disabled={resending}
+            onClick={handleResendVerification}
+            className="magic-btn-secondary px-3 py-2 text-xs cursor-pointer disabled:opacity-50"
+          >
+            {resending ? t('Sending...') : t('Resend')}
+          </button>
         </div>
       ) : is2FARequired ? (
-        <form onSubmit={handleLogin} autoComplete="off" className="space-y-4">
-          <div className="p-3 rounded-lg border border-secondary-border bg-secondary-soft text-fg text-xs space-y-1">
-            <p className="font-semibold text-secondary">{t('Email Code Dispatched')}</p>
-            <p className="leading-relaxed text-fg-muted">
-              {t(
-                'Please enter the 6-digit verification code sent to your registered email address.'
-              )}
-            </p>
-          </div>
-
+        <form onSubmit={handleLogin} autoComplete="off" className="space-y-3">
           <div>
-            <label className="block text-xs font-medium text-fg-muted mb-1.5">
-              {t('Verification Code')}
-              {' *'}
+            <label className="block text-xs font-medium text-fg-muted mb-1">
+              {t('6-Digit Code')} *
             </label>
             <input
               type="text"
@@ -277,30 +252,19 @@ function CreatorLoginForm() {
               maxLength={6}
               value={twoFactorCode}
               onChange={(e: any) => setTwoFactorCode(e.target.value.replace(/\D/g, ''))}
-              className="input-style text-center text-xl tracking-widest font-mono font-medium"
+              className="input-style w-full text-center text-base tracking-widest font-mono"
             />
           </div>
 
-          <div className="space-y-2 pt-1">
-            <button
-              type="submit"
-              disabled={loading || twoFactorCode.length < 6}
-              className="magic-btn-primary w-full py-2.5 px-3 text-xs sm:text-sm cursor-pointer disabled:opacity-50"
-            >
-              {loading ? 'Verifying...' : 'Verify & Continue'}
-            </button>
+          <button
+            type="submit"
+            disabled={loading || twoFactorCode.length < 6}
+            className="magic-btn-primary w-full py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
+          >
+            {loading ? t('Verifying...') : t('Verify')}
+          </button>
 
-            <div className="flex items-center justify-end gap-2 text-xs pt-1">
-              <button
-                type="button"
-                disabled={cooldown > 0 || channelSwitching || loading}
-                onClick={() => handleSelectChannel('email')}
-                className="text-xs text-fg-muted hover:text-fg disabled:opacity-50 cursor-pointer"
-              >
-                {cooldown > 0 ? `Resend code (${cooldown}s)` : 'Resend code to email'}
-              </button>
-            </div>
-
+          <div className="flex items-center justify-between text-xs pt-2 border-t border-border">
             <button
               type="button"
               onClick={() => {
@@ -309,14 +273,22 @@ function CreatorLoginForm() {
                 setError('');
                 setResendMsg('');
               }}
-              className="magic-btn-secondary w-full py-2 text-xs cursor-pointer"
+              className="text-fg-muted hover:text-fg hover:underline cursor-pointer"
             >
-              {t('Cancel & Re-enter Credentials')}
+              {t('Back')}
+            </button>
+            <button
+              type="button"
+              disabled={cooldown > 0 || channelSwitching || loading}
+              onClick={() => handleSelectChannel('email')}
+              className="text-primary hover:underline disabled:opacity-50 cursor-pointer"
+            >
+              {cooldown > 0 ? `${cooldown}s` : t('Resend')}
             </button>
           </div>
         </form>
       ) : (
-        <form onSubmit={handleLogin} autoComplete="off" className="space-y-3.5">
+        <form onSubmit={handleLogin} autoComplete="off" className="space-y-3">
           <input
             type="text"
             name="decoy_username_prevent_autofill"
@@ -334,9 +306,8 @@ function CreatorLoginForm() {
             className="sr-only opacity-0 absolute -z-50 pointer-events-none h-0 w-0"
           />
           <div>
-            <label className="block text-xs font-medium text-fg-muted mb-1.5">
-              {t('Email or Phone Number')}
-              {' *'}
+            <label className="block text-xs font-medium text-fg-muted mb-1">
+              {t('Email or Phone')} *
             </label>
             <input
               type="text"
@@ -348,19 +319,18 @@ function CreatorLoginForm() {
               onPointerDown={() => setReadOnly(false)}
               value={identifier}
               onChange={(e: any) => setIdentifier(e.target.value)}
-              className="input-style text-xs sm:text-sm"
+              className="input-style w-full text-xs"
             />
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-1.5">
+            <div className="flex items-center justify-between mb-1">
               <label className="block text-xs font-medium text-fg-muted">
-                {t('Password')}
-                {' *'}
+                {t('Password')} *
               </label>
               <Link
                 href="/creator/recovery"
-                className="text-xs text-fg-muted hover:text-primary underline"
+                className="text-xs text-primary hover:underline"
               >
                 {t('Forgot password?')}
               </Link>
@@ -376,14 +346,14 @@ function CreatorLoginForm() {
                 onPointerDown={() => setReadOnly(false)}
                 value={password}
                 onChange={(e: any) => setPassword(e.target.value)}
-                className="input-style text-xs sm:text-sm pr-14"
+                className="input-style w-full text-xs pr-12"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((prev: any) => !prev)}
-                className="absolute right-2 px-1.5 py-1 text-[11px] font-semibold text-fg-subtle hover:text-fg cursor-pointer font-mono"
+                className="absolute right-2.5 text-[11px] font-medium text-fg-subtle hover:text-fg cursor-pointer"
               >
-                {showPassword ? 'HIDE' : 'SHOW'}
+                {showPassword ? t('Hide') : t('Show')}
               </button>
             </div>
           </div>
@@ -391,20 +361,16 @@ function CreatorLoginForm() {
           <button
             type="submit"
             disabled={loading}
-            className="magic-btn-primary w-full py-2.5 px-3 text-xs sm:text-sm cursor-pointer disabled:opacity-50 mt-1"
+            className="magic-btn-primary w-full py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
           >
-            {loading ? 'Logging in...' : 'Login'}
+            {loading ? t('Signing in...') : t('Sign In')}
           </button>
         </form>
       )}
 
-      <div className="pt-3 border-t border-border text-center text-fg-muted text-xs">
-        {t("Don't have a creator account?")}{' '}
-        <Link
-          href="/creator/register"
-          className="font-semibold text-primary hover:underline"
-        >
-          {t('Register here')}
+      <div className="pt-2 border-t border-border text-center text-fg-muted text-xs">
+        <Link href="/creator/register" className="text-primary hover:underline font-medium">
+          {t('Register')}
         </Link>
       </div>
     </div>

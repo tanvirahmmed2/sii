@@ -167,30 +167,19 @@ function CreatorRecoveryForm() {
   };
 
   return (
-    <div className="w-full magic-card p-5 sm:p-6 space-y-4 text-xs text-fg shadow-sm">
-      <div>
-        <h1 className="text-lg sm:text-xl font-bold tracking-tight text-fg">
-          {t('Recover You Account')}
-        </h1>
-        <p className="text-fg-muted text-xs mt-1 leading-relaxed">
-          {t('Step')} {step} {t('of 3 ')}
-          {';'}{' '}
-          {step === 1
-            ? 'Enter Email or Phone'
-            : step === 2
-              ? 'Verify & Reset'
-              : 'Completed'}
-        </p>
-      </div>
+    <div className="w-full bg-surface border border-border p-5 space-y-4 text-xs text-fg">
+      <h1 className="text-sm font-bold text-fg border-b border-border pb-2">
+        {step === 1 ? t('Password Recovery') : step === 2 ? t('Reset Password') : t('Done')}
+      </h1>
 
       {error && (
-        <div className="p-3 rounded-lg bg-primary-soft border border-primary-border text-primary font-medium text-xs space-y-1">
+        <div className="p-2.5 bg-primary-soft border border-primary-border text-primary font-medium text-xs">
           {error}
         </div>
       )}
 
       {msg && (
-        <div className="p-3 rounded-lg bg-secondary-soft border border-secondary-border text-secondary font-medium text-xs">
+        <div className="p-2.5 bg-secondary-soft border border-secondary-border text-secondary font-medium text-xs">
           {msg}
         </div>
       )}
@@ -199,12 +188,11 @@ function CreatorRecoveryForm() {
         <form
           onSubmit={(e: any) => handleRequestCode(e, 'email')}
           autoComplete="off"
-          className="space-y-3.5"
+          className="space-y-3"
         >
           <div>
-            <label className="block text-xs font-medium text-fg-muted mb-1.5">
-              {t('Email or Phone Number')}
-              {' *'}
+            <label className="block text-xs font-medium text-fg-muted mb-1">
+              {t('Email or Phone')} *
             </label>
             <input
               type="text"
@@ -213,30 +201,25 @@ function CreatorRecoveryForm() {
               required
               value={identifier}
               onChange={(e: any) => setIdentifier(e.target.value)}
-              className="input-style text-xs sm:text-sm"
+              className="input-style w-full text-xs"
             />
           </div>
 
           <button
             type="submit"
             disabled={loading || cooldown > 0}
-            className="magic-btn-primary w-full py-2.5 px-3 text-xs sm:text-sm cursor-pointer disabled:opacity-50 mt-1"
+            className="magic-btn-primary w-full py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
           >
-            {loading
-              ? 'Sending code...'
-              : cooldown > 0
-                ? `Please wait ${cooldown}s`
-                : 'Send Recovery Code'}
+            {loading ? t('Sending...') : cooldown > 0 ? `${cooldown}s` : t('Send Code')}
           </button>
         </form>
       )}
 
       {step === 2 && (
-        <form onSubmit={handleResetPassword} autoComplete="off" className="space-y-3.5">
+        <form onSubmit={handleResetPassword} autoComplete="off" className="space-y-3">
           <div>
-            <label className="block text-xs font-medium text-fg-muted mb-1.5">
-              {t('6-Digit Recovery Code')}
-              {' *'}
+            <label className="block text-xs font-medium text-fg-muted mb-1">
+              {t('Recovery Code')} *
             </label>
             <input
               type="text"
@@ -246,14 +229,13 @@ function CreatorRecoveryForm() {
               maxLength={6}
               value={code}
               onChange={(e: any) => setCode(e.target.value.replace(/\D/g, ''))}
-              className="input-style text-center text-xl tracking-widest font-mono font-medium"
+              className="input-style w-full text-center text-base tracking-widest font-mono"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-fg-muted mb-1.5">
-              {t('New Password')}
-              {' *'}
+            <label className="block text-xs font-medium text-fg-muted mb-1">
+              {t('New Password')} *
             </label>
             <div className="relative flex items-center">
               <input
@@ -264,22 +246,21 @@ function CreatorRecoveryForm() {
                 minLength={6}
                 value={newPassword}
                 onChange={(e: any) => setNewPassword(e.target.value)}
-                className="input-style text-xs sm:text-sm pr-14"
+                className="input-style w-full text-xs pr-12"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((prev: any) => !prev)}
-                className="absolute right-2 px-1.5 py-1 text-[11px] font-semibold text-fg-subtle hover:text-fg cursor-pointer font-mono"
+                className="absolute right-2.5 text-[11px] font-medium text-fg-subtle hover:text-fg cursor-pointer"
               >
-                {showPassword ? 'HIDE' : 'SHOW'}
+                {showPassword ? t('Hide') : t('Show')}
               </button>
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-fg-muted mb-1.5">
-              {t('Confirm New Password')}
-              {' *'}
+            <label className="block text-xs font-medium text-fg-muted mb-1">
+              {t('Confirm Password')} *
             </label>
             <input
               type={showPassword ? 'text' : 'password'}
@@ -289,34 +270,19 @@ function CreatorRecoveryForm() {
               minLength={6}
               value={confirmPassword}
               onChange={(e: any) => setConfirmPassword(e.target.value)}
-              className="input-style text-xs sm:text-sm"
+              className="input-style w-full text-xs"
             />
           </div>
 
           <button
             type="submit"
             disabled={loading || code.length < 6}
-            className="magic-btn-primary w-full py-2.5 px-3 text-xs sm:text-sm cursor-pointer disabled:opacity-50 mt-1"
+            className="magic-btn-primary w-full py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
           >
-            {loading ? 'Resetting...' : 'Reset Password'}
+            {loading ? t('Updating...') : t('Reset Password')}
           </button>
 
-          <div className="flex items-center justify-end gap-2 text-xs pt-1">
-            <button
-              type="button"
-              disabled={resending || cooldown > 0}
-              onClick={() => handleResend('email')}
-              className="text-xs text-fg-muted hover:text-fg disabled:opacity-50 cursor-pointer"
-            >
-              {resending
-                ? 'Sending...'
-                : cooldown > 0
-                  ? `Resend code (${cooldown}s)`
-                  : 'Resend code to email'}
-            </button>
-          </div>
-
-          <div className="text-center pt-1">
+          <div className="flex items-center justify-between text-xs pt-2 border-t border-border">
             <button
               type="button"
               onClick={() => {
@@ -325,33 +291,39 @@ function CreatorRecoveryForm() {
                 setError('');
                 setMsg('');
               }}
-              className="text-xs text-fg-muted hover:underline cursor-pointer"
+              className="text-fg-muted hover:text-fg hover:underline cursor-pointer"
             >
-              {t('Change Identifier')}
+              {t('Back')}
+            </button>
+            <button
+              type="button"
+              disabled={resending || cooldown > 0}
+              onClick={() => handleResend('email')}
+              className="text-primary hover:underline disabled:opacity-50 cursor-pointer"
+            >
+              {resending ? t('Sending...') : cooldown > 0 ? `${cooldown}s` : t('Resend')}
             </button>
           </div>
         </form>
       )}
 
       {step === 3 && (
-        <div className="py-4 text-center space-y-3">
-          <p className="text-fg font-medium text-xs sm:text-sm">
-            {t('Your password has been reset successfully.')}
+        <div className="py-3 text-center space-y-3">
+          <p className="text-fg font-medium text-xs">
+            {t('Password updated.')}
           </p>
           <Link
             href="/creator/login"
-            className="magic-btn-primary w-full sm:w-auto py-2.5 px-6 text-xs sm:text-sm"
+            className="magic-btn-primary inline-block py-2 px-5 text-xs"
           >
-            {t('Login Now')}
-            {' →'}
+            {t('Login')}
           </Link>
         </div>
       )}
 
-      <div className="pt-3 border-t border-border text-center text-fg-muted text-xs">
-        {t('Remember your password?')}{' '}
-        <Link href="/creator/login" className="font-semibold text-primary hover:underline">
-          {t('Login')}
+      <div className="pt-2 border-t border-border text-center text-xs">
+        <Link href="/creator/login" className="text-primary hover:underline">
+          {t('Back to Login')}
         </Link>
       </div>
     </div>

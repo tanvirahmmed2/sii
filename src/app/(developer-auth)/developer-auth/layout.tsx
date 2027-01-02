@@ -3,8 +3,8 @@ import { getDeveloperSession } from 'src/lib/middleware/developer';
 import { SITE_NAME } from 'src/lib/database/secret';
 
 export const metadata: any = {
-    title: `Developer Access | ${SITE_NAME}`,
-    description: `Administrative authentication portal for ${SITE_NAME}.`,
+    title: `Login | ${SITE_NAME}`,
+    description: `Authentication for ${SITE_NAME}.`,
 };
 
 export default async function DeveloperAuthLayout({ children }: any) {
@@ -12,7 +12,7 @@ export default async function DeveloperAuthLayout({ children }: any) {
     if (session && session.isActive !== false) {
         redirect('/developer');
     }
-    return (<div className="min-h-screen bg-bg text-fg flex flex-col justify-center items-center p-4 antialiased">
+    return (<div data-panel-theme="classic" className="min-h-screen bg-bg-subtle text-fg flex flex-col justify-center items-center p-4">
       <div className="w-full max-w-sm">
         {children}
       </div>

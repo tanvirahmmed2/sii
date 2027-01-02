@@ -110,9 +110,9 @@ export default function CreatorLayout({ children, params }: any) {
 
   if (loadError) {
     return (
-      <div className="w-full min-h-screen flex flex-col items-center justify-center bg-bg-subtle p-4 text-center text-xs text-fg-muted">
-        <div className="max-w-sm w-full magic-card p-5 space-y-3">
-          <h2 className="text-sm font-semibold text-fg">{t('Workspace Unavailable')}</h2>
+      <div data-panel-theme="classic" className="w-full min-h-screen flex flex-col items-center justify-center bg-bg-subtle p-4 text-center text-xs text-fg-muted">
+        <div className="max-w-sm w-full bg-surface border border-border p-5 space-y-3">
+          <h2 className="text-base font-bold text-fg border-b border-border pb-2">{t('Workspace Unavailable')}</h2>
           <p className="text-fg-muted leading-normal">{loadError}</p>
           <div className="flex items-center justify-center gap-2 pt-1">
             <button
@@ -157,39 +157,37 @@ export default function CreatorLayout({ children, params }: any) {
   if (isThemeEditor) {
     return (
       <CreatorContext.Provider value={contextValue}>
-        <div className="h-screen w-screen overflow-hidden">{children}</div>
+        <div data-studio-canvas="true" className="h-screen w-screen overflow-hidden">{children}</div>
       </CreatorContext.Provider>
     );
   }
 
   return (
     <CreatorContext.Provider value={contextValue}>
-      <div className="min-h-screen w-full bg-bg-subtle text-fg flex">
-        <CreatorSidebar
-          isOpen={sidebarOpen}
-          onClose={() => setSidebarOpen(false)}
+      <div data-panel-theme="classic" className="min-h-screen w-full bg-bg-subtle text-fg flex flex-col">
+        <CreatorNavbar
           creator={data.creator}
-          activeSubscription={data.activeSubscription}
-          subscriptions={data.subscriptions}
-          purchases={data.purchases}
           websites={data.websites}
-          stats={data.stats}
+          activeSubscription={data.activeSubscription}
           unreadUpdatesCount={data.stats?.unreadUpdatesCount || 0}
+          onToggleSidebar={() => setSidebarOpen((p: any) => !p)}
+          onOpenCreateWebsite={() => {
+            router.push(`/creator/${effectiveCreatorId}/workspace/new`);
+          }}
         />
-
-        <div className="flex-1 flex flex-col min-w-0 w-full">
-          <CreatorNavbar
+        <div className="flex flex-1 pt-11 min-h-[calc(100vh-2.75rem)]">
+          <CreatorSidebar
+            isOpen={sidebarOpen}
+            onClose={() => setSidebarOpen(false)}
             creator={data.creator}
-            websites={data.websites}
             activeSubscription={data.activeSubscription}
+            subscriptions={data.subscriptions}
+            purchases={data.purchases}
+            websites={data.websites}
+            stats={data.stats}
             unreadUpdatesCount={data.stats?.unreadUpdatesCount || 0}
-            onToggleSidebar={() => setSidebarOpen((p: any) => !p)}
-            onOpenCreateWebsite={() => {
-              router.push(`/creator/${effectiveCreatorId}/workspace/new`);
-            }}
           />
-
-          <main className="flex-1 p-4 sm:p-5 w-full space-y-4">{children}</main>
+          <main className="flex-1 min-w-0 p-4 w-full space-y-4">{children}</main>
         </div>
       </div>
     </CreatorContext.Provider>

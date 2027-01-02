@@ -133,7 +133,7 @@ export default function ApplicantOverviewPage() {
                   {app.enrolled_student_id && (
                     <div className={`p-3 rounded-lg border text-xs space-y-1.5 ${hasStudentAdmissionFeeGate ? 'border-secondary-border bg-secondary-soft' : 'border-primary-border bg-primary-soft'}`}>
                       <div className="font-semibold text-fg">
-                        {t("Admitted Student Record Created &mdash; Registration No")}{":"}{' '}
+                        {t("Admitted Student Record Created")} — {t("Registration No")}{":"}{' '}
                         <span className="font-mono text-primary tabular-nums">{app.registration_no}</span>
                       </div>
                       {hasStudentAdmissionFeeGate ? (

@@ -189,7 +189,7 @@ function AccessBadge({ accessLevel }: { accessLevel: string }) {
     const cls = styles[accessLevel];
     if (!cls)
         return null;
-    return (<span className={`inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-medium border shrink-0 ${cls}`}>
+    return (<span className={`inline-flex items-center px-1 py-0 text-[9px] font-semibold border shrink-0 ${cls}`}>
       {accessLevel}
     </span>);
 }
@@ -204,34 +204,28 @@ const SubCollapsibleGroup = ({ group, pathname, onCloseMobile, forceOpenState = 
     }
     const isOpen = userToggled !== null ? userToggled : (forceOpenState !== null ? forceOpenState : isInitiallyActive);
     const GroupIcon = getSidebarItemIcon(group, parentIcon || FiFolder);
-    return (<div className="flex flex-col space-y-0.5 my-0.5">
-      <button type="button" onClick={() => setUserToggled(!isOpen)} className={`flex items-center justify-between w-full px-2 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer ${isInitiallyActive
-            ? 'text-primary dark:text-primary-light font-semibold bg-primary/5'
-            : 'text-fg-muted text-fg-subtle hover:text-fg hover:bg-surface-muted hover:bg-surface-hover'}`}>
-        <span className="flex items-center gap-1.5 truncate pr-1">
-          <GroupIcon className="w-3 h-3 shrink-0 opacity-80"/>
+    return (<div className="flex flex-col my-0.5">
+      <button type="button" onClick={() => setUserToggled(!isOpen)} className={`flex items-center justify-between w-full px-2 py-1 text-[11px] font-semibold cursor-pointer ${isInitiallyActive
+            ? 'text-primary dark:text-primary-light bg-primary-soft'
+            : 'text-fg-muted hover:text-fg hover:bg-surface-hover'}`}>
+        <span className="flex items-center gap-1 truncate pr-1">
           <span className="truncate">{t(group.title)}</span>
         </span>
-        <FiChevronRight className={`w-3 h-3 transition-transform duration-150 shrink-0 ${isOpen ? 'rotate-90 text-primary' : 'text-fg-subtle'}`}/>
+        <FiChevronRight className={`w-3 h-3 shrink-0 ${isOpen ? 'rotate-90 text-primary' : 'text-fg-subtle'}`}/>
       </button>
 
-      {isOpen && (<div className="flex flex-col space-y-0.5 pl-2 border-l border-border ml-1.5 py-0.5">
+      {isOpen && (<div className="flex flex-col pl-2 border-l border-border ml-1.5 py-0.5">
           {group.children?.map((child: any, idx: any) => {
                 if (child.children && Array.isArray(child.children)) {
                     return (<SubCollapsibleGroup key={child.title || idx} group={child} pathname={pathname} onCloseMobile={onCloseMobile} forceOpenState={forceOpenState} parentIcon={GroupIcon}/>);
                 }
                 const target = getAdminUrl(child.path);
                 const isActive = checkIsActive(child.path, pathname);
-                const ChildIcon = getSidebarItemIcon(child, GroupIcon);
                 const label = t(child.displayTitle || child.title);
-                return (<Link key={child.path || idx} href={target} onClick={onCloseMobile} className={`flex items-center justify-between gap-1.5 px-2 py-1 rounded text-[11px] transition-colors ${isActive
-                        ? 'bg-primary/10 text-primary dark:text-primary-light font-semibold border-l-2 border-primary'
-                        : 'text-fg-muted text-fg-subtle hover:text-fg hover:bg-surface-muted hover:bg-surface-hover font-normal'}`} title={label}>
-                <span className="flex items-center gap-1.5 min-w-0">
-                  <ChildIcon className="w-3 h-3 shrink-0 opacity-75"/>
-                  <span className="truncate">{label}</span>
-                </span>
-                <AccessBadge accessLevel={child.accessLevel}/>
+                return (<Link key={child.path || idx} href={target} onClick={onCloseMobile} className={`flex items-center justify-between gap-1 px-2 py-1 text-[11px] ${isActive
+                        ? 'bg-primary text-light font-semibold'
+                        : 'text-fg-muted hover:text-fg hover:bg-surface-hover font-normal'}`} title={label}>
+                <span className="truncate">{label}</span>
               </Link>);
             })}
         </div>)}
@@ -252,44 +246,32 @@ const NavModuleAccordion = ({ module, pathname, onCloseMobile, forceOpenState = 
         const target = getAdminUrl(module.path);
         const isActive = checkIsActive(module.path, pathname);
         const label = t(module.displayTitle || module.title);
-        return (<Link href={target} onClick={onCloseMobile} className={`flex items-center justify-between gap-2 w-full px-2.5 py-1.5 rounded text-xs transition-colors cursor-pointer ${isActive
-                ? 'bg-primary/10 text-primary dark:text-primary-light font-semibold border-l-2 border-primary'
-                : 'text-fg-muted hover:bg-surface-muted hover:bg-surface-hover font-medium'}`} title={label}>
-        <span className="flex items-center gap-2 min-w-0">
-          <ModuleIcon className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-primary' : 'text-fg-subtle'}`}/>
-          <span className="truncate">{label}</span>
-        </span>
-        <AccessBadge accessLevel={module.accessLevel}/>
+        return (<Link href={target} onClick={onCloseMobile} className={`flex items-center justify-between gap-1.5 w-full px-2 py-1.5 text-xs cursor-pointer ${isActive
+                ? 'bg-primary text-light font-semibold'
+                : 'text-fg-muted hover:bg-surface-hover hover:text-fg font-medium'}`} title={label}>
+        <span className="truncate">{label}</span>
       </Link>);
     }
-    return (<div className="flex flex-col space-y-0.5">
-      <button type="button" onClick={() => setUserToggled(!isOpen)} className={`flex items-center justify-between w-full px-2.5 py-1.5 rounded text-xs transition-colors cursor-pointer ${isInitiallyActive
-            ? 'bg-surface-muted bg-surface-hover text-fg font-semibold'
-            : 'text-fg-muted hover:bg-surface-muted hover:bg-surface-hover font-medium'}`}>
-        <span className="flex items-center gap-2 truncate pr-1">
-          <ModuleIcon className={`w-3.5 h-3.5 shrink-0 ${isInitiallyActive ? 'text-primary' : 'text-fg-subtle'}`}/>
-          <span className="truncate">{t(module.title)}</span>
-        </span>
-        <FiChevronRight className={`w-3.5 h-3.5 transition-transform duration-150 shrink-0 ${isOpen ? 'rotate-90 text-primary' : 'text-fg-subtle'}`}/>
+    return (<div className="flex flex-col">
+      <button type="button" onClick={() => setUserToggled(!isOpen)} className={`flex items-center justify-between w-full px-2 py-1.5 text-xs cursor-pointer ${isInitiallyActive
+            ? 'bg-surface-muted text-fg font-bold border-b border-border'
+            : 'text-fg hover:bg-surface-hover font-semibold'}`}>
+        <span className="truncate pr-1">{t(module.title)}</span>
+        <FiChevronRight className={`w-3 h-3 shrink-0 ${isOpen ? 'rotate-90 text-primary' : 'text-fg-subtle'}`}/>
       </button>
 
-      {isOpen && (<div className="flex flex-col space-y-0.5 pl-2.5 border-l border-border ml-2 py-0.5">
+      {isOpen && (<div className="flex flex-col pl-2 border-l border-border ml-1.5 py-0.5">
           {module.children?.map((item: any, idx: any) => {
                 if (item.children && Array.isArray(item.children)) {
                     return (<SubCollapsibleGroup key={item.title || idx} group={item} pathname={pathname} onCloseMobile={onCloseMobile} forceOpenState={forceOpenState} parentIcon={ModuleIcon}/>);
                 }
                 const target = getAdminUrl(item.path);
                 const isActive = checkIsActive(item.path, pathname);
-                const ItemIcon = getSidebarItemIcon(item, ModuleIcon);
                 const label = t(item.displayTitle || item.title);
-                return (<Link key={item.path || idx} href={target} onClick={onCloseMobile} className={`flex items-center justify-between gap-1.5 px-2.5 py-1 rounded text-xs transition-colors ${isActive
-                        ? 'bg-primary/10 text-primary dark:text-primary-light font-semibold border-l-2 border-primary'
-                        : 'text-fg-muted text-fg-subtle hover:text-fg hover:bg-surface-muted hover:bg-surface-hover font-normal'}`} title={label}>
-                <span className="flex items-center gap-1.5 min-w-0">
-                  <ItemIcon className={`w-3 h-3 shrink-0 ${isActive ? 'text-primary' : 'opacity-75'}`}/>
-                  <span className="truncate">{label}</span>
-                </span>
-                <AccessBadge accessLevel={item.accessLevel}/>
+                return (<Link key={item.path || idx} href={target} onClick={onCloseMobile} className={`flex items-center justify-between gap-1 px-2 py-1 text-[11.5px] ${isActive
+                        ? 'bg-primary text-light font-semibold'
+                        : 'text-fg-muted hover:text-fg hover:bg-surface-hover font-normal'}`} title={label}>
+                <span className="truncate">{label}</span>
               </Link>);
             })}
         </div>)}
@@ -508,80 +490,62 @@ const Sidebar = ({ allowedModules = null, allowedPaths = null, isDevAdmin = fals
         setGlobalExpandState((prev: any) => (prev === true ? false : true));
     };
     return (<>
-      {isMobileOpen && (<div className="fixed inset-0 top-14 bg-dark/60 backdrop-blur-xs z-30 md:hidden transition-opacity" onClick={closeMobile}/>)}
+      {isMobileOpen && (<div className="fixed inset-0 top-11 bg-dark/50 z-30 md:hidden" onClick={closeMobile}/>)}
 
-      <aside className={`fixed md:sticky top-14 left-0 z-30 h-[calc(100dvh-3.5rem)] max-h-[calc(100dvh-3.5rem)] w-64 shrink-0 bg-surface border-r border-border flex flex-col justify-between overflow-hidden transition-transform duration-200 ease-in-out md:translate-x-0 ${isMobileOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-        <div ref={scrollContainerRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 space-y-1.5 scrollbar-thin">
+      <aside className={`fixed md:sticky top-11 left-0 z-30 h-[calc(100dvh-2.75rem)] max-h-[calc(100dvh-2.75rem)] w-[200px] shrink-0 bg-surface border-r border-border flex flex-col justify-between overflow-hidden md:translate-x-0 ${isMobileOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+        <div ref={scrollContainerRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 space-y-1 scrollbar-thin">
           <div className="pb-2 border-b border-border">
             <div className="relative flex items-center">
-              <FiSearch className="w-3.5 h-3.5 text-fg-subtle absolute left-2.5 pointer-events-none"/>
-              <input ref={searchInputRef} type="text" aria-label={t("Search sidebar modules")} value={filterQuery} onChange={(e: any) => {
+              <FiSearch className="w-3 h-3 text-fg-subtle absolute left-2 pointer-events-none"/>
+              <input ref={searchInputRef} type="text" aria-label={t("Search sidebar modules")} placeholder={t("Filter...")} value={filterQuery} onChange={(e: any) => {
             setFilterQuery(e.target.value);
             setActiveSearchIdx(0);
-        }} onKeyDown={handleSearchKeyDown} className="w-full text-xs pl-8 pr-12 py-1.5 rounded border border-border bg-bg-subtle bg-surface-hover text-fg focus:outline-hidden focus:ring-1 focus:ring-primary focus:border-primary"/>
-              {filterQuery ? (<button type="button" onClick={() => setFilterQuery('')} aria-label={t("Clear sidebar search")} className="absolute right-2 text-fg-subtle hover:text-fg-muted hover:text-fg cursor-pointer">
-                  <FiX className="w-3.5 h-3.5"/>
-                </button>) : (<kbd className="absolute right-1.5 px-1.5 py-0.2 rounded text-[9px] font-mono bg-surface border border-border text-fg-subtle pointer-events-none">
-                  Ctrl+K
-                </kbd>)}
+        }} onKeyDown={handleSearchKeyDown} className="w-full text-xs pl-7 pr-6 py-1 border border-border bg-bg text-fg focus:outline-hidden focus:border-primary"/>
+              {filterQuery && (<button type="button" onClick={() => setFilterQuery('')} aria-label={t("Clear sidebar search")} className="absolute right-1.5 text-fg-subtle hover:text-fg cursor-pointer">
+                  <FiX className="w-3 h-3"/>
+                </button>)}
             </div>
           </div>
 
-          {filterQuery.trim() ? (<div className="space-y-1 pt-1">
-              <div className="flex items-center justify-between px-1 pb-1">
-                <p className="text-[10px] font-semibold text-fg-subtle uppercase tracking-wider">
-                  Matching Modules ({flatSearchList.length})
+          {filterQuery.trim() ? (<div className="space-y-0.5 pt-1">
+              <div className="flex items-center justify-between px-1 pb-1 border-b border-border">
+                <p className="text-[10px] font-bold text-fg-subtle uppercase">
+                  Found ({flatSearchList.length})
                 </p>
-                <button type="button" onClick={() => setFilterQuery('')} className="text-[10px] text-fg-subtle hover:text-fg-muted hover:text-fg cursor-pointer">
+                <button type="button" onClick={() => setFilterQuery('')} className="text-[10px] text-primary hover:underline cursor-pointer">
                   {t("Clear")}</button>
               </div>
-              {flatSearchList.length === 0 ? (<p className="text-xs text-fg-subtle py-4 text-center">{t("No matching modules found")}</p>) : (flatSearchList.map((res: any, idx: number) => {
+              {flatSearchList.length === 0 ? (<p className="text-xs text-fg-subtle py-3 text-center">{t("No matching modules found")}</p>) : (flatSearchList.map((res: any, idx: number) => {
                 const target = getAdminUrl(res.path);
                 const isActive = checkIsActive(res.path, pathname);
                 const isHighlighted = idx === safeSearchIdx;
-                const ResultIcon = res.icon || FiFolder;
                 return (<Link key={`${res.path}-${res.fullTitle}`} href={target} onClick={() => {
                         closeMobile();
                         setFilterQuery('');
-                    }} className={`flex items-start gap-2 px-2.5 py-1.5 rounded text-xs transition-colors ${isActive
-                        ? 'bg-primary/10 text-primary dark:text-primary-light font-semibold border-l-2 border-primary'
+                    }} className={`block px-2 py-1 text-xs truncate ${isActive
+                        ? 'bg-primary text-light font-semibold'
                         : isHighlighted
-                            ? 'bg-surface-muted bg-surface-hover text-fg'
-                            : 'text-fg-muted hover:bg-surface-muted hover:bg-surface-hover'}`}>
-                      <ResultIcon className={`w-3.5 h-3.5 mt-0.5 shrink-0 ${isActive ? 'text-primary' : 'text-fg-subtle'}`}/>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-1.5">
-                          <span className={`font-medium truncate ${isActive ? 'text-primary' : 'text-fg'}`}>
-                            {res.title}
-                          </span>
-                          <AccessBadge accessLevel={res.accessLevel}/>
-                        </div>
-                      </div>
+                            ? 'bg-surface-hover text-fg font-medium'
+                            : 'text-fg-muted hover:bg-surface-hover hover:text-fg'}`} title={res.fullTitle}>
+                      {res.title}
                     </Link>);
             }))}
             </div>) : (<>
               <div className="pt-0.5">
-                <Link href={getAdminUrl('/admin-panel')} onClick={closeMobile} className={`flex items-center justify-between w-full px-2.5 py-1.5 rounded text-xs transition-colors cursor-pointer ${isDashboardActive
-                ? 'bg-primary/10 text-primary dark:text-primary-light font-semibold border-l-2 border-primary'
-                : 'text-fg-muted hover:bg-surface-muted hover:bg-surface-hover font-medium'}`}>
-                  <span className="flex items-center gap-2">
-                    <FiHome className={`w-3.5 h-3.5 shrink-0 ${isDashboardActive ? 'text-primary' : 'text-fg-subtle'}`}/>
-                    <span>{t('Overview')}</span>
-                  </span>
-                  <span className={`text-[9px] font-mono uppercase px-1.5 py-0.5 rounded font-semibold ${isDashboardActive
-                ? 'bg-primary text-light'
-                : 'bg-surface-muted bg-surface-hover text-fg-muted border border-border'}`}>
-                    {t("Main")}</span>
+                <Link href={getAdminUrl('/admin-panel')} onClick={closeMobile} className={`block w-full px-2 py-1.5 text-xs cursor-pointer ${isDashboardActive
+                ? 'bg-primary text-light font-semibold'
+                : 'text-fg hover:bg-surface-hover font-semibold'}`}>
+                  {t('Overview')}
                 </Link>
               </div>
 
-              <div className="pt-2 space-y-1">
+              <div className="pt-1.5 border-t border-border space-y-0.5">
                 <div className="flex items-center justify-between px-2 pb-1">
-                  <p className="text-[10px] font-semibold text-fg-subtle uppercase tracking-wider">
+                  <p className="text-[10px] font-bold text-fg-subtle uppercase">
                     {t('Modules')} ({filteredNavData.length})
                   </p>
-                  <button type="button" onClick={toggleAllAccordions} className="text-[10px] text-fg-subtle hover:text-primary dark:hover:text-primary-light transition-colors cursor-pointer">
-                    {globalExpandState === true ? 'Collapse All' : 'Expand All'}
+                  <button type="button" onClick={toggleAllAccordions} className="text-[10px] text-primary hover:underline cursor-pointer">
+                    {globalExpandState === true ? 'Collapse' : 'Expand'}
                   </button>
                 </div>
 
@@ -590,9 +554,9 @@ const Sidebar = ({ allowedModules = null, allowedPaths = null, isDevAdmin = fals
             </>)}
         </div>
 
-        <div className="p-3 border-t border-border bg-bg-subtle bg-surface shrink-0">
-          <Link href={typeof tenantUrl === 'function' ? tenantUrl('/') : '/'} className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded border border-border text-xs font-medium text-fg-muted hover:bg-surface hover:bg-surface-hover hover:border-primary/50 transition-colors">
-            <FiExternalLink className="w-3.5 h-3.5 text-fg-subtle"/>
+        <div className="p-2 border-t border-border bg-surface-muted shrink-0">
+          <Link href={typeof tenantUrl === 'function' ? tenantUrl('/') : '/'} className="w-full inline-flex items-center justify-center gap-1.5 px-2 py-1 border border-border bg-surface text-xs font-medium text-fg hover:bg-surface-hover">
+            <FiExternalLink className="w-3 h-3 text-fg-subtle"/>
             <span>{t('Portal')}</span>
           </Link>
         </div>

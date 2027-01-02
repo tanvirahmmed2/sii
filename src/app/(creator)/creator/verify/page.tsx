@@ -150,110 +150,64 @@ function CreatorVerifyContent() {
   };
 
   return (
-    <CreatorAuthLayout
-      badge="Account Activation"
-      headline="Activate Your Creator Account"
-      description="Verify your account using the 6-digit confirmation code dispatched to your registered email or phone."
-      features={[
-        'Instant activation of cloud hosting and domain engine',
-        'Protected against automated registrations',
-        'Secure 6-digit one-time code verification',
-      ]}
-      stats={[
-        { label: 'Verification', value: 'Instant' },
-        { label: 'Fast Activation', value: '100%' },
-        { label: 'Live Sites', value: '50k+' },
-      ]}
-      quote={{
-        text: 'Instant 6-digit verification code and my school website was live within seconds.',
-        author: 'David Kim',
-        role: 'Freelance UI/UX Specialist',
-      }}
-      topRightLink={{
-        prompt: 'Already verified?',
-        text: 'Login',
-        href: '/creator/login',
-      }}
-    >
-      <div className="w-full magic-card p-5 sm:p-6 space-y-4 shadow-sm">
+    <CreatorAuthLayout>
+      <div className="w-full bg-surface border border-border p-5 space-y-4 text-xs text-fg">
         {success ? (
-          <div className="space-y-4 py-2">
-            <div className="space-y-1">
-              <span className="magic-pill-secondary uppercase tracking-wider text-[10px]">
-                {t('Verified')}
-              </span>
-              <h1 className="text-lg sm:text-xl font-bold tracking-tight text-fg pt-1">
-                {alreadyVerified ? 'Account Already Verified' : 'Account Confirmed'}
-              </h1>
-              <p className="text-xs text-fg-muted mt-1 leading-relaxed">
-                {t(
-                  'Your creator account is fully verified and active. Redirecting to your Creator Studio...'
-                )}
-              </p>
-            </div>
-
-            <div className="pt-2">
-              {creatorId ? (
-                <Link
-                  href={`/creator/${creatorId}`}
-                  className="magic-btn-primary w-full py-2.5 text-xs sm:text-sm"
-                >
-                  {t('Enter Creator Studio')}
-                </Link>
-              ) : (
-                <Link
-                  href="/creator/login"
-                  className="magic-btn-primary w-full py-2.5 text-xs sm:text-sm"
-                >
-                  {t('Proceed to Login')}
-                </Link>
-              )}
-            </div>
+          <div className="space-y-3 text-center py-2">
+            <h1 className="text-sm font-bold text-fg">
+              {alreadyVerified ? t('Already Verified') : t('Verified')}
+            </h1>
+            {creatorId ? (
+              <Link
+                href={`/creator/${creatorId}`}
+                className="magic-btn-primary w-full inline-block py-2 text-xs"
+              >
+                {t('Continue')}
+              </Link>
+            ) : (
+              <Link
+                href="/creator/login"
+                className="magic-btn-primary w-full inline-block py-2 text-xs"
+              >
+                {t('Login')}
+              </Link>
+            )}
           </div>
         ) : (
-          <div className="space-y-4">
-            <div className="space-y-1">
-              <h1 className="text-lg sm:text-xl font-bold tracking-tight text-fg">
-                {t('Account Verification')}
-              </h1>
-              <p className="text-xs text-fg-muted mt-1 leading-relaxed">
-                {t(
-                  'Enter your registered email or phone and the 6-digit confirmation code.'
-                )}
-              </p>
-            </div>
+          <div className="space-y-3">
+            <h1 className="text-sm font-bold text-fg border-b border-border pb-2">
+              {t('Verify Account')}
+            </h1>
 
             {resendMsg && (
-              <div className="p-3 rounded-lg bg-secondary-soft border border-secondary-border text-secondary text-xs">
+              <div className="p-2.5 bg-secondary-soft border border-secondary-border text-secondary text-xs">
                 {resendMsg}
               </div>
             )}
 
             {error && (
-              <div className="p-3 rounded-lg bg-primary-soft border border-primary-border text-primary text-xs">
+              <div className="p-2.5 bg-primary-soft border border-primary-border text-primary text-xs">
                 {error}
               </div>
             )}
 
-            <form onSubmit={handleManualVerify} className="space-y-3.5">
+            <form onSubmit={handleManualVerify} className="space-y-3">
               <div>
-                <label className="block text-xs font-medium text-fg-muted mb-1.5">
-                  {t('Email or Phone Number')}
-                  {' *'}
+                <label className="block text-xs font-medium text-fg-muted mb-1">
+                  {t('Email or Phone')} *
                 </label>
                 <input
                   type="text"
                   required
                   value={emailInput}
                   onChange={(e: any) => setEmailInput(e.target.value)}
-                  className="input-style text-xs sm:text-sm"
+                  className="input-style w-full text-xs"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-fg-muted mb-1.5">
-                  {t('6-Digit Verification Code')}
-                  {' *'}
+                <label className="block text-xs font-medium text-fg-muted mb-1">
+                  {t('6-Digit Code')} *
                 </label>
                 <input
                   type="text"
@@ -261,37 +215,31 @@ function CreatorVerifyContent() {
                   maxLength={6}
                   value={codeInput}
                   onChange={(e: any) => setCodeInput(e.target.value.replace(/\D/g, ''))}
-                  className="input-style text-center tracking-[8px] font-mono text-xl font-semibold"
+                  className="input-style w-full text-center tracking-widest font-mono text-base"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={loading || codeInput.length < 6}
-                className="magic-btn-primary w-full py-2.5 text-xs sm:text-sm cursor-pointer disabled:opacity-70 mt-1"
+                className="magic-btn-primary w-full py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
               >
-                {loading ? 'Verifying Code...' : 'Verify Account'}
+                {loading ? t('Verifying...') : t('Verify')}
               </button>
             </form>
 
-            <div className="pt-2 border-t border-border flex items-center justify-end gap-2 text-xs">
+            <div className="pt-2 border-t border-border flex items-center justify-between text-xs">
+              <Link href="/creator/login" className="text-fg-muted hover:text-fg hover:underline">
+                {t('Back to Login')}
+              </Link>
               <button
                 type="button"
                 disabled={resending || cooldown > 0}
                 onClick={() => handleResend('email')}
-                className="text-xs text-fg-muted hover:text-fg disabled:opacity-50 cursor-pointer"
+                className="text-primary hover:underline disabled:opacity-50 cursor-pointer"
               >
-                {cooldown > 0 ? `Resend (${cooldown}s)` : 'Resend Code to Email'}
+                {cooldown > 0 ? `${cooldown}s` : t('Resend')}
               </button>
-            </div>
-
-            <div className="text-center pt-1">
-              <Link
-                href="/creator/login"
-                className="text-xs text-fg-muted hover:text-fg"
-              >
-                {t('Back to Login')}
-              </Link>
             </div>
           </div>
         )}

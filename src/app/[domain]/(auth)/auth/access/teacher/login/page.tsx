@@ -172,57 +172,27 @@ export default function TeacherLoginPage() {
   };
 
   return (
-    <div className="w-full min-h-screen flex flex-col items-center justify-center py-12 px-4 sm:px-6 lg:px-8 animate-fade-in">
-      <div className="w-full max-w-md magic-card p-6 sm:p-8 shadow-xs space-y-6 animate-fade-up">
-        <div className="text-center space-y-2 border-b border-border pb-5">
-          {website?.logo && (
-            <img
-              src={website.logo}
-              alt={website.name || 'Campus Logo'}
-              className="h-10 w-auto mx-auto object-contain mb-2"
-            />
-          )}
-          <span className="magic-pill magic-pill-primary">
-            {website?.name || t("Faculty Desk")}
-          </span>
-          <h1 className="text-xl sm:text-2xl font-semibold text-fg tracking-tight pt-1">
-            {t("Teacher Portal Login")}
-          </h1>
-          <p className="text-xs text-fg-muted">
-            {t("Log in to manage assigned classes, attendance logs, evaluations, and routine.")}
-          </p>
-        </div>
+    <div className="w-full min-h-screen flex flex-col items-center justify-center p-4">
+      <div className="w-full max-w-sm bg-surface border border-border p-5 space-y-4">
+        <h1 className="text-sm font-bold text-fg border-b border-border pb-2">
+          {step === '2fa' ? t("Verify Code") : t("Login")}
+        </h1>
 
         {lockoutState.isLocked && (
-          <div className="p-3.5 rounded-lg border border-primary-border bg-primary-soft text-primary space-y-2">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider">{t("Account Locked")}</span>
-            </div>
-            <p className="text-xs leading-relaxed text-fg">{lockoutState.message}</p>
-            <div className="flex items-center justify-between text-xs font-mono font-semibold pt-1.5 border-t border-primary-border tabular-nums">
-              <span>{t("Time Remaining")}{":"}</span>
+          <div className="p-2.5 border border-primary-border bg-primary-soft text-primary text-xs space-y-1">
+            <p className="text-fg">{lockoutState.message}</p>
+            <div className="flex items-center justify-between font-mono font-semibold pt-1 border-t border-primary-border tabular-nums">
+              <span>{t("Time Remaining")}:</span>
               <span>{formatLockoutTimer(lockoutState.remainingSeconds)}</span>
             </div>
           </div>
         )}
 
         {step === '2fa' ? (
-          <form onSubmit={handleVerify2Fa} className="space-y-4">
-            <div className="p-3.5 bg-primary-soft border border-primary-border rounded-lg text-center space-y-1">
-              <span className="magic-pill magic-pill-primary text-[10px] uppercase tracking-wider">
-                {t("Two-Factor Security Verification")}
-              </span>
-              <p className="text-xs text-fg-muted pt-1">
-                {t("A 6-digit passcode was sent to your registered")}{' '}
-                <strong className="text-fg font-medium">
-                  {contactInfo.email || identifier}
-                </strong>
-              </p>
-            </div>
-
+          <form onSubmit={handleVerify2Fa} className="space-y-3">
             <div>
-              <label className="block text-xs font-medium text-fg-muted uppercase tracking-wider mb-1.5">
-                {t("6-Digit Security Code")}{" *"}
+              <label className="block text-xs font-medium text-fg-muted mb-1">
+                {t("6-Digit Code")} ({contactInfo.email || identifier}) *
               </label>
               <input
                 type="text"
@@ -232,43 +202,42 @@ export default function TeacherLoginPage() {
                 value={twoFactorCode}
                 onChange={(e: any) => setTwoFactorCode(e.target.value.replace(/[^0-9]/g, ''))}
                 disabled={loading}
-                placeholder="123456"
-                className="input-style text-center text-lg font-mono tracking-widest tabular-nums"
+                className="input-style w-full text-center text-base font-mono tracking-widest tabular-nums"
               />
             </div>
 
             <button
               type="submit"
               disabled={loading || twoFactorCode.length !== 6}
-              className="w-full magic-btn-primary py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
+              className="w-full magic-btn-primary py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
-              {loading ? 'Verifying Code...' : 'Authenticate & Log In →'}
+              {loading ? t('Verifying...') : t('Verify')}
             </button>
 
-            <div className="flex items-center justify-between pt-3 border-t border-border text-xs">
+            <div className="flex items-center justify-between pt-2 border-t border-border text-xs">
               <button
                 type="button"
                 onClick={() => setStep('credentials')}
-                className="text-fg-muted hover:text-fg cursor-pointer transition-colors"
+                className="text-fg-muted hover:text-fg hover:underline cursor-pointer"
               >
-                {"← "}{t("Back to credentials")}
+                {t("Back")}
               </button>
 
               <button
                 type="button"
                 onClick={() => handleResend2Fa(selectedChannel)}
                 disabled={resending || resendCooldown > 0}
-                className="text-primary hover:underline font-semibold cursor-pointer disabled:opacity-50 tabular-nums"
+                className="text-primary hover:underline font-medium cursor-pointer disabled:opacity-50 tabular-nums"
               >
-                {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : resending ? 'Sending...' : 'Resend Code'}
+                {resendCooldown > 0 ? `${resendCooldown}s` : resending ? t('Sending...') : t('Resend')}
               </button>
             </div>
           </form>
         ) : (
-          <form onSubmit={handleCredentialsSubmit} className="space-y-4">
+          <form onSubmit={handleCredentialsSubmit} className="space-y-3">
             <div>
-              <label className="block text-xs font-medium text-fg-muted uppercase tracking-wider mb-1.5">
-                {t("Email Address or Phone Number")}{" *"}
+              <label className="block text-xs font-medium text-fg-muted mb-1">
+                {t("Email or Phone")} *
               </label>
               <input
                 type="text"
@@ -276,20 +245,20 @@ export default function TeacherLoginPage() {
                 value={identifier}
                 onChange={(e: any) => setIdentifier(e.target.value)}
                 disabled={loading || lockoutState.isLocked}
-                className="input-style text-xs"
+                className="input-style w-full text-xs"
               />
             </div>
 
             <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">
-                  {t("Password")}{" *"}
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-xs font-medium text-fg-muted">
+                  {t("Password")} *
                 </label>
                 <Link
                   href={tenantUrl('/auth/access/teacher/recovery')}
-                  className="text-xs font-medium text-primary hover:underline transition"
+                  className="text-xs text-primary hover:underline"
                 >
-                  {t("Forgot Password?")}
+                  {t("Forgot password?")}
                 </Link>
               </div>
               <div className="relative">
@@ -299,14 +268,14 @@ export default function TeacherLoginPage() {
                   value={password}
                   onChange={(e: any) => setPassword(e.target.value)}
                   disabled={loading || lockoutState.isLocked}
-                  className="input-style pr-12 text-xs"
+                  className="input-style w-full pr-12 text-xs"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-fg-subtle hover:text-fg cursor-pointer select-none transition-colors"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-medium text-fg-subtle hover:text-fg cursor-pointer select-none"
                 >
-                  {showPassword ? 'Hide' : 'Show'}
+                  {showPassword ? t('Hide') : t('Show')}
                 </button>
               </div>
             </div>
@@ -314,26 +283,19 @@ export default function TeacherLoginPage() {
             <button
               type="submit"
               disabled={loading || lockoutState.isLocked}
-              className="w-full magic-btn-primary py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
+              className="w-full magic-btn-primary py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
-              {loading ? 'Authenticating...' : 'Teacher Portal →'}
+              {loading ? t('Signing in...') : t('Sign In')}
             </button>
-
-            <div className="text-center text-xs text-fg-muted pt-3 border-t border-border">
-              {t("Received a faculty invitation?")}{' '}
-              <Link href={tenantUrl('/auth/access/teacher/verify')} className="font-semibold text-primary hover:underline">
-                {t("Verify profile & set password")}
-              </Link>
-            </div>
           </form>
         )}
 
-        <div className="pt-3 border-t border-border flex items-center justify-between text-xs text-fg-muted">
-          <Link href={tenantUrl('/auth/access')} className="hover:text-fg transition-colors">
-            {"← "}{t("Switch Role")}
+        <div className="pt-2 border-t border-border flex items-center justify-between text-xs text-fg-muted">
+          <Link href={tenantUrl('/auth/access')} className="hover:text-fg hover:underline">
+            {t("Back")}
           </Link>
-          <Link href={tenantUrl('/')} className="hover:text-fg transition-colors">
-            {t("Homepage")}
+          <Link href={tenantUrl('/auth/access/teacher/verify')} className="text-primary hover:underline">
+            {t("Verify Account")}
           </Link>
         </div>
       </div>

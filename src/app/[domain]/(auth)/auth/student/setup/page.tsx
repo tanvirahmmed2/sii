@@ -560,61 +560,36 @@ function StudentSetupContent() {
   };
 
   return (
-    <div className="w-full max-w-5xl mx-auto min-h-screen text-fg py-8 px-4 sm:px-6 lg:px-8 space-y-5 animate-fade-in">
-      <div className="magic-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          {website?.logo && (
-            <img
-              src={website.logo}
-              alt={website.name || 'Campus Logo'}
-              className="h-9 w-auto object-contain shrink-0"
-            />
-          )}
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-base sm:text-lg font-semibold text-fg tracking-tight">
-                {t("Student Account Setup Workstation")}
-              </h1>
-              {website?.name && (
-                <span className="magic-pill magic-pill-primary text-[10px]">
-                  {website.name}
-                </span>
-              )}
-            </div>
-            <p className="text-xs text-fg-muted mt-0.5">
-              {t("Verify your registration record, confirm your email, and initialize your student portal account.")}
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <Link href={tenantUrl('/auth/student/login')} className="magic-btn-secondary py-1.5 px-3 text-xs font-medium cursor-pointer">
-            {t("Existing Student Login")}
-          </Link>
-        </div>
+    <div className="w-full max-w-4xl mx-auto min-h-screen text-fg py-6 px-4 space-y-4">
+      <div className="bg-surface border border-border px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-sm font-bold text-fg">
+          {t("Account Setup")}
+        </h1>
+        <Link href={tenantUrl('/auth/student/login')} className="magic-btn-secondary py-1 px-2.5 text-xs font-medium cursor-pointer">
+          {t("Login")}
+        </Link>
       </div>
 
       {loadingInit && (
-        <div className="magic-card p-8 flex flex-col items-center justify-center gap-3 text-xs text-fg-muted">
+        <div className="bg-surface border border-border p-8 flex flex-col items-center justify-center gap-3 text-xs text-fg-muted">
           <div className="loader loader-md" />
           <span>{t("Loading student setup configuration...")}</span>
         </div>
       )}
 
       {!loadingInit && alreadyCompletedStudent && (
-        <div className="magic-card p-6 space-y-4 animate-fade-up">
-          <div className="space-y-1.5">
-            <span className="magic-pill magic-pill-secondary">Active</span>
-            <h2 className="text-base font-semibold text-fg pt-1">
-              {t("Your student portal account is already active")}
+        <div className="bg-surface border border-border p-4 space-y-3">
+          <div className="space-y-1">
+            <h2 className="text-sm font-bold text-fg">
+              {t("Account Already Active")}
             </h2>
             <p className="text-xs text-fg-muted">
-              {t("Registration number")}{' '}
-              <strong className="font-mono text-fg tabular-nums">{alreadyCompletedStudent.registration_no}</strong> has already completed account setup. Please sign in to the student portal.
+              <strong className="font-mono text-fg tabular-nums">{alreadyCompletedStudent.registration_no}</strong>
             </p>
           </div>
 
-          <div className="p-4 bg-bg-subtle rounded-xl border border-border text-xs font-mono space-y-1 text-fg-muted">
-            <div>{t("Registration No")}{":"}{' '}<strong className="text-fg tabular-nums">{alreadyCompletedStudent.registration_no}</strong></div>
+          <div className="p-3 bg-bg-subtle border border-border text-xs font-mono space-y-1 text-fg-muted">
+            <div>{t("Registration No")}: <strong className="text-fg tabular-nums">{alreadyCompletedStudent.registration_no}</strong></div>
             {academicConfig.use_department && alreadyCompletedStudent.department_name && (
               <div>{deptLabel}: {alreadyCompletedStudent.department_name}</div>
             )}
@@ -626,9 +601,9 @@ function StudentSetupContent() {
             )}
           </div>
 
-          <div className="pt-2 flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Link href={tenantUrl('/auth/student/login')} className="magic-btn-primary text-xs font-medium cursor-pointer">
-              {t("Go to Student Login")}
+              {t("Login")}
             </Link>
             <button
               type="button"
@@ -638,17 +613,17 @@ function StudentSetupContent() {
               }}
               className="magic-btn-secondary text-xs font-medium cursor-pointer"
             >
-              {t("Check Another Registration")}
+              {t("Check Another")}
             </button>
           </div>
         </div>
       )}
 
       {!loadingInit && !alreadyCompletedStudent && !submittedSuccess && (
-        <div className="magic-card p-3">
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center text-xs">
+        <div className="bg-surface border border-border p-2">
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 text-center text-xs">
             {[
-              { id: 0, label: '0. Check Record' },
+              { id: 0, label: '0. Check' },
               { id: 1, label: '1. Email OTP' },
               { id: 2, label: '2. Password' },
               { id: 3, label: '3. Personal' },
@@ -664,15 +639,15 @@ function StudentSetupContent() {
                   }
                 }}
                 disabled={s.id > step && !(s.id === 2 && isEmailVerified)}
-                className={`py-2 px-2 rounded-lg text-xs transition cursor-pointer disabled:cursor-not-allowed ${
+                className={`py-1.5 px-2 text-xs cursor-pointer disabled:cursor-not-allowed border ${
                   step === s.id
-                    ? 'bg-primary-soft text-primary border border-primary-border font-semibold'
+                    ? 'bg-primary text-light border-primary font-semibold'
                     : s.id < step
-                    ? 'bg-secondary-soft text-secondary-dark dark:text-secondary-light border border-secondary-border font-medium'
-                    : 'bg-surface-muted text-fg-subtle border border-border font-normal'
+                    ? 'bg-secondary-soft text-secondary-dark dark:text-secondary-light border-secondary-border font-medium'
+                    : 'bg-surface-muted text-fg-subtle border-border font-normal'
                 }`}
               >
-                {s.id < step ? `${s.label} [Done]` : s.label}
+                {s.label}
               </button>
             ))}
           </div>
@@ -680,48 +655,31 @@ function StudentSetupContent() {
       )}
 
       {!loadingInit && !alreadyCompletedStudent && submittedSuccess && (
-        <div className="magic-card p-6 space-y-4 animate-fade-up">
-          <div className="space-y-1.5">
-            <span className="magic-pill magic-pill-secondary">Completed</span>
-            <h2 className="text-base font-semibold text-fg pt-1">
-              {t("Account Setup Completed")}
-            </h2>
-            <p className="text-xs text-fg-muted">
-              {t("Welcome")}{","}{' '}
-              <strong className="font-semibold text-fg">{name || studentData?.name || 'Student'}</strong>
-              {t("! Your institutional account is active and verified.")}
-            </p>
+        <div className="bg-surface border border-border p-4 space-y-3">
+          <h2 className="text-sm font-bold text-fg">
+            {t("Setup Completed")}
+          </h2>
+          <div className="p-3 bg-bg-subtle border border-border text-xs font-mono space-y-1 text-fg-muted">
+            <div>{t("Registration No")}: <strong className="text-fg tabular-nums">{studentData?.registration_no}</strong></div>
+            <div>{t("Email")}: {email}</div>
           </div>
-
-          <div className="p-4 bg-bg-subtle rounded-xl border border-border text-xs font-mono space-y-1 text-fg-muted">
-            <div>{t("Registration Number")}{":"}{' '}<strong className="text-fg tabular-nums">{studentData?.registration_no}</strong></div>
-            <div>{t("Registered Email")}{":"}{' '}{email}</div>
-            <div>
-              {academicConfig.use_class && `${classLabel}: ${studentData?.class_name || 'Assigned'}`}
-              {academicConfig.use_session && ` | ${sessionLabel}: ${studentData?.session_name || 'Academic'}`}
-            </div>
-          </div>
-
-          <div className="pt-2 flex items-center gap-2">
+          <div className="flex items-center gap-2">
             <Link href={tenantUrl('/auth/student/login')} className="magic-btn-primary text-xs font-medium cursor-pointer">
-              {t("Sign In to Student Portal")}
-            </Link>
-            <Link href={tenantUrl('/')} className="magic-btn-secondary text-xs font-medium cursor-pointer">
-              {t("Campus Homepage")}
+              {t("Login")}
             </Link>
           </div>
         </div>
       )}
 
       {!loadingInit && !alreadyCompletedStudent && !submittedSuccess && admissionFeePendingInfo && (
-        <div className="magic-card border-primary-border p-5 space-y-3 animate-fade-up">
+        <div className="bg-surface border border-border border-primary-border p-5 space-y-3 ">
           <h2 className="text-sm font-semibold text-primary">
             {t("Admission Fee Payment Required Before Account Setup")}
           </h2>
           <p className="text-xs text-fg-muted">
             {admissionFeePendingInfo.error || 'Please pay your assigned student admission fee to unlock email verification and portal setup.'}
           </p>
-          <div className="p-3.5 bg-bg-subtle rounded-xl border border-border text-xs font-mono space-y-1 text-fg-muted">
+          <div className="p-3.5 bg-bg-subtle  border border-border text-xs font-mono space-y-1 text-fg-muted">
             <div>{t("Registration No")}{":"}{' '}<strong className="text-fg tabular-nums">{admissionFeePendingInfo.registration_no}</strong></div>
             {admissionFeePendingInfo.admission_fee_invoice_no && (
               <div>{t("Invoice No")}{":"}{' '}<strong className="text-fg tabular-nums">{admissionFeePendingInfo.admission_fee_invoice_no}</strong></div>
@@ -743,7 +701,7 @@ function StudentSetupContent() {
             <button
               type="button"
               onClick={() => setAdmissionFeePendingInfo(null)}
-              className="px-3 py-2 rounded-md text-xs text-fg-muted hover:text-fg cursor-pointer transition-colors"
+              className="px-3 py-2  text-xs text-fg-muted hover:text-fg cursor-pointer transition-colors"
             >
               {t("Dismiss")}
             </button>
@@ -752,7 +710,7 @@ function StudentSetupContent() {
       )}
 
       {!loadingInit && !alreadyCompletedStudent && !submittedSuccess && step === 0 && (
-        <form onSubmit={handleCheckStudent} className="magic-card p-5 sm:p-6 space-y-4 animate-fade-up">
+        <form onSubmit={handleCheckStudent} className="bg-surface border border-border p-5 sm:p-6 space-y-4 ">
           <div className="border-b border-border pb-3">
             <h2 className="text-sm font-semibold text-fg">
               {t("Step 0: Check Enrollment Record")}
@@ -764,7 +722,7 @@ function StudentSetupContent() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">
+              <label className="text-xs font-medium text-fg-muted ">
                 {t("Registration Number")}{" *"}
               </label>
               <input
@@ -778,7 +736,7 @@ function StudentSetupContent() {
 
             {academicConfig.use_department && (
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">
+                <label className="text-xs font-medium text-fg-muted ">
                   {deptLabel} {academicConfig.require_department ? '*' : '(Optional)'}
                 </label>
                 <select
@@ -803,7 +761,7 @@ function StudentSetupContent() {
 
             {academicConfig.use_session && (
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">
+                <label className="text-xs font-medium text-fg-muted ">
                   {sessionLabel} {academicConfig.require_session ? '*' : '(Optional)'}
                 </label>
                 <select
@@ -824,7 +782,7 @@ function StudentSetupContent() {
 
             {academicConfig.use_semester && (
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">
+                <label className="text-xs font-medium text-fg-muted ">
                   {semesterLabel} {academicConfig.require_semester ? '*' : '(Optional)'}
                 </label>
                 <select
@@ -845,7 +803,7 @@ function StudentSetupContent() {
 
             {academicConfig.use_class && (
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">
+                <label className="text-xs font-medium text-fg-muted ">
                   {classLabel} {academicConfig.require_class ? '*' : '(Optional)'}
                 </label>
                 <select
@@ -869,7 +827,7 @@ function StudentSetupContent() {
 
             {academicConfig.use_section && (
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">
+                <label className="text-xs font-medium text-fg-muted ">
                   {sectionLabel} {academicConfig.require_section ? '*' : '(Optional)'}
                 </label>
                 <select
@@ -902,7 +860,7 @@ function StudentSetupContent() {
       )}
 
       {!loadingInit && !alreadyCompletedStudent && !submittedSuccess && step === 1 && (
-        <div className="magic-card p-5 sm:p-6 space-y-4 animate-fade-up">
+        <div className="bg-surface border border-border p-5 sm:p-6 space-y-4 ">
           <div className="border-b border-border pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold text-fg">
@@ -922,7 +880,7 @@ function StudentSetupContent() {
           </div>
 
           {studentData && (
-            <div className="p-3.5 rounded-xl bg-bg-subtle border border-border text-xs flex flex-wrap gap-x-5 gap-y-1 font-mono text-fg-muted">
+            <div className="p-3.5  bg-bg-subtle border border-border text-xs flex flex-wrap gap-x-5 gap-y-1 font-mono text-fg-muted">
               <span>{t("Reg No")}{":"}{' '}<strong className="text-fg tabular-nums">{studentData.registration_no}</strong></span>
               {studentData.roll_no && <span>{t("Roll")}{":"}{' '}<strong className="text-fg tabular-nums">{studentData.roll_no}</strong></span>}
               {studentData.department_name && <span>{deptLabel}: <strong className="text-fg">{studentData.department_name}</strong></span>}
@@ -935,7 +893,7 @@ function StudentSetupContent() {
           <form onSubmit={handleSendOtp} className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">
+                <label className="text-xs font-medium text-fg-muted ">
                   {t("Registration Number")}{" *"}
                 </label>
                 <input
@@ -949,7 +907,7 @@ function StudentSetupContent() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">
+                <label className="text-xs font-medium text-fg-muted ">
                   {t("Student Email Address")}{" *"}
                 </label>
                 <input
@@ -993,7 +951,7 @@ function StudentSetupContent() {
               <button
                 type="submit"
                 disabled={verifyingOtp}
-                className="px-4 py-2 rounded-md bg-secondary hover:bg-secondary-dark text-light text-xs font-semibold cursor-pointer transition disabled:opacity-50"
+                className="px-4 py-2  bg-secondary hover:bg-secondary-dark text-light text-xs font-semibold cursor-pointer transition disabled:opacity-50"
               >
                 {verifyingOtp ? 'Verifying Code...' : 'Verify OTP & Proceed to Password Setup'}
               </button>
@@ -1003,7 +961,7 @@ function StudentSetupContent() {
       )}
 
       {!loadingInit && !alreadyCompletedStudent && !submittedSuccess && step === 2 && (
-        <form onSubmit={handleStep2Password} className="magic-card p-5 sm:p-6 space-y-4 animate-fade-up">
+        <form onSubmit={handleStep2Password} className="bg-surface border border-border p-5 sm:p-6 space-y-4 ">
           <div className="border-b border-border pb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold text-fg">
@@ -1013,14 +971,14 @@ function StudentSetupContent() {
                 {t("Create a secure password for student workstation authentication.")}
               </p>
             </div>
-            <span className="magic-pill magic-pill-secondary text-[10px]">
+            <span className="border border-secondary-border bg-secondary-soft text-secondary px-2 py-0.5 font-semibold text-[10px]">
               {t("Email Verified")}{":"}{' '}{email}
             </span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">
+              <label className="text-xs font-medium text-fg-muted ">
                 {t("New Portal Password")}{" *"}
               </label>
               <input
@@ -1033,7 +991,7 @@ function StudentSetupContent() {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">
+              <label className="text-xs font-medium text-fg-muted ">
                 {t("Confirm Password")}{" *"}
               </label>
               <input
@@ -1059,7 +1017,7 @@ function StudentSetupContent() {
       )}
 
       {!loadingInit && !alreadyCompletedStudent && !submittedSuccess && step === 3 && (
-        <form onSubmit={handleStep3Personal} className="magic-card p-5 sm:p-6 space-y-4 animate-fade-up">
+        <form onSubmit={handleStep3Personal} className="bg-surface border border-border p-5 sm:p-6 space-y-4 ">
           <div className="border-b border-border pb-3">
             <h2 className="text-sm font-semibold text-fg">
               {t("Step 3: Personal Information")}
@@ -1071,7 +1029,7 @@ function StudentSetupContent() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">
+              <label className="text-xs font-medium text-fg-muted ">
                 {t("Student Full Legal Name")}{" *"}
               </label>
               <input
@@ -1084,7 +1042,7 @@ function StudentSetupContent() {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">
+              <label className="text-xs font-medium text-fg-muted ">
                 {t("Contact Phone Number")}
               </label>
               <input
@@ -1098,7 +1056,7 @@ function StudentSetupContent() {
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">{t("Gender")}</label>
+              <label className="text-xs font-medium text-fg-muted ">{t("Gender")}</label>
               <select
                 value={gender}
                 onChange={(e: any) => setGender(e.target.value)}
@@ -1111,7 +1069,7 @@ function StudentSetupContent() {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">{t("Blood Group")}</label>
+              <label className="text-xs font-medium text-fg-muted ">{t("Blood Group")}</label>
               <select
                 value={bloodGroup}
                 onChange={(e: any) => setBloodGroup(e.target.value)}
@@ -1129,7 +1087,7 @@ function StudentSetupContent() {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">{t("Date of Birth")}</label>
+              <label className="text-xs font-medium text-fg-muted ">{t("Date of Birth")}</label>
               <input
                 type="date"
                 value={dob}
@@ -1139,7 +1097,7 @@ function StudentSetupContent() {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">{t("Religion")}</label>
+              <label className="text-xs font-medium text-fg-muted ">{t("Religion")}</label>
               <input
                 type="text"
                 value={religion}
@@ -1169,7 +1127,7 @@ function StudentSetupContent() {
       )}
 
       {!loadingInit && !alreadyCompletedStudent && !submittedSuccess && step === 4 && (
-        <form onSubmit={handleStep4Guardian} className="magic-card p-5 sm:p-6 space-y-4 animate-fade-up">
+        <form onSubmit={handleStep4Guardian} className="bg-surface border border-border p-5 sm:p-6 space-y-4 ">
           <div className="border-b border-border pb-3">
             <h2 className="text-sm font-semibold text-fg">
               {t("Step 4: Parents & Guardian Information")}
@@ -1181,7 +1139,7 @@ function StudentSetupContent() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">{t("Father Full Name")}</label>
+              <label className="text-xs font-medium text-fg-muted ">{t("Father Full Name")}</label>
               <input
                 type="text"
                 value={fatherName}
@@ -1190,7 +1148,7 @@ function StudentSetupContent() {
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">{t("Father Contact Phone")}</label>
+              <label className="text-xs font-medium text-fg-muted ">{t("Father Contact Phone")}</label>
               <input
                 type="text"
                 value={fatherPhone}
@@ -1202,7 +1160,7 @@ function StudentSetupContent() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">{t("Mother Full Name")}</label>
+              <label className="text-xs font-medium text-fg-muted ">{t("Mother Full Name")}</label>
               <input
                 type="text"
                 value={motherName}
@@ -1211,7 +1169,7 @@ function StudentSetupContent() {
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">{t("Mother Contact Phone")}</label>
+              <label className="text-xs font-medium text-fg-muted ">{t("Mother Contact Phone")}</label>
               <input
                 type="text"
                 value={motherPhone}
@@ -1223,7 +1181,7 @@ function StudentSetupContent() {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-3 border-t border-border">
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">{t("Legal Guardian Name")}</label>
+              <label className="text-xs font-medium text-fg-muted ">{t("Legal Guardian Name")}</label>
               <input
                 type="text"
                 value={guardianName}
@@ -1232,7 +1190,7 @@ function StudentSetupContent() {
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">{t("Guardian Relation")}</label>
+              <label className="text-xs font-medium text-fg-muted ">{t("Guardian Relation")}</label>
               <select
                 value={guardianRelation}
                 onChange={(e: any) => setGuardianRelation(e.target.value)}
@@ -1246,7 +1204,7 @@ function StudentSetupContent() {
               </select>
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">{t("Guardian Phone")}</label>
+              <label className="text-xs font-medium text-fg-muted ">{t("Guardian Phone")}</label>
               <input
                 type="text"
                 value={guardianPhone}
@@ -1276,7 +1234,7 @@ function StudentSetupContent() {
       )}
 
       {!loadingInit && !alreadyCompletedStudent && !submittedSuccess && step === 5 && (
-        <form onSubmit={handleStep5Address} className="magic-card p-5 sm:p-6 space-y-4 animate-fade-up">
+        <form onSubmit={handleStep5Address} className="bg-surface border border-border p-5 sm:p-6 space-y-4 ">
           <div className="border-b border-border pb-3">
             <h2 className="text-sm font-semibold text-fg">
               {t("Step 5: Present & Permanent Address")}
@@ -1287,7 +1245,7 @@ function StudentSetupContent() {
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">
+            <label className="text-xs font-medium text-fg-muted ">
               {t("Present Residential Address")}{" *"}
             </label>
             <textarea
@@ -1300,7 +1258,7 @@ function StudentSetupContent() {
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">
+            <label className="text-xs font-medium text-fg-muted ">
               {t("Permanent Address")}
             </label>
             <textarea
@@ -1313,7 +1271,7 @@ function StudentSetupContent() {
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">{t("City")}</label>
+              <label className="text-xs font-medium text-fg-muted ">{t("City")}</label>
               <input
                 type="text"
                 value={city}
@@ -1322,7 +1280,7 @@ function StudentSetupContent() {
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">{t("District")}</label>
+              <label className="text-xs font-medium text-fg-muted ">{t("District")}</label>
               <input
                 type="text"
                 value={district}
@@ -1331,7 +1289,7 @@ function StudentSetupContent() {
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">{t("Upazila")}</label>
+              <label className="text-xs font-medium text-fg-muted ">{t("Upazila")}</label>
               <input
                 type="text"
                 value={upazila}
@@ -1340,7 +1298,7 @@ function StudentSetupContent() {
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">{t("Postal Code")}</label>
+              <label className="text-xs font-medium text-fg-muted ">{t("Postal Code")}</label>
               <input
                 type="text"
                 value={postalCode}
@@ -1361,7 +1319,7 @@ function StudentSetupContent() {
             <button
               type="submit"
               disabled={submittingStep}
-              className="px-4 py-2 rounded-md bg-secondary hover:bg-secondary-dark text-light text-xs font-semibold cursor-pointer transition disabled:opacity-50"
+              className="px-4 py-2  bg-secondary hover:bg-secondary-dark text-light text-xs font-semibold cursor-pointer transition disabled:opacity-50"
             >
               {submittingStep ? 'Finalizing Setup...' : 'Complete Student Setup'}
             </button>

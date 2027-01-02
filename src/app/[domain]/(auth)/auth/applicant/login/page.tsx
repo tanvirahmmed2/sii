@@ -80,57 +80,41 @@ export default function ApplicantLoginPage() {
   };
 
   return (
-    <div className="w-full min-h-screen flex flex-col items-center justify-center py-12 px-4 sm:px-6 lg:px-8 animate-fade-in">
-      <div className="w-full max-w-md magic-card p-6 sm:p-8 shadow-xs space-y-6 animate-fade-up">
-        <div className="text-center space-y-2 border-b border-border pb-5">
-          {website?.logo && (
-            <img
-              src={website.logo}
-              alt={website.name || 'Campus Logo'}
-              className="h-10 w-auto mx-auto object-contain mb-2"
-            />
-          )}
-          <span className="magic-pill magic-pill-primary">
-            {website?.name || t("Admission Portal")}
-          </span>
-          <h1 className="text-xl sm:text-2xl font-semibold text-fg tracking-tight pt-1">
-            {t("Admission Applicant Login")}
-          </h1>
-          <p className="text-xs text-fg-muted">
-            {t("Access circulars, application forms, fees, admit cards, and admission results.")}
-          </p>
-        </div>
+    <div className="w-full min-h-screen flex flex-col items-center justify-center p-4">
+      <div className="w-full max-w-sm bg-surface border border-border p-5 space-y-4">
+        <h1 className="text-sm font-bold text-fg border-b border-border pb-2">
+          {t("Login")}
+        </h1>
 
         {lockoutState.isLocked && (
-          <div className="p-3.5 rounded-lg border border-primary-border bg-primary-soft text-primary text-xs space-y-1">
-            <div className="font-semibold">{lockoutState.message}</div>
-            <div className="tabular-nums font-mono">{t("Try again in")}{' '}{formatTimer(lockoutState.remainingSeconds)}</div>
+          <div className="p-2.5 border border-primary-border bg-primary-soft text-primary text-xs space-y-1">
+            <div className="font-medium">{lockoutState.message}</div>
+            <div className="tabular-nums font-mono">{t("Time Remaining")}: {formatTimer(lockoutState.remainingSeconds)}</div>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-3">
           <div>
-            <label className="block text-xs font-medium text-fg-muted uppercase tracking-wider mb-1.5">
-              {t("Registered Email or Phone")}
+            <label className="block text-xs font-medium text-fg-muted mb-1">
+              {t("Email or Phone")} *
             </label>
             <input
               type="text"
               required
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
-              placeholder={t("applicant@example.com or +8801...")}
-              className="input-style text-xs"
+              className="input-style w-full text-xs"
             />
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">
-                {t("Password")}
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-xs font-medium text-fg-muted">
+                {t("Password")} *
               </label>
               <Link
                 href={tenantUrl('/auth/applicant/recovery')}
-                className="text-xs font-medium text-primary hover:underline transition"
+                className="text-xs text-primary hover:underline"
               >
                 {t("Forgot password?")}
               </Link>
@@ -141,15 +125,14 @@ export default function ApplicantLoginPage() {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder={t("Enter your password")}
-                className="input-style pr-14 text-xs"
+                className="input-style w-full pr-12 text-xs"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-fg-subtle hover:text-fg cursor-pointer transition-colors"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-medium text-fg-subtle hover:text-fg cursor-pointer"
               >
-                {showPassword ? 'Hide' : 'Show'}
+                {showPassword ? t('Hide') : t('Show')}
               </button>
             </div>
           </div>
@@ -157,21 +140,18 @@ export default function ApplicantLoginPage() {
           <button
             type="submit"
             disabled={loading || lockoutState.isLocked}
-            className="w-full magic-btn-primary py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
+            className="w-full magic-btn-primary py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
           >
-            {loading ? 'Signing in...' : 'Sign In to Applicant Portal'}
+            {loading ? t('Signing in...') : t('Sign In')}
           </button>
         </form>
 
-        <div className="pt-4 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-fg-muted">
-          <span>
-            {t("New applicant?")}{' '}
-            <Link href={tenantUrl('/auth/applicant/register')} className="text-primary font-semibold hover:underline">
-              {t("Create Applicant Account")}
-            </Link>
-          </span>
-          <Link href={tenantUrl('/admission')} className="hover:text-fg hover:underline transition-colors">
-            {t("Admission Circulars")}
+        <div className="pt-2 border-t border-border flex items-center justify-between text-xs text-fg-muted">
+          <Link href={tenantUrl('/auth/applicant/register')} className="text-primary hover:underline">
+            {t("Register")}
+          </Link>
+          <Link href={tenantUrl('/admission')} className="hover:text-fg hover:underline">
+            {t("Admissions")}
           </Link>
         </div>
       </div>
